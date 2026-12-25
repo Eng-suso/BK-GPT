@@ -5,6 +5,7 @@ import backendContract from "./backend-contract.generated.json";
 import {
   apiBpmnModelSchema,
   apiBpmnVersionSchema,
+  apiClaimRelationSchema,
   apiClientSchema,
   apiMacroProcessSchema,
   apiMilestoneSchema,
@@ -12,6 +13,9 @@ import {
   apiProjectDecisionSchema,
   apiProjectSchema,
   apiProjectSourceSchema,
+  apiRelationDecisionSchema,
+  apiRelationSideSchema,
+  apiSourceClaimSchema,
   apiUploadedSourceSchema,
   apiRestoreBpmnVersionSchema,
 } from "./workspace";
@@ -47,6 +51,10 @@ const SCHEMA_BY_COMPONENT: Record<string, ZodType> = {
   HandoffContentResponse: handoffContentSchema,
   ProjectSourceResponse: apiProjectSourceSchema,
   UploadedSourceResponse: apiUploadedSourceSchema,
+  ClaimRelationResponse: apiClaimRelationSchema,
+  ClaimRelationSide: apiRelationSideSchema,
+  RelationDecisionResponse: apiRelationDecisionSchema,
+  SourceClaimResponse: apiSourceClaimSchema,
   ProjectDecisionResponse: apiProjectDecisionSchema,
   BpmnModelResponse: apiBpmnModelSchema,
   BpmnVersionResponse: apiBpmnVersionSchema,

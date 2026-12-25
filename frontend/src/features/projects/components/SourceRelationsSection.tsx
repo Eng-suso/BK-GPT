@@ -4,12 +4,13 @@ import { CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
 
 import type { ClaimRelation, ClaimRelationSide, DivergenceType, ProjectSource } from "@/contracts/workspace";
 import { useSourceRelationsQuery } from "../api";
+import { RelationDecision } from "./RelationDecision";
 
 /** Le divergenze che chiedono una scelta: le altre sono differenze da leggere. */
 const SERIOUS: ReadonlySet<DivergenceType> = new Set(["incompatible", "tension_to_explore"]);
 
 /**
- * Il confronto di una fonte con gli altri file del processo (P1.13).
+ * Il confronto di una fonte con gli altri file del progetto (P1.13).
  *
  * Un conflitto non si risolve in silenzio: ogni divergenza mostra le due
  * affermazioni una accanto all'altra, ognuna con il suo file, la sua ancora e
@@ -46,6 +47,9 @@ export function SourceRelationsSection({ source }: { source: ProjectSource }): R
           <p className="text-body-sm text-[var(--color-status-warning)]" role="alert">
             {t("detail.sources.relations.failed")}
           </p>
+        ) : null}
+        {source.reconcileStatus === "done" && source.reconcileError ? (
+          <p className="text-micro text-[var(--color-status-warning)]">{source.reconcileError}</p>
         ) : null}
         {divergences.length === 0 && corroborations.length === 0 && source.reconcileStatus === "done" ? (
           <p className="text-body-sm text-muted-foreground">{t("detail.sources.relations.none")}</p>
@@ -101,7 +105,7 @@ export function SourceRelationsSection({ source }: { source: ProjectSource }): R
 function DivergenceItem({ relation }: { relation: ClaimRelation }): React.JSX.Element {
   const { t } = useTranslation("projects");
   const type = relation.divergenceType ?? "tension_to_explore";
-  const serious = SERIOUS.has(type);
+  const serious = SERIOUS.has(type) && !relation.decision;
   return (
     <li
       className={`flex flex-col gap-2 rounded-md border p-3 ${
@@ -128,6 +132,7 @@ function DivergenceItem({ relation }: { relation: ClaimRelation }): React.JSX.El
           {t("detail.sources.relations.weakened", { reasons: relation.reasons.join("; ") })}
         </p>
       ) : null}
+      <RelationDecision relation={relation} />
     </li>
   );
 }
@@ -144,6 +149,11 @@ function RelationSide({ side, label }: { side: ClaimRelationSide; label: string 
         </span>
         <span className="shrink-0 font-mono">{side.anchorRef}</span>
       </p>
+      {side.processName ? (
+        <p className="text-micro break-words text-muted-foreground">
+          {t("detail.sources.relations.process", { name: side.processName })}
+        </p>
+      ) : null}
       <p className="text-body-sm leading-relaxed text-foreground">{side.statement}</p>
       <p className="text-micro break-words text-muted-foreground">
         <q className="italic">{side.quote}</q>

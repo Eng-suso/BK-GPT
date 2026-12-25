@@ -238,11 +238,12 @@
         "none": "Il documento non afferma niente su come si lavora.",
         "verified": "citazione verificata",
         "unverified": "citazione da controllare",
-        "loadFailed": "Impossibile leggere le affermazioni: riprova."
+        "loadFailed": "Impossibile leggere le affermazioni: riprova.",
+        "superseded": "superata da un altro file"
       },
       "relations": {
         "heading": "Confronto con gli altri file",
-        "pending": "DeliR confronta queste affermazioni con gli altri file del processo…",
+        "pending": "DeliR confronta queste affermazioni con gli altri file del progetto…",
         "failed": "Confronto non riuscito: le affermazioni restano, senza confronto.",
         "loading": "Carico il confronto…",
         "loadFailed": "Impossibile leggere il confronto: riprova.",
@@ -259,6 +260,27 @@
           "scope_difference": "Ambiti diversi",
           "knowledge_gap": "Una parte non sa",
           "complementary": "Complementari"
+        },
+        "process": "Processo: {{name}}",
+        "decision": {
+          "title": "Versione valida",
+          "add": "Indica la versione valida",
+          "edit": "Modifica",
+          "choice": "Versione",
+          "description": "I file originali non cambiano. Agenti e simulazione usano la versione indicata.",
+          "chosen": {
+            "claim": "Questo file",
+            "other": "{{source}}",
+            "both": "Entrambe, in casi diversi"
+          },
+          "bothHint": "Le due versioni restano in uso; la divergenza non è più segnalata come aperta.",
+          "note": "Nota",
+          "notePlaceholder": "Es. Confermato dal responsabile acquisti",
+          "required": "Seleziona una versione.",
+          "remove": "Annulla la scelta",
+          "saved": "Versione valida salvata.",
+          "removed": "Scelta annullata: la divergenza è di nuovo aperta.",
+          "saveFailed": "Salvataggio non riuscito. Riprova."
         }
       },
       "clientWide": "Tutto il cliente",

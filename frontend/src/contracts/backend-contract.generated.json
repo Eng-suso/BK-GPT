@@ -167,6 +167,7 @@
         "name": "string",
         "process_id": "string?",
         "project_id": "string?",
+        "reconcile_error": "string?",
         "reconcile_status": "enum:pending|done|failed?",
         "retention": "enum:persistent|temporary",
         "roles": "enum:context|process_evidence|policy|operational_data[]",
@@ -198,6 +199,7 @@
         "name": "string",
         "process_id": "string?",
         "project_id": "string?",
+        "reconcile_error": "string?",
         "reconcile_status": "enum:pending|done|failed?",
         "retention": "enum:persistent|temporary",
         "roles": "enum:context|process_evidence|policy|operational_data[]",
@@ -205,6 +207,82 @@
         "status": "string",
         "suggested_roles": "enum:context|process_evidence|policy|operational_data[]?",
         "type": "string"
+      }
+    },
+    "ClaimRelationResponse": {
+      "required": [
+        "claim",
+        "id",
+        "kind",
+        "other"
+      ],
+      "properties": {
+        "claim": "ClaimRelationSide",
+        "decision": "RelationDecisionResponse?",
+        "declared_type": "enum:incompatible|scope_difference|formalization_difference|knowledge_gap|complementary|tension_to_explore?",
+        "divergence_label": "string?",
+        "divergence_type": "enum:incompatible|scope_difference|formalization_difference|knowledge_gap|complementary|tension_to_explore?",
+        "explanation": "string",
+        "id": "integer",
+        "kind": "enum:corroboration|divergence",
+        "other": "ClaimRelationSide",
+        "reasons": "string[]"
+      }
+    },
+    "ClaimRelationSide": {
+      "required": [
+        "anchor_ref",
+        "claim_id",
+        "quote",
+        "quote_verified",
+        "source_id",
+        "source_name",
+        "statement"
+      ],
+      "properties": {
+        "anchor_ref": "string",
+        "claim_id": "integer",
+        "process_name": "string?",
+        "quote": "string",
+        "quote_verified": "boolean",
+        "source_id": "string",
+        "source_name": "string",
+        "statement": "string"
+      }
+    },
+    "RelationDecisionResponse": {
+      "required": [
+        "decided_at",
+        "holds",
+        "note"
+      ],
+      "properties": {
+        "decided_at": "string",
+        "holds": "enum:claim|other|both",
+        "note": "string"
+      }
+    },
+    "SourceClaimResponse": {
+      "required": [
+        "anchor_ref",
+        "extracted_at",
+        "id",
+        "quote",
+        "quote_verified",
+        "segment_ordinal",
+        "source_id",
+        "statement"
+      ],
+      "properties": {
+        "anchor_ref": "string",
+        "extracted_at": "string",
+        "id": "integer",
+        "quote": "string",
+        "quote_verified": "boolean",
+        "segment_ordinal": "integer",
+        "source_id": "string",
+        "statement": "string",
+        "superseded": "boolean"
       }
     },
     "ProjectDecisionResponse": {

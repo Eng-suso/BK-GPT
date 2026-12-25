@@ -238,11 +238,12 @@
         "none": "The document says nothing about how the work is done.",
         "verified": "quote verified",
         "unverified": "quote to check",
-        "loadFailed": "Claims could not be loaded: try again."
+        "loadFailed": "Claims could not be loaded: try again.",
+        "superseded": "superseded by another file"
       },
       "relations": {
         "heading": "Comparison with other files",
-        "pending": "DeliR is comparing these claims with the other files of the process…",
+        "pending": "DeliR is comparing these statements with the other files in the project…",
         "failed": "Comparison failed: the claims stay, without comparison.",
         "loading": "Loading the comparison…",
         "loadFailed": "The comparison could not be loaded: try again.",
@@ -259,6 +260,27 @@
           "scope_difference": "Different scopes",
           "knowledge_gap": "One side does not know",
           "complementary": "Complementary"
+        },
+        "process": "Process: {{name}}",
+        "decision": {
+          "title": "Valid version",
+          "add": "Set the valid version",
+          "edit": "Edit",
+          "choice": "Version",
+          "description": "The original files do not change. Agents and simulation use the version you set.",
+          "chosen": {
+            "claim": "This file",
+            "other": "{{source}}",
+            "both": "Both, in different cases"
+          },
+          "bothHint": "Both versions stay in use; the divergence is no longer reported as open.",
+          "note": "Note",
+          "notePlaceholder": "E.g. Confirmed by the purchasing manager",
+          "required": "Select a version.",
+          "remove": "Clear the choice",
+          "saved": "Valid version saved.",
+          "removed": "Choice cleared: the divergence is open again.",
+          "saveFailed": "Could not save. Try again."
         }
       },
       "clientWide": "Whole client",
