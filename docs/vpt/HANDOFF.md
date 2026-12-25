@@ -82,32 +82,28 @@ PR #299, branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e
 Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**
 
 - Metodo: `backend/eventlog/adaptive.py`. Correzioni minime per caso: `alignment.py`. Misura sul prodotto: `scripts/benchmark_pdc.py`.
-- **Sul prodotto** (2026-12-25, commit `7ac5da7c`, campione fisso di 71 log, uno alla volta, nessuno fallito): media **97,9**, 4,4 s per log.
+- **Sul prodotto** (2026-12-25, commit `2c39c576`, un log alla volta, nessuno fallito). 2016, 2017 e 2019 sono tutti i loro log; 2020, 2021 e 2022
+  un campione fisso; **2025 intero, 288 su 288**. Pyrrhus sul 2025 è a 91,9.
 
   | Edizione | F | Positivi | Negativi | Secondi | Log |
   |---|---|---|---|---|---|
-  | 2016 | 97,8 | 96,0 | 100,0 | 2,8 | 10 |
-  | 2017 | 96,1 | 99,0 | 94,0 | 2,6 | 10 |
-  | 2019 | 97,1 | 96,4 | 97,8 | 6,2 | 10 |
-  | 2020 | 99,9 | 100,0 | 99,7 | 5,4 | 9 |
-  | 2021 | 99,0 | 99,0 | 99,1 | 5,3 | 11 |
-  | 2022 | 97,0 | 97,1 | 96,9 | 2,0 | 11 |
-  | 2025 | 98,5 | 98,7 | 98,3 | 6,5 | 10 |
+  | 2016 | 97,8 | 96,0 | 100,0 | 2,9 | 10 |
+  | 2017 | 96,1 | 99,0 | 94,0 | 2,4 | 10 |
+  | 2019 | 97,1 | 96,4 | 97,8 | 5,2 | 10 |
+  | 2020 | 99,9 | 100,0 | 99,7 | 4,8 | 9 |
+  | 2021 | 99,0 | 99,0 | 99,1 | 4,9 | 11 |
+  | 2022 | 97,1 | 97,1 | 97,1 | 1,9 | 11 |
+  | 2025 | **98,6** | 98,7 | 98,6 | 4,2 | 288 |
 
-  Il campione 2025 è di 10 log su 288: non si confronta ancora con il 91,8 di Pyrrhus. Su 8 log le correzioni di qualche caso sono contate per
-  eccesso (3 nel 2019, 5 nel 2025). Versioni prima, stesso campione: `f40cf152` 92,2; `4a7b9533` 92,7.
+  Il 2025 intero era a 98,0 e 9,4 s: il salto viene dalla rarità letta ramo per ramo (`habits._Branch`), scelta sulla metà A. Tempi 2025: p95 7,5 s,
+  massimo 9,7, 130 log oltre i 4 s; memoria del server 755 MB. È un'edizione di sviluppo, non una prova cieca.
 - **Ritocchi al disegno finito** (`refine.py`, 2026-12-25): una mossa alla volta, tenuta solo se migliora due esami diversi e se spiega una parte notevole
   dei casi rifiutati. Scelti sulla metà A (97,4 → 97,7), confermati sulla B (97,3 → 97,5) e senza effetto sui processi generati. Sul prodotto 97,3 → 97,9:
   2021_0010012 86 → 99,6, 2016_6 75 → 94,7, 2016_10 75 → 88,9; **peggiora** 2022_1100014 87,8 → 80,4, da capire. La metà B è già servita a più
   conferme: la prova che conta resta l'edizione tenuta da parte.
 - **Dove si perde**: 2022_1100014 (80), 2016_10, 2017_5/_8/_10 (89), 2025_12011100 (92), 2022_1110111, 2019_10 (93), 2019_9, 2016_6 (94-95).
-- **Tempo**: 4,4 s di media, **sopra i 4**: `31698ba4` faceva 3,8 e i ritocchi ne aggiungono 0,6. 31 log su 71 superano i 4 s, il più lento 11,6 (2025_01001110).
-  La macchina di prova oscilla del 30-40% fra una prova e l'altra: confrontare solo con prove alternate.
+- **Tempo**: sopra i 4 s su 2019, 2020, 2021 e 2025. La macchina di prova oscilla del 30-40% fra una prova e l'altra: confrontare solo con prove alternate.
 - **Scartato** (2026-12-25): limitare anche i ritocchi che stringono il disegno. Un log in meno su A, uno in meno su B, e 2022_1100014 non migliora.
-- **PDC 2025 intero sul prodotto** (2026-12-25, 288 log su 288, nessuno fallito, commit `b6c3c851`, due log alla volta): F **98.04**, positivi 98.08,
-  negativi 98.01; Pyrrhus 91,8. 102 log sotto 98, il peggiore 86.9; correzioni stimate su 116. Memoria del server 978 MB.
-  **Il tempo non c'e'**: media 9.4 s, p95 20.6, massimo 33.5, 276 log oltre 4 s; misurato con altre prove in corso, va rifatto a macchina libera.
-  Punto debole: dipendenze a distanza (96,4 contro 99,7 senza). E' un'edizione di sviluppo, i cui modelli sono stati guardati: non e' una prova di generalita'.
 - Il metro coincide con il pubblicato sui miner banali: 2025 scarto 0,0; 2022 fino a 2,4 punti, da capire (`benchmark_pdc.py check`).
 - **1:1, 1:n, n:1, n:m** (Sohayb, 2026-12-25: la qualità deve valere in tutti e quattro). Il PDC ha un identificativo solo per caso e misura l'1:1.
   Banco con verità nota: `scripts/benchmark_relations.py`, ordini e fatture generati, il motore da solo. F sui semi 500-515 (12 semi prima, stesso esito):
@@ -133,8 +129,9 @@ Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `
   finivano nel disegno e l'aderenza diceva 100%. Ora restano deviazioni. BPIC 2019 identico in tutti e 6 i gruppi. **Scartato**: togliere le strade
   rare dalla precision (il gruppo piu' grande di BPIC 2019 perdeva il vantaggio, 96,1 -> 95,2). Il livello dettagliato le tiene ancora: per il PDC
   un comportamento che si ripete e' vero.
-- **Bilanciato, il livello predefinito, resta lontano dal dettagliato** sui processi con verita' nota: F 86,6 contro circa 98 (semi 4000-4059 e 2000+). Da
-  decidere prima di dire che il 98 vale per cio' che il consulente vede.
+- **Processi generati** (`scripts/benchmark_generated.py`, semi 4000-4039, livello dettagliato): F 96,2, positivi 99,7, negativi 94,0. Lo script imparava le
+  abitudini senza il disegno: i numeri di prima (circa 98) non erano quelli del prodotto. Si perde quasi tutto dove ci sono **errori e scelte legate insieme**
+  (90,3; con doppioni 87,7). Il livello bilanciato, quello predefinito, resta sotto il dettagliato: da rimisurare con lo script corretto.
 - Il voto usa disegno **e abitudini** (`habits.py`), non il solo disegno.
 - **BPI 2019 contro il vincitore, stesso metro** (`scripts/benchmark_bpic2019_winner.py`, tutti i casi, i suoi disegni trascritti dalle figure).
   Media armonica fra trace fitness e precision, vincitore / `main` / livello «equilibrato» nuovo:
