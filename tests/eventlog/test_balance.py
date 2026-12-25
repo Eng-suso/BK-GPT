@@ -7,7 +7,7 @@ import pytest
 
 from backend.eventlog.adaptive import adaptive_with
 from backend.eventlog.alignment import Corrections, _node
-from backend.eventlog.balance import balance, discover_balanced
+from backend.eventlog.balance import _trial, balance, discover_balanced
 from backend.eventlog.discovery import Block, discover
 from backend.eventlog.paths import Paths
 from backend.eventlog.touch_up import recounted, touch_ups
@@ -101,3 +101,13 @@ def test_a_repetition_that_half_of_the_cases_do_stays_in_the_drawing():
     corrections = Corrections(discover_balanced(log))
 
     assert [corrections.of(case) for case in log] == [0, 0, 0, 0]
+
+
+def test_the_drawing_starts_as_most_cases_do():
+    """Un inizio che quasi nessuno prende farebbe sparire gli altri casi dalla precision, che salirebbe."""
+    log = Counter({("scrivi", "apri", "chiudi"): 80, ("apri", "chiudi"): 20})
+    cut = _made("sequence", _step("apri"), _step("scrivi"), _step("chiudi"))
+    assert Paths(cut).precision(log) > 0
+    assert _trial(cut, log) == 0.0
+    drawn = Paths(discover_balanced(log))
+    assert drawn.can_start("scrivi") and drawn.can_start("apri")

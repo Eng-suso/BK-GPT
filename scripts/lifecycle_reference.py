@@ -27,6 +27,7 @@ import contextlib
 import io
 import json
 import random
+import signal
 import sys
 import time
 from collections import Counter
@@ -39,6 +40,8 @@ RESULT = ROOT / "docs" / "vpt" / "bench-oc" / "lifecycles.json"
 SAMPLE, LONGEST = 200, 60
 #: Secondi per allineare un caso: se una rete non ci riesce il caso esce dal confronto di tutte.
 PATIENCE = 5.0
+#: E per la precision di una rete su tutto il campione.
+PRECISION_PATIENCE = 300
 #: Eventi, i primi nel tempo, su cui si misurano le reti intere: contengono tutto cio' che e' successo prima di ognuno.
 WINDOW = 150
 
@@ -203,6 +206,7 @@ def types(data: dict[str, Any], only: list[str], size: int) -> None:
     from pm4py.algo.conformance.alignments.petri_net import algorithm as alignments
     from pm4py.algo.evaluation.precision import algorithm as precision
 
+    signal.signal(signal.SIGALRM, _give_up)
     for name in only or data["types"]:
         one = data["types"][name]
         paths = list(one["paths"].values())
@@ -233,9 +237,21 @@ def types(data: dict[str, Any], only: list[str], size: int) -> None:
         one["scores"] = {}
         for key, net in nets.items():
             fit = sum(fits[key][tuple(path)] or 0.0 for path in kept) / len(kept)
-            exact = precision.apply(_log(kept), *net, variant=precision.Variants.ALIGN_ETCONFORMANCE, parameters={"show_progress_bar": False})
+            signal.alarm(PRECISION_PATIENCE)
+            try:
+                exact = precision.apply(_log(kept), *net, variant=precision.Variants.ALIGN_ETCONFORMANCE, parameters={"show_progress_bar": False})
+            except TimeoutError:
+                # Rete troppo larga per la misura pubblicata: si dichiara, non si stima.
+                one["scores"][key] = {"fitness": round(fit, 4), "precision": None, "f": None}
+                continue
+            finally:
+                signal.alarm(0)
             one["scores"][key] = _score(fit, exact)
         print(name, one["sample"], one["scores"], flush=True)
+
+
+def _give_up(*_: object) -> None:
+    raise TimeoutError
 
 
 def _score(fitness: float, precision: float) -> dict[str, float]:
@@ -336,7 +352,7 @@ def summary(sources: list[Path]) -> None:
     for source in sources:
         data = json.loads(source.read_text(encoding="utf-8"))
         kept = ("objects", "events", "seconds", "steps", "left_out", "too_long", "sample", "out_of_time", "scores")
-        scored = [one["scores"] for one in data["types"].values() if one.get("scores")]
+        scored = [one["scores"] for one in data["types"].values() if one.get("scores") and all(net["f"] is not None for net in one["scores"].values())]
         found[data["log"]] = {
             "overview_seconds": data["overview_seconds"], "graph": data.get("graph"),
             "types": {name: {key: one[key] for key in kept if key in one} for name, one in data["types"].items()},

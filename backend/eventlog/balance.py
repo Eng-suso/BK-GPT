@@ -10,7 +10,8 @@ piu' alta fra copertura e precision. La copertura e' la media di due quote:
 - **casi seguiti per intero**: senza, un giro che fa meta' dei casi si potrebbe togliere, perche' a ogni
   caso costa poche correzioni; per chi legge, meta' dei casi normali sarebbero deviazioni.
 
-La precision dice quanto di cio' che il disegno permette succede davvero (``Paths.precision``).
+La precision dice quanto di cio' che il disegno permette succede davvero (``Paths.precision``). Un disegno che non
+comincia come cominciano piu' spesso i casi non si sceglie.
 
 Il migliore si ritocca poi un pezzo alla volta (``touch_up``), finche' la misura sale. Alla fine i rami paralleli
 che quasi sempre si fanno nello stesso ordine tornano in fila (``ordered``).
@@ -134,8 +135,10 @@ def _trial(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0
     I casi molto lontani dal disegno si contano per eccesso: cercarne il minimo costerebbe minuti.
     """
     paths = Paths(block)
-    precision = paths.precision(log)
     known = block.steps()
+    if not _starts_as_usual(paths, known, log):
+        return 0.0
+    precision = paths.precision(log)
     shortest = _cost(paths, ())
     covered = 1.0
     if _harmonic(covered, precision) < at_least:
@@ -147,6 +150,18 @@ def _trial(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0
         if _harmonic(max(covered, 0.0), precision) < at_least:
             return 0.0
     return _harmonic(max(covered, 0.0), precision)
+
+
+def _starts_as_usual(paths: Paths, known: frozenset[str], log: Counter[tuple[str, ...]]) -> bool:
+    """Se il disegno ammette l'inizio piu' frequente.
+
+    La precision non guarda piu' un caso da dove esce dal disegno: tagliare via l'inizio di quasi tutti la farebbe salire.
+    """
+    starts: Counter[str] = Counter()
+    for trace, times in log.items():
+        if (step := next((step for step in trace if step in known), None)) is not None:
+            starts[step] += times
+    return not starts or paths.can_start(min(starts, key=lambda step: (-starts[step], step)))
 
 
 def _cost(paths: Paths, trace: tuple[str, ...]) -> int:
