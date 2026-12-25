@@ -64,6 +64,7 @@ from backend.workspace_database.process_splits import (
     get_process_split,
     save_process_split,
 )
+from backend.workspace_database.process_structure import StructureProblem, set_up_process_structure
 from backend.workspace_database.registry import (
     DEFAULT_LIST_LIMIT,
     MAX_LIST_LIMIT,
@@ -240,6 +241,8 @@ from backend.workspace_storage import (
 )
 
 __all__ = [
+    "StructureProblem",
+    "set_up_process_structure",
     "clear_handoff_content",
     "describe_handoff",
     "list_handoff_contents",

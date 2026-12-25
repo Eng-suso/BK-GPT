@@ -161,15 +161,63 @@ def place_parts_in_macro_process(
         macro.parent_id = next((member.macro_process_id for member in origin.macro_memberships), None)
         session.add(macro)
         session.flush()
+    _put_last(session, macro, part_ids)
+    return macro
+
+
+def set_up_macro_processes(
+    session: Session, client_id: str, wanted: Iterable[Mapping[str, Any]]
+) -> tuple[list[str], list[str]]:
+    """Crea o completa questi macroprocessi. Chi chiama ha gia' preso il blocco sull'azienda.
+
+    Ognuno porta ``name``, ``owner``, ``inside`` (il nome di quello che lo contiene) e ``process_ids``
+    nel loro ordine. Quello che non e' detto resta com'era, e i processi che c'erano gia' restano, davanti.
+
+    Returns:
+        I nomi di quelli nuovi e di quelli che c'erano gia'.
+
+    Raises:
+        MacroProcessNotFound: quello che deve contenerlo non c'e' e non e' fra questi.
+        MacroProcessConflict: uno finirebbe dentro se stesso.
+    """
+    macros = _macros_of(session, client_id)
+    by_name = {macro.name_key: macro for macro in macros.values()}
+    created, completed = [], []
+    items = list(wanted)
+    for item in items:
+        name = _clean(item["name"])
+        if normalize_name(name) in by_name:
+            completed.append(by_name[normalize_name(name)].name)
+            continue
+        macro = _new_macro(client_id, name, position=_next_position(macros.values()))
+        session.add(macro)
+        macros[macro.id] = by_name[macro.name_key] = macro
+        created.append(name)
+    session.flush()
+    for item in items:
+        macro = by_name[normalize_name(item["name"])]
+        if item.get("owner"):
+            macro.owner = _clean(item["owner"])
+        if item.get("inside"):
+            above = by_name.get(normalize_name(item["inside"]))
+            if above is None:
+                raise MacroProcessNotFound(f"Il macroprocesso «{item['inside']}» non c'è: va registrato anche lui.")
+            macro.parent_id = _parent(macro, above.id, macros)
+        _put_last(session, macro, item["process_ids"])
+    session.flush()
+    return created, completed
+
+
+def _put_last(session: Session, macro: WorkspaceMacroProcess, process_ids: list[str]) -> None:
+    """Mette questi processi in fondo, in quest'ordine; gli altri restano davanti."""
     members = {member.process_id: member for member in _members_of(session, [macro.id])}
-    others = [process_id for process_id in members if process_id not in part_ids]
-    for position, process_id in enumerate([*others, *part_ids]):
+    others = [process_id for process_id in members if process_id not in process_ids]
+    for position, process_id in enumerate([*others, *process_ids]):
         if process_id in members:
             members[process_id].position = position
         else:
             session.add(_new_member(macro.id, process_id, position))
     session.flush()
-    return macro
 
 
 def name_macro_process(client_id: str, current: str, label: str) -> int:

@@ -88,20 +88,25 @@ def decide_process_handoff(client_id: str, from_id: str, to_id: str, decision: D
     assert_write_allowed("confermare un collegamento fra processi")
     with workspace_connection() as session:
         _lock_pair(session, client_id, from_id, to_id)
-        row = session.get(WorkspaceProcessHandoff, (from_id, to_id))
-        drawings = _drawings(session, (from_id, to_id))
-        shared = _shared(drawings[from_id], drawings[to_id])
-        if row is None:
-            row = WorkspaceProcessHandoff(
-                from_process_id=from_id, to_process_id=to_id, tenant_id=tenant_id(),
-                origin="name" if shared else "consultant",
-                goes_back=_comes_before(session, to_id, from_id), events_json="[]",
-            )
-            session.add(row)
-        # La decisione poggia su quello che i disegni dicono oggi.
-        kept = [name for name in json.loads(row.events_json) if _still_drawn(name, row, drawings)]
-        row.events_json = _written([*kept, *shared])
-        row.state, row.updated_at = decision, now_iso()
+        record_decision(session, from_id, to_id, decision)
+
+
+def record_decision(session: Session, from_id: str, to_id: str, decision: Decision) -> None:
+    """La decisione, dentro la transazione di chi chiama, che ha gia' preso il blocco sull'azienda."""
+    row = session.get(WorkspaceProcessHandoff, (from_id, to_id))
+    drawings = _drawings(session, (from_id, to_id))
+    shared = _shared(drawings[from_id], drawings[to_id])
+    if row is None:
+        row = WorkspaceProcessHandoff(
+            from_process_id=from_id, to_process_id=to_id, tenant_id=tenant_id(),
+            origin="name" if shared else "consultant",
+            goes_back=_comes_before(session, to_id, from_id), events_json="[]",
+        )
+        session.add(row)
+    # La decisione poggia su quello che i disegni dicono oggi.
+    kept = [name for name in json.loads(row.events_json) if _still_drawn(name, row, drawings)]
+    row.events_json = _written([*kept, *shared])
+    row.state, row.updated_at = decision, now_iso()
 
 
 def forget_handoff_decision(client_id: str, from_id: str, to_id: str) -> None:
@@ -144,15 +149,31 @@ def describe_handoff(
     assert_write_allowed("descrivere un collegamento fra processi")
     with workspace_connection() as session:
         _lock_pair(session, client_id, from_id, to_id)
-        row = session.get(WorkspaceHandoffContent, (from_id, to_id))
-        if row is None:
-            row = WorkspaceHandoffContent(from_process_id=from_id, to_process_id=to_id, tenant_id=tenant_id())
-            session.add(row)
-        row.what, row.channel, row.note = what, channel, note
-        row.wait_minutes, row.incomplete_percent = wait_minutes, incomplete_percent
-        row.updated_at = now_iso()
-        session.flush()
-        return _content(row)
+        return record_content(
+            session, from_id, to_id,
+            what=what, channel=channel, wait_minutes=wait_minutes, incomplete_percent=incomplete_percent, note=note,
+        )
+
+
+def record_content(session: Session, from_id: str, to_id: str, **fields: Any) -> dict[str, Any]:
+    """Scrive i campi dichiarati e lascia gli altri com'erano, dentro la transazione di chi chiama.
+
+    Raises:
+        ValueError: non c'era ancora una descrizione e ``what`` manca.
+    """
+    row = session.get(WorkspaceHandoffContent, (from_id, to_id))
+    if row is None:
+        if not fields.get("what"):
+            raise ValueError("Manca che cosa passa fra i due processi.")
+        row = WorkspaceHandoffContent(
+            from_process_id=from_id, to_process_id=to_id, tenant_id=tenant_id(), channel="", note=""
+        )
+        session.add(row)
+    for name, value in fields.items():
+        setattr(row, name, value)
+    row.updated_at = now_iso()
+    session.flush()
+    return _content(row)
 
 
 def clear_handoff_content(client_id: str, from_id: str, to_id: str) -> None:
