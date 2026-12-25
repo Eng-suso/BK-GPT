@@ -7,10 +7,10 @@ Le risposte sono quelle di ``Paths.admits``.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cached_property
-from itertools import pairwise, takewhile
+from itertools import chain, pairwise, takewhile
 from math import inf
 
 from backend.eventlog.discovery import Block, Trace
@@ -44,15 +44,15 @@ class Verdicts:
     def _of(self, block: Block) -> _Verdict:
         found = self._known.get(block)
         if found is None:
-            found = self._known[block] = _Verdict(block, [self._of(child) for child in block.children])
+            found = self._known[block] = _Verdict(block, [self._of(child) for child in block.children], self._of)
         return found
 
 
 class _Verdict:
     """Le risposte di un blocco."""
 
-    def __init__(self, block: Block, children: list[_Verdict]) -> None:
-        self._block, self._children = block, children
+    def __init__(self, block: Block, children: list[_Verdict], of: Callable[[Block], _Verdict]) -> None:
+        self._block, self._children, self._of = block, children, of
         self.steps: frozenset[str] = frozenset({block.name}) if block.kind == "step" else frozenset().union(
             *(child.steps for child in children))
         #: Un passo che sta in due figli non dice in quale dei due e' il caso.
@@ -83,12 +83,29 @@ class _Verdict:
         if kind == "choice":
             return any(child.admits(trace) for child in self._children)
         if kind == "parallel":
-            if not self._apart:
+            if len(self._branches) == 1:
                 return self._paths.admits(trace)
-            return all(child.admits(tuple(filter(child.steps.__contains__, trace))) for child in self._children)
+            return all(branch.admits(tuple(filter(branch.steps.__contains__, trace))) for branch in self._branches)
         if kind == "sequence" and self._apart:
             return self._in_order(trace)
         return self._visits(trace)
+
+    @cached_property
+    def _branches(self) -> list[_Verdict]:
+        """I rami che vanno insieme, uniti quando hanno un passo in comune: ogni gruppo si controlla per conto suo."""
+        if self._apart:
+            return self._children
+        groups: list[list[_Verdict]] = []
+        for child in self._children:
+            sharing = [group for group in groups if any(child.steps & other.steps for other in group)]
+            groups = [group for group in groups if group not in sharing]
+            groups.append([*chain.from_iterable(sharing), child])
+        if len(groups) == 1:
+            return [self]
+        return [
+            group[0] if len(group) == 1 else self._of(Block("parallel", self._block.times, children=tuple(child._block for child in group)))
+            for group in groups
+        ]
 
     @cached_property
     def _paths(self) -> Paths:
@@ -122,6 +139,7 @@ class _Verdict:
         """Se il caso si divide in visite ai figli, una dopo l'altra come dicono i collegamenti."""
         if not trace:
             return self._onward[None].out
+        size = len(trace)
         # In quali figli si puo' entrare a ogni punto del caso.
         doors: list[set[int]] = [set() for _ in trace]
         doors[0] |= self._onward[None].doors
@@ -130,14 +148,17 @@ class _Verdict:
                 child, onward = self._children[at], self._onward[at]
                 if trace[begin] not in child._first:
                     continue
-                for end in range(begin + 1, len(trace) + 1):
-                    if trace[end - 1] not in child.steps:
+                inside, following, reached = child.steps, onward.steps, onward.doors
+                # Un passo solo occupa un posto solo: non serve provare a farlo durare di piu'.
+                last = begin + 1 if child._block.kind == "step" else size
+                for end in range(begin + 1, last + 1):
+                    if trace[end - 1] not in inside:
                         break
-                    if end == len(trace):
+                    if end == size:
                         if onward.out and child.admits(trace[begin:]):
                             return True
-                    elif trace[end] in onward.steps and not doors[end] >= onward.doors and child.admits(trace[begin:end]):
-                        doors[end] |= onward.doors
+                    elif trace[end] in following and not doors[end] >= reached and child.admits(trace[begin:end]):
+                        doors[end] |= reached
         return False
 
 
