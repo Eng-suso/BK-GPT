@@ -13,7 +13,6 @@ import gzip
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, BinaryIO, cast
 
@@ -49,7 +48,7 @@ def measure(dataset_id: str) -> dict[str, Any]:
     prints = {path.name: _sha256(path) for path in paths}
     if dataset_id.startswith("pdc"):
         logs = [read_traces(folder, TRAINING, log) for log in training_logs(folder)]
-        return {"sha256": prints, "logs": len(logs), **_size([_counted(log) for log in logs])}
+        return {"sha256": prints, "logs": len(logs), **_size([Counter(log) for log in logs])}
     events = [path for path in paths if ".xes" in path.name]
     if events:
         return {"sha256": prints, "logs": len(events), **_size([_xes(path) for path in events])}
@@ -74,11 +73,7 @@ def _xes(path: Path) -> Counter[Trace]:
         for row in rows:
             at = {name: value for name, value in zip(header, row, strict=False) if name in ("case:concept:name", "concept:name")}
             cases.setdefault(at.get("case:concept:name", ""), []).append(at.get("concept:name", ""))
-    return _counted(tuple(steps) for steps in cases.values())
-
-
-def _counted(cases: Iterable[Trace]) -> Counter[Trace]:
-    return Counter(cases)
+    return Counter(tuple(steps) for steps in cases.values())
 
 
 def _size(logs: list[Counter[Trace]]) -> dict[str, Any]:
