@@ -633,7 +633,7 @@
     "links": {
       "title": "Relazioni",
       "empty": "Nessuna relazione dichiarata.",
-      "per": "Per ogni {{object}}",
+      "per": "{{other}} per ogni {{object}}",
       "quantity": "Numero di {{other}} per ogni {{object}}",
       "undeclared": "Non dichiarato"
     },
@@ -647,14 +647,16 @@
       "holds": "Confermato dai dati",
       "broken": "In contrasto con i dati",
       "never_more": "Nei dati mai più di 1",
-      "unstated": "Presente nei dati",
+      "unstated": "Rilevato nei dati, non dichiarato",
       "disputed": "Fonti discordanti"
     },
     "evidence": {
-      "objects": "{{count}} {{object}} nei dati",
+      "objects": "{{object}}: {{count}} nei dati",
       "without": "{{count}} senza {{other}}",
-      "several": "{{count}} con più di 1 {{other}} (massimo {{most}})",
-      "examples": "Esempi: {{codes}}"
+      "several": "{{count}} con più di 1 {{other}}",
+      "examples": "Esempi: {{codes}}",
+      "always": "sempre 1 {{other}}",
+      "range": "{{other}}: da {{least}} a {{most}}"
     },
     "sources_one": "{{count}} dichiarazione",
     "sources_other": "{{count}} dichiarazioni",

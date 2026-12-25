@@ -633,7 +633,7 @@
     "links": {
       "title": "Relationships",
       "empty": "No relationships stated.",
-      "per": "For each {{object}}",
+      "per": "{{other}} for each {{object}}",
       "quantity": "Number of {{other}} for each {{object}}",
       "undeclared": "Not stated"
     },
@@ -647,14 +647,16 @@
       "holds": "Confirmed by the data",
       "broken": "In conflict with the data",
       "never_more": "Never more than 1 in the data",
-      "unstated": "Present in the data",
+      "unstated": "Found in the data, not stated",
       "disputed": "Conflicting sources"
     },
     "evidence": {
-      "objects": "{{count}} {{object}} in the data",
+      "objects": "{{object}}: {{count}} in the data",
       "without": "{{count}} without {{other}}",
-      "several": "{{count}} with more than 1 {{other}} (maximum {{most}})",
-      "examples": "Examples: {{codes}}"
+      "several": "{{count}} with more than 1 {{other}}",
+      "examples": "Examples: {{codes}}",
+      "always": "always 1 {{other}}",
+      "range": "{{other}}: from {{least}} to {{most}}"
     },
     "sources_one": "{{count}} statement",
     "sources_other": "{{count}} statements",

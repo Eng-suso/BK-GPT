@@ -41,7 +41,7 @@ function Side({ side, statements, change }: { side: CheckedSide; statements: Map
   return (
     <div className="grid grid-cols-1 gap-x-5 gap-y-2 border-t border-border/60 py-3 first-of-type:mt-2 last:pb-0 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="text-xs text-muted-foreground">{t("objectModel.links.per", { object })}: {other}</span>
+        <span className="text-xs text-muted-foreground">{t("objectModel.links.per", { object, other: capital(other) })}</span>
         <VocabularySelect
           aria-label={t("objectModel.links.quantity", { object, other })}
           value={side.quantity ?? ""}
@@ -55,15 +55,7 @@ function Side({ side, statements, change }: { side: CheckedSide; statements: Map
         {side.checks.map((check) => (
           <div key={check.log.event_log_id} className="flex min-w-0 flex-col gap-0.5">
             <StatusIndicator tone={TONES[check.finding]} label={t(`objectModel.finding.${check.finding}`)} />
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {[
-                t("objectModel.evidence.objects", { count: check.objects, object }),
-                check.without > 0 && t("objectModel.evidence.without", { count: check.without, other }),
-                check.several > 0 && t("objectModel.evidence.several", { count: check.several, other, most: check.most }),
-                check.examples.length > 0 && t("objectModel.evidence.examples", { codes: check.examples.join(", ") }),
-                check.log.name,
-              ].filter(Boolean).join(" · ")}
-            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground"><Evidence check={check} object={object} other={other} /></p>
           </div>
         ))}
         {side.decision_id ? (
@@ -78,4 +70,18 @@ function Side({ side, statements, change }: { side: CheckedSide; statements: Map
       </div>
     </div>
   );
+}
+
+/** I numeri del confronto: quanti oggetti, quanti ne ha ognuno, e gli esempi che contraddicono la dichiarazione. */
+function Evidence({ check, object, other }: { check: CheckedSide["checks"][number]; object: string; other: string }): string {
+  const { t } = useTranslation("projects");
+  const least = check.without > 0 ? 0 : 1;
+  return [
+    t("objectModel.evidence.objects", { count: check.objects, object: capital(object) }),
+    least === check.most ? t("objectModel.evidence.always", { other }) : t("objectModel.evidence.range", { other, least, most: check.most }),
+    check.without > 0 && t("objectModel.evidence.without", { count: check.without, other }),
+    check.several > 0 && t("objectModel.evidence.several", { count: check.several, other }),
+    check.examples.length > 0 && t("objectModel.evidence.examples", { codes: check.examples.join(", ") }),
+    check.log.name,
+  ].filter(Boolean).join(" · ");
 }
