@@ -5,67 +5,67 @@
    "values": {
     "case_attributes": "251734 casi",
     "quality": {
-     "rows_read": 1595923,
-     "events": 1595923,
-     "cases": 251734,
      "activities": 42,
-     "resources": 628,
-     "period_start": "1948-01-26T22:59:00+00:00",
-     "period_end": "2020-04-09T21:59:00+00:00",
+     "cases": 251734,
+     "events": 1595923,
      "events_without_start": 1595923,
      "issues": [
       {
        "code": "kept_identical",
-       "message": "Righe uguali in ogni colonna: tenute tutte, per scelta del consulente.",
        "count": 132748,
+       "excludes_rows": false,
+       "message": "Righe uguali in ogni colonna: tenute tutte, per scelta del consulente.",
        "rows": [
         1233,
         1276,
         1768,
         1918,
         1973
-       ],
-       "excludes_rows": false
+       ]
       },
       {
        "code": "possible_duplicate",
-       "message": "Eventi con lo stesso caso, attività, momento e risorsa, ma altri dati diversi: tenuti tutti.",
        "count": 48007,
+       "excludes_rows": false,
+       "message": "Eventi con lo stesso caso, attività, momento e risorsa, ma altri dati diversi: tenuti tutti.",
        "rows": [
         15542,
         15546,
         15547,
         15548,
         15549
-       ],
-       "excludes_rows": false
+       ]
       },
       {
        "code": "date_outside_period",
-       "message": "Casi con una data lontana dal resto del log: tenuti.",
        "count": 102,
+       "excludes_rows": false,
+       "message": "Casi con una data lontana dal resto del log: tenuti.",
        "rows": [
         3932,
         4003,
         4638,
         5935,
         19146
-       ],
-       "excludes_rows": false
+       ]
       },
       {
        "code": "cut_at_end",
-       "message": "Casi probabilmente ancora aperti alla fine dell'estrazione: tenuti.",
        "count": 2,
+       "excludes_rows": false,
+       "message": "Casi probabilmente ancora aperti alla fine dell'estrazione: tenuti.",
        "rows": [
         1515765,
         1515842
-       ],
-       "excludes_rows": false
+       ]
       }
      ],
-     "usual_start": "2017-03-31T21:59:00+00:00",
-     "usual_end": "2019-10-03T21:59:00+00:00"
+     "period_end": "2020-04-09T21:59:00+00:00",
+     "period_start": "1948-01-26T22:59:00+00:00",
+     "resources": 628,
+     "rows_read": 1595923,
+     "usual_end": "2019-10-03T21:59:00+00:00",
+     "usual_start": "2017-03-31T21:59:00+00:00"
     }
    }
   },
@@ -2705,7 +2705,7 @@
    }
   },
   "drawing": {
-   "sha256": "f05b71fdf089fb19c0ab06fb41bd50d5c9bcaaf467a4dfbe49c87b7abd50750c",
+   "sha256": "5348e5b293cfaa39afe3896d75fb874db8d8e1cbb94e79d3fe4c0f28483114f2",
    "values": {
     "block": {
      "kind": "sequence",
@@ -3477,27 +3477,27 @@
   }
  },
  "run": {
-  "commit": "249010e278b7d55d43078a3eb27797dcfddec999",
+  "commit": "d5a148bc56fd3e5f792e2d7cc254ed9f73cdccd3",
   "engine_changes": false,
-  "ran_at": "2026-12-24T19:54:09+00:00",
+  "ran_at": "2026-12-25T10:25:44+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 7643,
+  "peak_mb": 7644,
   "seconds": {
-   "read": 71.85,
-   "map": 25.19,
+   "read": 62.87,
+   "map": 24.15,
    "mapping": 0.0,
-   "kpi": 14.53,
-   "comparisons": 19.82,
-   "timings": 12.14,
-   "diagnostics": 46.04,
-   "documents": 26.96,
-   "rules": 43.26,
-   "codes": 4.84,
-   "groups": 15.07,
-   "drawing": 39.66
+   "kpi": 14.96,
+   "comparisons": 20.57,
+   "timings": 12.1,
+   "diagnostics": 38.31,
+   "documents": 30.11,
+   "rules": 39.15,
+   "codes": 6.22,
+   "groups": 69.52,
+   "drawing": 51.53
   }
  }
 }
