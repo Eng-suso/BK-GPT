@@ -312,7 +312,7 @@
         "readingSheets": "Reading the sheets…",
         "tooHeavy": "Even compressed, the file exceeds the 95 MB that can be sent at once. Export a shorter period or fewer columns."
       },
-      "fileHintLog": "Event logs: CSV and XES up to {{table}} MB, OCEL 2.0 up to {{ocel}} MB, Excel up to {{xlsx}} MB."
+      "fileHintLog": "Event logs: CSV up to {{table}} MB, XES up to {{xes}} MB, OCEL 2.0 up to {{ocel}} MB, Excel up to {{xlsx}} MB and about {{rows}} rows."
     },
     "decisions": {
       "all": "View all",

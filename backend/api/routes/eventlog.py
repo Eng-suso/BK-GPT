@@ -203,7 +203,8 @@ def read_event_log_limits() -> EventLogLimitsResponse:
     """Quanto puo' essere grande un event log su questa installazione, formato per formato."""
     now = limits.current()
     return EventLogLimitsResponse(
-        table=now.table, xlsx=now.workbook, xes=now.xes, ocel=now.objects, linked=now.linked, events=now.events
+        table=now.table, xlsx=now.workbook, xlsx_rows=now.sheet_rows, xes=now.xes, ocel=now.objects, linked=now.linked,
+        events=now.events,
     )
 
 

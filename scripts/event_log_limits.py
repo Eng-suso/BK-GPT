@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 from xml.sax.saxutils import escape, quoteattr
 
-from backend.eventlog import compact, limits, ocel_writing, workbench
+from backend.eventlog import compact, limits, ocel_writing, questions, workbench
 from backend.eventlog.mapping import ColumnMapping, apply_mapping
 from backend.eventlog.readers import Table
 from backend.eventlog.workbench import LogFile, Prepared
@@ -222,6 +222,8 @@ def measure(path: Path, config: Config) -> dict[str, Any]:
         timed(engine, lambda engine=engine: workbench.run(file, mapping, ask, engine=engine, config=config))
         peaks[engine] = workbench.run(file, mapping, used).analysis
         print(engine, seconds[engine], "s", peaks[engine], "MB", file=sys.stderr, flush=True)
+    # L'unica risposta grande quanto il file: i codici tornano al server, che li confronta con quelli dell'altro processo.
+    timed("codes_to_server", lambda: workbench.run(file, mapping, questions.read_codes))
     return {
         "file_mb": round(kept.byte_size / limits.MB, 1), "stored_mb": round(len(kept.data) / limits.MB, 1), **found,
         "reader_peak_mb": first.reader, "analysis_peak_mb": peaks, "server_peak_mb": own_peak(), "seconds": seconds,

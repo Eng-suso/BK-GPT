@@ -101,6 +101,8 @@ class EventLogLimitsResponse(BaseModel):
 
     table: int
     xlsx: int
+    #: Righe leggibili di un foglio da venti colonne.
+    xlsx_rows: int
     xes: int
     ocel: int
     linked: int

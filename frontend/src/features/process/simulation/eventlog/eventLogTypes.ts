@@ -107,7 +107,7 @@ export const eventLogSchema = z.object({
 });
 export type EventLog = z.infer<typeof eventLogSchema>;
 /** Quanto puo' essere grande un file su questa installazione, in byte. */
-export const eventLogLimitsSchema = z.object({ table: z.number(), xlsx: z.number(), xes: z.number(), ocel: z.number(), linked: z.number(), events: z.number() });
+export const eventLogLimitsSchema = z.object({ table: z.number(), xlsx: z.number(), xlsx_rows: z.number(), xes: z.number(), ocel: z.number(), linked: z.number(), events: z.number() });
 export type EventLogLimits = z.infer<typeof eventLogLimitsSchema>;
 export const eventLogListSchema = z.array(eventLogSchema);
 

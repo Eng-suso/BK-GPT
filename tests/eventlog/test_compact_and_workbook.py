@@ -229,7 +229,7 @@ def test_the_sheets_of_a_workbook_become_linked_tables(client):  # noqa: F811
 
 def test_the_limits_of_this_machine_are_told(client):  # noqa: F811
     limits = client.get("/v1/workspace/event-log-limits", headers=_tenant()).json()
-    assert limits.keys() == {"table", "xlsx", "xes", "ocel", "linked", "events"}
+    assert limits.keys() == {"table", "xlsx", "xlsx_rows", "xes", "ocel", "linked", "events"}
     assert all(value > 0 for value in limits.values())
 
 

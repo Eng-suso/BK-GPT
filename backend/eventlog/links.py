@@ -120,18 +120,25 @@ def read_codes(log: EventLog, table: Table, mapping: ColumnMapping, *, wanted: S
         if name not in skipped and _looks_like_codes(table.column(position))
     }
     positions = {name: position for position, name in enumerate(table.header) if name in recognised or name in wanted}
-    found: dict[str, dict[str, list[int]]] = {name: defaultdict(list) for name in positions}
+    # Il numero di una fattura sta in un caso solo, e in un log grande sono milioni: il caso si scrive una volta sola
+    # per tutti i suoi codici, e l'elenco nasce dal secondo caso in poi.
+    found: dict[str, dict[str, tuple[int, ...]]] = {name: {} for name in positions}
+    several: dict[str, dict[str, list[int]]] = {name: {} for name in positions}
     cases = log.cases()
     for index, events in enumerate(cases.values()):
+        alone = (index,)
         for name, position in positions.items():
-            for code in {_code(one) for event in events for one in table.codes(event, position)}:
-                if code:
-                    found[name][code].append(index)
+            for code in {_code(one) for event in events for one in table.codes(event, position)} - {""}:
+                first = found[name].setdefault(code, alone)
+                if first is not alone:
+                    several[name].setdefault(code, [*first]).append(index)
+    for name, codes in several.items():
+        found[name].update((code, tuple(indexes)) for code, indexes in codes.items())
     return LogCodes(
         cases=tuple(cases),
         starts=tuple(min((e.start or e.end).timestamp() for e in events) for events in cases.values()),
         ends=tuple(max(e.end.timestamp() for e in events) for events in cases.values()),
-        columns={name: {code: tuple(indexes) for code, indexes in codes.items()} for name, codes in found.items()},
+        columns=found,
         only_if_chosen=frozenset(found) - recognised,
     )
 
@@ -162,7 +169,8 @@ def link_cases(one: LogCodes, other: LogCodes, *, columns: Columns | None, findi
 def _code(value: str) -> str:
     """Lo stesso codice scritto in due modi: maiuscole, spazi e zeri davanti (Excel li toglie) non contano."""
     text = " ".join(value.split()).casefold()
-    return text.lstrip("0") or text
+    text = text.lstrip("0") or text
+    return value if text == value else text
 
 
 def _looks_like_codes(values: Iterable[str]) -> bool:

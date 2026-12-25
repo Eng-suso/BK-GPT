@@ -37,7 +37,7 @@ export function SourceUploadDialog({
   /** Apre la simulazione del processo: la revisione dei parametri, o la preparazione di quel log. */
   onOpenSimulation?: (processId: string, eventLogId: string | null) => void;
 }): React.JSX.Element {
-  const { t } = useTranslation("projects");
+  const { t, i18n } = useTranslation("projects");
   const [file, setFile] = useState<File | null>(null);
   const [roles, setRoles] = useState<SourceRole[]>([]);
   // Sulla pagina del cliente non c'e' un progetto: un file va al cliente.
@@ -172,7 +172,7 @@ export function SourceUploadDialog({
             />
             <span className="text-xs font-normal text-muted-foreground">
               {t("detail.sources.fileHint")}
-              {projectId && limits.data ? ` ${t("detail.sources.fileHintLog", inMb(limits.data))}` : ""}
+              {projectId && limits.data ? ` ${t("detail.sources.fileHintLog", logLimits(limits.data, i18n.language))}` : ""}
             </span>
           </label>
 
@@ -325,8 +325,9 @@ export function SourceUploadDialog({
 }
 
 /** I limiti di questa installazione, in MB. */
-function inMb(limits: EventLogLimits): Record<keyof EventLogLimits, number> {
-  return Object.fromEntries(Object.entries(limits).map(([name, bytes]) => [name, Math.floor(bytes / 1024 / 1024)])) as Record<keyof EventLogLimits, number>;
+function logLimits({ table, xes, ocel, xlsx, xlsx_rows: rows }: EventLogLimits, lang: string): Record<"table" | "xes" | "ocel" | "xlsx" | "rows", string> {
+  const mb = (bytes: number) => new Intl.NumberFormat(lang).format(Math.floor(bytes / 1024 / 1024));
+  return { table: mb(table), xes: mb(xes), ocel: mb(ocel), xlsx: mb(xlsx), rows: new Intl.NumberFormat(lang).format(rows) };
 }
 
 /** Che cosa ha trovato DeliR nell'event log, e il passo successivo. */
