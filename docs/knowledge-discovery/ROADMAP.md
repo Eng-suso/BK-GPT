@@ -34,4 +34,6 @@ ramo dell'agente PDC si legge e non si tocca.
 
 | Trovato in | Difetto | Dove si corregge |
 | --- | --- | --- |
-| KD-M3 | Un piano con più pool e un collegamento di sequenza fra due pool fa cadere il disegno (`canvas_layout/normalizer.py`). Successo a 24 piani su 53 nella prima corsa: il consulente vede «La compilazione del BPMN dal piano non è riuscita» | KD-M4. Le baseline si congelano col difetto dentro |
+| KD-M3 | Un piano con più pool e un collegamento di sequenza fra due pool faceva cadere il disegno. Successo a 24 piani su 53 nella prima corsa: il consulente vedeva «La compilazione del BPMN dal piano non è riuscita» | Corretto (`backend/bpmn/topology.py`): i pool attraversati dal lavoro diventano corsie di un processo solo. I 24 piani ora si disegnano, validi OMG e con tutti i passi. Le baseline restano congelate col difetto dentro |
+| KD-M3 | Con il pool principale non primo nell'elenco, un messaggio fra due pool era scartato come «dello stesso pool» | Corretto insieme al precedente |
+| KD-M3 | Un passo che il piano dichiara compensazione di un altro perde i flussi che lo raccontano (2 piani su 24: il rimborso dopo la disdetta) | KD-M4 |
