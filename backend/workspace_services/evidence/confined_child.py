@@ -23,7 +23,6 @@ from backend.workspace_services.evidence.canonical import (
     SourceUnreadable,
 )
 from backend.workspace_services.evidence.confined import (
-    CPU_SECONDS,
     EXIT_BROKEN,
     EXIT_LIMIT,
     EXIT_REFUSED,
@@ -31,6 +30,7 @@ from backend.workspace_services.evidence.confined import (
     ReaderInterrupted,
     Task,
     answer_limit,
+    cpu_seconds,
 )
 
 # Un codice che chi lancia non riconosce vuol dire "non e' colpa del file".
@@ -90,10 +90,20 @@ def _text_and_evidence(payload: bytes, extension: str) -> tuple[str, CanonicalSo
     return read_text_source(payload, extension)
 
 
-def _event_log(payload: bytes, filename: str, delimiter: str | None) -> Iterator[Any]:
+def _event_log(
+    payload: bytes, filename: str, delimiter: str | None = None, sheet: str | None = None, compact: str | None = None
+) -> Iterator[Any]:
+    from backend.eventlog.compact import Compact
     from backend.eventlog.readers import stream_values
 
-    return stream_values(filename, payload, delimiter)
+    # Quanto pesa l'originale qui non serve: si scorre finche' ce n'e'.
+    return stream_values(filename, Compact(payload, 0) if compact else payload, delimiter, sheet)
+
+
+def _workbook(payload: bytes, rows: str) -> Iterator[Any]:
+    from backend.eventlog.readers import sheet_heads
+
+    return sheet_heads(payload, int(rows))
 
 
 _TASKS: dict[str, Callable[..., Iterator[Any]]] = {
@@ -103,10 +113,12 @@ _TASKS: dict[str, Callable[..., Iterator[Any]]] = {
     "document": _document,
     "event_log": _event_log,
     "large_event_log": _event_log,
+    "workbook": _workbook,
+    "large_workbook": _workbook,
 }
 
 
-def _apply_limits(memory: int, answer: int) -> None:
+def _apply_limits(memory: int, answer: int, cpu: int) -> None:
     try:
         import resource
     except ImportError:
@@ -117,7 +129,7 @@ def _apply_limits(memory: int, answer: int) -> None:
             Path("/proc/self/oom_score_adj").write_text("1000", encoding="ascii")
     for limit, value in (
         (resource.RLIMIT_DATA, memory),
-        (resource.RLIMIT_CPU, CPU_SECONDS),
+        (resource.RLIMIT_CPU, cpu),
         (resource.RLIMIT_FSIZE, answer),
         (resource.RLIMIT_CORE, 0),
     ):
@@ -149,7 +161,7 @@ def _explain(reason: str) -> None:
 
 def main() -> int:
     task, options = cast(Task, sys.argv[1]), json.loads(sys.argv[2])
-    _apply_limits(MEMORY_BYTES[task], answer_limit(task))
+    _apply_limits(MEMORY_BYTES[task], answer_limit(task), cpu_seconds(task))
     try:
         _answer(_TASKS[task](sys.stdin.buffer.read(), **options))
     except SourceUnreadable as exc:
