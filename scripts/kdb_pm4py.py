@@ -20,12 +20,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
+import os
 import resource
 import signal
 import sys
 import tempfile
 from collections.abc import Iterator
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 #: Per rete, nel comando `logs`.
@@ -103,10 +105,6 @@ class TooLong(BaseException):
     """Fuori da `Exception`: i `except Exception` di PM4Py non devono inghiottirla."""
 
 
-def _limits() -> None:
-    resource.setrlimit(resource.RLIMIT_AS, (MEMORY_BYTES, MEMORY_BYTES))
-
-
 def _too_long(*_: object) -> None:
     raise TooLong
 
@@ -140,6 +138,25 @@ def _measure(job: dict) -> dict:
     }
 
 
+def _alone(job: dict) -> dict:
+    """La misura in un processo suo: una rete che esaurisce la memoria uccide solo se stessa."""
+    mine, theirs = multiprocessing.Pipe(duplex=False)
+
+    def work() -> None:
+        resource.setrlimit(resource.RLIMIT_AS, (MEMORY_BYTES, MEMORY_BYTES))
+        theirs.send(_measure(job))
+
+    child = multiprocessing.get_context("fork").Process(target=work)
+    child.start()
+    theirs.close()
+    try:
+        return mine.recv()
+    except EOFError:
+        return {"id": job["id"], "f": None, "error": "oltre il limite: memoria"}
+    finally:
+        child.join()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("export-labels", "check-labels", "logs"))
@@ -157,8 +174,8 @@ def main() -> int:
     done = [json.loads(line) for line in args.target.read_text(encoding="utf-8").splitlines()] if args.target.exists() else []
     seen = {row["id"] for row in done}
     waiting = [job for job in json.loads(args.source.read_text(encoding="utf-8")) if job["id"] not in seen]
-    with ProcessPoolExecutor(initializer=_limits) as pool, args.target.open("a", encoding="utf-8") as book:
-        for row in pool.map(_measure, waiting):
+    with ThreadPoolExecutor(os.cpu_count()) as pool, args.target.open("a", encoding="utf-8") as book:
+        for row in pool.map(_alone, waiting):
             done.append(row)
             book.write(json.dumps(row, ensure_ascii=False) + "\n")
             book.flush()
