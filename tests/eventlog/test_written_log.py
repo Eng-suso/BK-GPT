@@ -5,7 +5,7 @@ import hashlib
 from backend.eventlog import workbench
 from backend.eventlog.readers import read_uploaded_table
 
-PAYLOAD = "Ordine;Passo;Quando\n1;Registra;2026-01-05 10:00\n1;«Paga; subito»;2026-01-06 09:30\n".encode()
+PAYLOAD = 'Ordine;Passo;Quando\n1;Registra;2026-01-05 10:00\n1;"Paga; subito";2026-01-06 09:30\n'.encode()
 
 
 def _file(payload: bytes) -> workbench.LogFile:
