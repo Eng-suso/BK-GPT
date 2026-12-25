@@ -471,11 +471,20 @@ class PhaseFold:
         return seen
 
     def _dissolve_thin_phases(self) -> None:
-        """Una fase rimasta con un passaggio solo non e' una fase: il passaggio torna nella vista d'insieme."""
+        """Una fase rimasta con un passaggio solo non e' una fase: il passaggio torna nella vista d'insieme.
+
+        Di una fase rimasta senza passaggi le decisioni seguono la fase da cui arrivano.
+        """
         steps = Counter(
             self.scope[node.id] for node in self.model.flowNodes
             if not (node.type.endswith("Event") or node.type.endswith("Gateway"))
         )
+        for node_id in self._flow_order_cached():
+            scope = self.scope[node_id]
+            if not scope or steps[scope]:
+                continue
+            before = {self.scope[flow.sourceRef] for flow in self.into[node_id]} - {scope}
+            self.scope[node_id] = next(iter(before)) if len(before) == 1 else ""
         for node_id, scope in self.scope.items():
             if scope and steps[scope] < 2:
                 self.scope[node_id] = ""
@@ -706,7 +715,11 @@ class PhaseFold:
         out = {flow.sourceRef: flow for flow in self.model.sequenceFlows}
         leaves = {self.box[phase].id: phase for phase in order}
         arrives = dict(leaves)
-        gateways = {node.id for node in self.model.flowNodes if node.type == "exclusiveGateway" and not node.parentId}
+        # Solo i raccordi nati qui: una decisione del processo rimasta fra due fasi non si riunisce e non si toglie.
+        gateways = {
+            node.id for node in self.model.flowNodes
+            if node.type == "exclusiveGateway" and not node.parentId and node.id not in self.nodes
+        }
         for phase in order:
             box = self.box[phase].id
             if box in out and out[box].targetRef in gateways and out[box].targetRef not in arrives:

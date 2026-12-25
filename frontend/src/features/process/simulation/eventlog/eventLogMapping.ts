@@ -28,6 +28,8 @@ export type MappingDraft = {
   eventAttributes: AttributeColumn[];
   /** Le altre cose a cui un evento si riferisce: fatture, fornitori, macchinari. */
   objects: ObjectColumn[];
+  /** L'oggetto di cui ogni caso tiene distinti i percorsi; vuoto = un percorso solo. */
+  separate: string;
   pattern: string;
   timezone: string;
   decimal: "." | ",";
@@ -68,6 +70,7 @@ export function emptyDraft(): MappingDraft {
     caseAttributes: [],
     eventAttributes: [],
     objects: [],
+    separate: "",
     pattern: "",
     timezone: DEFAULT_TIMEZONE,
     decimal: ".",
@@ -99,6 +102,7 @@ export function draftFromMapping(mapping: ColumnMapping): MappingDraft {
     caseAttributes: mapping.case_attributes.map((a) => ({ ...a })),
     eventAttributes: mapping.event_attributes.map((a) => ({ ...a })),
     objects: (mapping.objects ?? []).map((one) => ({ ...one })),
+    separate: mapping.separate ?? "",
     pattern: mapping.timestamps.pattern ?? "",
     timezone: mapping.timestamps.timezone,
     decimal: mapping.numbers.decimal,
@@ -133,12 +137,19 @@ export function toColumnMapping(draft: MappingDraft): ColumnMapping {
     numbers: { decimal: draft.decimal, thousands: draft.thousands },
     ...(!interval && draft.lifecycle && draft.lifecycleValues.length ? { lifecycle_values: draft.lifecycleValues } : {}),
     ...(draft.objects.length ? { objects: draft.objects } : {}),
+    ...(draft.separate ? { separate: draft.separate } : {}),
     ...(draft.mergeRepeated ? { merge_repeated: true } : {}),
     ...(draft.keepIdentical ? {} : { keep_identical: false }),
     ...(draft.nobody ? { nobody: draft.nobody } : {}),
     ...(draft.since || draft.until ? { period: { since: orNull(draft.since), until: orNull(draft.until) } } : {}),
     ...(draft.dropCutCases ? { drop_cut_cases: true } : {}),
   };
+}
+
+/** Il caso scelto è già un oggetto: la sua colonna non resta anche fra quelli collegati. */
+export function withCase(draft: MappingDraft, caseId: string[]): Partial<MappingDraft> {
+  const objects = draft.objects.filter((one) => caseId.length !== 1 || one.column !== caseId[0]);
+  return { caseId, objects, separate: objects.some((one) => one.name === draft.separate) ? draft.separate : "" };
 }
 
 /** Cio' che manca perche' il backend accetti il mapping, nell'ordine del wizard. */

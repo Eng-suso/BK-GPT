@@ -74,7 +74,7 @@ def analyze(
     Raises:
         ValueError: l'abbinamento cita elementi o risorse che il modello non ha.
     """
-    matches = _match(Counter(event.activity for event in log.events), elements, confirmed_matches)
+    matches = _match(Counter(event.activity for event in log.events), elements, confirmed_matches, repeated=True)
     resource_matches = _match(
         Counter(event.resource for event in log.events if event.resource),
         resources or [],
@@ -91,6 +91,8 @@ def analyze(
 
 
 def _match(
-    counts: Counter[str], targets: list[ModelElement], confirmed: dict[str, str | None] | None
+    counts: Counter[str], targets: list[ModelElement], confirmed: dict[str, str | None] | None, *, repeated: bool = False
 ) -> MatchReport:
-    return apply_confirmed(counts, targets, confirmed) if confirmed is not None else suggest_matches(counts, targets)
+    if confirmed is not None:
+        return apply_confirmed(counts, targets, confirmed)
+    return suggest_matches(counts, targets, repeated=repeated)

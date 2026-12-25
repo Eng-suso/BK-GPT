@@ -12,7 +12,8 @@ piu' alta fra copertura e precision. La copertura e' la media di due quote:
 
 La precision dice quanto di cio' che il disegno permette succede davvero (``Paths.precision``).
 
-Il migliore si ritocca poi un pezzo alla volta (``touch_up``), finche' la misura sale.
+Il migliore si ritocca poi un pezzo alla volta (``touch_up``), finche' la misura sale. Alla fine i rami paralleli
+che quasi sempre si fanno nello stesso ordine tornano in fila (``ordered``).
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from collections.abc import Collection
 from backend.eventlog.adaptive import adaptive_with
 from backend.eventlog.alignment import Corrections
 from backend.eventlog.discovery import Block, Variants, discover, tidy
+from backend.eventlog.ordered import in_usual_order
 from backend.eventlog.paths import Paths
 from backend.eventlog.touch_up import recounted, touch_ups
 
@@ -71,8 +73,8 @@ def discover_balanced(variants: Variants) -> Block:
     drawing = max(whole, key=lambda block: _trial(block, sample))
     touched = _touched_up(drawing, first)
     if _trial(touched, sample) <= _trial(drawing, sample):
-        return drawing
-    return recounted(touched, log)
+        return in_usual_order(drawing, log)
+    return in_usual_order(recounted(touched, log), log)
 
 
 def _touched_up(block: Block, log: Counter[tuple[str, ...]]) -> Block:

@@ -10,6 +10,7 @@ import {
   toColumnMapping,
   toTemplateMapping,
   usedColumns,
+  withCase,
 } from "./eventLogMapping";
 
 describe("mapping draft", () => {
@@ -88,5 +89,15 @@ describe("mapping draft", () => {
     expect(draftFromMapping(toColumnMapping(draft))).toEqual(draft);
     expect(toTemplateMapping(draft)).not.toHaveProperty("period");
     expect(toTemplateMapping(draft)).not.toHaveProperty("drop_cut_cases");
+  });
+});
+
+describe("withCase", () => {
+  it("frees the column of a linked object when it becomes the case", () => {
+    const draft = { ...emptyDraft(), activity: ["Passo"], end: "Fine", objects: [{ column: "Fattura", name: "Fattura" }], separate: "Fattura" };
+    const chosen = { ...draft, ...withCase(draft, ["Fattura"]) };
+    expect(chosen).toMatchObject({ caseId: ["Fattura"], objects: [], separate: "" });
+    expect(draftIssues(chosen)).toEqual([]);
+    expect(withCase(draft, ["Ordine"])).toMatchObject({ objects: draft.objects, separate: "Fattura" });
   });
 });

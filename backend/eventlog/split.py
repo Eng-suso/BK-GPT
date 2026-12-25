@@ -26,6 +26,7 @@ from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.ocel import Ocel
 from backend.eventlog.ocel_writing import write
+from backend.eventlog.ordered import in_usual_order
 from backend.eventlog.readers import Table
 
 Detail = Literal["essential", "balanced", "detailed"]
@@ -197,13 +198,17 @@ def _group(log: EventLog, value: str | None, cases: Iterable[str], detail: Detai
 
 
 def _sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
-    by_case = log.cases()
-    variants = Counter(tuple(event.activity for event in by_case[case]) for case in cases)
+    paths = log.paths()
+    inside = Counter(tuple(paths[case]) for case in cases)
+    variants: Counter[tuple[str, ...]] = Counter()
+    # Quanti casi hanno ogni passo: un caso con tre documenti conta una volta.
     having: Counter[str] = Counter()
-    for trace, times in variants.items():
-        for step in set(trace):
+    for traces, times in inside.items():
+        for trace in traces:
+            variants[trace] += times
+        for step in {step for trace in traces for step in trace}:
             having[step] += times
-    enough = variants.total() * _STEP_SHARE[detail]
+    enough = inside.total() * _STEP_SHARE[detail]
     ordered = sorted(having.items(), key=lambda item: (-item[1], item[0]))
     # Tanti passi, tutti rari: meglio il piu' frequente che un foglio vuoto.
     kept = {step for step, count in ordered[:MAX_STEPS] if count >= enough} or {ordered[0][0]}
@@ -228,7 +233,7 @@ def _drawn(variants: Counter[tuple[str, ...]], detail: Detail) -> Block:
         elif detail == "detailed":
             block = discover_adaptive(variants)
         else:
-            block = discover(variants, rare=_ESSENTIAL_RARE)
+            block = in_usual_order(discover(variants, rare=_ESSENTIAL_RARE), variants)
         _DRAWN[key] = block
         while len(_DRAWN) > _MAX_DRAWN:
             _DRAWN.pop(next(iter(_DRAWN)), None)

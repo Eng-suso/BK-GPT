@@ -12,36 +12,45 @@ comuni nei processi veri, e una quota fissa per i percorsi rari ne sbaglia una q
   passi. Un tratto cosi' resta un percorso (``flow``): ogni passo con quelli che lo
   seguono. In BPMN sono gateway esclusivi, e non puo' bloccarsi.
 - **gruppi di passi insieme dentro un ciclo**: diventano un nodo solo del percorso.
+- **un giro intero con rami paralleli che si ripete** (``passes``), e **una scelta dentro un ramo parallelo**
+  (``_with_choices``): passo per passo sembrano rami indipendenti.
+- **le pratiche interrotte** non contano (``unfinished``).
 - **quanto raro e' un errore dipende dal log.** Si provano piu' quote e si tiene il disegno
   che riconosce meglio casi mai usati per farlo dagli stessi casi alterati - un passo
-  tolto, spostato o ripetuto (``_told_apart``).
+  tolto, spostato o ripetuto (``Trial.worth``);
+- **la stessa attivita' in due punti**: si prova a disegnarla in due riquadri (``roles``).
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from itertools import pairwise
-from math import lgamma
+from itertools import combinations, pairwise
+from math import inf, lgamma, nextafter
+from typing import Any, Literal
 
-from backend.eventlog.alignment import Corrections
 from backend.eventlog.discovery import (
     Block,
     Follows,
     Groups,
+    Kind,
     Trace,
     Variants,
     alternatives,
     in_order,
+    project,
     split_choice,
     split_order,
     split_together,
     tidy,
 )
-from backend.eventlog.habits import learn
-from backend.eventlog.trial import held_out
+from backend.eventlog.passes import passes
+from backend.eventlog.refine import refined
+from backend.eventlog.roles import Role, likely_roles, role_of, together
+from backend.eventlog.trial import Trial, held_out
+from backend.eventlog.unfinished import finished
 
 #: Le quote provate: sotto, un passaggio e' un errore di registrazione.
 SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
@@ -50,64 +59,128 @@ SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
 _ORDERED = 5.5
 #: Due passi stanno insieme solo se i loro due ordini sono almeno questa quota delle volte che succedono.
 _TOGETHER_SHARE = 0.05
-#: Un quarto del confronto basta a scartare i disegni peggiori; questi restano per il confronto intero.
-_FINALISTS = 3
+#: Casi in cui due parti indipendenti dovrebbero capitare insieme, per dire che non e' un caso se non succede mai.
+_EXPECTED = 8
+#: Distinguere un'attivita' in piu' deve far salire il giudizio almeno di tanto; oltre ``_GOOD`` (il massimo e' 1,1) non si cerca.
+_GAIN, _GOOD = 0.01, 1.08
+#: Quanto sotto il migliore puo' stare una divisione perche' valga la pena di provarla con tutte le quote.
+_PROMISING = 0.03
+#: Quanto conta la precision nel giudizio.
+_PRECISE = 0.1
+#: Quanto puo' scendere il giudizio quando il disegno si rifa' su tutti i casi.
+_WORSE = 0.02
 
 
 def discover_adaptive(variants: Variants) -> Block:
-    """I blocchi del processo, con la quota di percorsi rari scelta sul log stesso.
+    """I blocchi del processo, con la quota di percorsi rari e le attivita' ripetute in piu' punti scelte sul log stesso.
 
     Lo stesso log da' sempre lo stesso disegno.
     """
-    log = Counter(dict(sorted((trace, times) for trace, times in variants.items() if times)))
-    return adaptive_with(log, _best_share(log))
+    log = finished(Counter(dict(sorted((trace, times) for trace, times in variants.items() if times))))
+    trial = held_out(log)
+    if trial is None:
+        return adaptive_with(log, SHARES[0])
+    found = _apart(_best_share(trial, _Cases(trial.used), ()), trial)
+    for role in found.roles:
+        log = role.apart(log)
+    drawing = adaptive_with(log, found.share)
+    # Con i casi tenuti da parte di nuovo nel log il disegno puo' cambiare forma: se peggiora vale quello provato.
+    if trial.worth(together(drawing)) < found.distinguishes - _WORSE:
+        drawing, log = adaptive_with(found.cases.log, found.share), found.cases.log
+    return together(refined(drawing, trial, log))
 
 
 def adaptive_with(log: Counter[Trace], share: float) -> Block:
     """I blocchi con una quota data."""
-    return tidy(_AdaptiveMiner(share).mine(log))
+    return tidy(_AdaptiveMiner(share).mine(_Cases(log)))
 
 
 # --------------------------------------------------------------------------- #
-# Quale quota
+# Quale quota, e quali attivita' stanno in piu' punti
 # --------------------------------------------------------------------------- #
 
 
-def _best_share(log: Counter[Trace]) -> float:
-    used, pairs = held_out(log)
-    if not pairs:
-        return SHARES[0]
-    # Un caso insolito si riconosce anche se il disegno lo ammette: al disegno restano gli altri.
-    habits = learn(used)
-    trial = [(case, altered, habits.unusual(case), habits.unusual(altered)) for case, altered in pairs]
-    # Quote vicine danno spesso lo stesso disegno, che si giudica una volta. Vale quella in mezzo:
-    # ai bordi, con i casi tenuti da parte di nuovo nel log, il disegno puo' cambiare.
+@dataclass(frozen=True)
+class _Found:
+    trial: Trial
+    #: Quanto distingue i casi veri tenuti da parte dagli alterati.
+    distinguishes: float
+    #: Le quote che danno questo disegno.
+    shares: tuple[float, ...]
+    block: Block
+    roles: tuple[Role, ...]
+    #: I casi da cui viene, con i punti distinti.
+    cases: _Cases
+
+    @property
+    def share(self) -> float:
+        """Quella in mezzo: ai bordi, con i casi tenuti da parte di nuovo nel log, il disegno puo' cambiare."""
+        return self.shares[len(self.shares) // 2]
+
+    @cached_property
+    def worth(self) -> float:
+        """Un caso alterato cambia un passo: da solo non vede che un disegno permette di saltare mezzo processo."""
+        return self.distinguishes + _PRECISE * self.trial.precision(self.block)
+
+    def reaches(self, worth: float) -> bool:
+        """Se vale almeno ``worth``. La precision costa: si misura solo se puo' bastare."""
+        return self.distinguishes + _PRECISE >= worth and self.worth >= worth
+
+
+def _best_share(
+    trial: Trial, cases: _Cases, roles: tuple[Role, ...], shares: Sequence[float] = SHARES, *, known: _Found | None = None
+) -> _Found:
+    """Il disegno migliore fra quelli delle quote date; ``known`` e' il migliore di una parte di queste, gia' trovato."""
+    # Quote vicine danno spesso lo stesso disegno, che si giudica una volta.
     drawings: dict[Block, list[float]] = {}
-    for share in SHARES:
-        drawings.setdefault(adaptive_with(used, share), []).append(share)
-    finalists = list(drawings)
-    if len(finalists) > _FINALISTS:
-        first = {block: _told_apart(block, trial[::4]) for block in finalists}
-        finalists.sort(key=lambda block: (first[block], drawings[block]))
-        finalists = finalists[-_FINALISTS:]
-    if len(finalists) > 1:
-        finalists.sort(key=lambda block: (_told_apart(block, trial), drawings[block]))
-    shares = drawings[finalists[-1]]
-    return shares[len(shares) // 2]
+    for share in shares:
+        drawings.setdefault(cases.drawn(share), []).append(share)
+    block, distinguishes = (known.block, known.distinguishes) if known else (next(iter(drawings)), -1.0)
+    judged = drawings[block][0] if known else inf
+    for tried, same in drawings.items():
+        if tried == block and known:
+            continue
+        # A parita' vale la quota piu' bassa.
+        beat = distinguishes if same[0] > judged else nextafter(distinguishes, -inf)
+        if (value := trial.worth(tried, beat=beat)) > beat:
+            block, distinguishes, judged = tried, value, same[0]
+    return _Found(trial, distinguishes, tuple(drawings[block]), block, roles, cases)
 
 
-def _told_apart(block: Block, trial: Sequence[tuple[Trace, Trace, bool, bool]]) -> float:
-    """Quanto il disegno e le abitudini riconoscono i casi veri dagli alterati, fra 0 e 1.
+def _apart(plain: _Found, trial: Trial) -> _Found:
+    """Il disegno migliore dopo aver distinto le attivita' che stanno in due punti, se ce ne sono.
 
-    Media armonica dei casi veri ammessi e degli alterati rifiutati. I primi scendono se si toglie
-    comportamento vero, i secondi se si tengono gli errori.
+    Si distinguono una sull'altra, dalla piu' probabile: due attivita' ripetute negli stessi due punti
+    migliorano il disegno solo insieme. Ognuna si prova anche sul disegno migliore trovato fin li', che una
+    divisione sbagliata non deve nascondere. Poi si tolgono quelle che non servivano.
     """
-    corrections = Corrections(block)
-    admitted = refused = 0
-    for case, altered, unusual, altered_unusual in trial:
-        admitted += not unusual and corrections.of(case) == 0
-        refused += altered_unusual or corrections.of(altered) > 0
-    return 2 * admitted * refused / ((admitted + refused) * len(trial)) if admitted + refused else 0.0
+    if plain.worth >= _GOOD:
+        return plain
+    best = last = plain
+    for step in likely_roles(trial.used):
+        for base in (last, best) if best is not last else (last,):
+            role = role_of(base.cases.log, step)
+            if role is None:
+                continue
+            cases, roles = _Cases(role.apart(base.cases.log)), (*base.roles, role)
+            # Quasi sempre bastano le quote vicine a dire che la divisione non serve.
+            at = SHARES.index(base.share)
+            tried = _best_share(trial, cases, roles, SHARES[max(at - 1, 0):at + 2])
+            if tried.reaches(best.worth - _PROMISING):
+                tried = _best_share(trial, cases, roles, known=tried)
+            if base is last:
+                last = tried
+            if tried.reaches(best.worth + _GAIN * (len(tried.roles) - len(best.roles))):
+                best = tried
+    for role in best.roles[:-1]:
+        fewer = tuple(other for other in best.roles if other is not role)
+        log = trial.used
+        for other in fewer:
+            log = other.apart(log)
+        without = _best_share(trial, _Cases(log), fewer, (best.share,))
+        if without.reaches(best.worth - _GAIN):
+            best = without
+    return best
 
 
 # --------------------------------------------------------------------------- #
@@ -115,33 +188,115 @@ def _told_apart(block: Block, trial: Sequence[tuple[Trace, Trace, bool, bool]]) 
 # --------------------------------------------------------------------------- #
 
 
+type _Parts = list[frozenset[str]]
+#: Da un nodo a un altro; ``None`` e' l'inizio o la fine.
+type _Link = tuple[int | None, int | None]
+
+
+class _Cases:
+    """I casi di un pezzo di processo, che ricordano come sono stati divisi.
+
+    Quote diverse danno quasi sempre le stesse divisioni: il lavoro sui casi si fa una volta sola.
+    """
+
+    def __init__(self, log: Counter[Trace]) -> None:
+        self.log = log
+        self.total = log.total()
+        self._drawn: dict[float, Block] = {}
+        self._split: dict[tuple[Callable[..., Any], tuple[frozenset[str], ...]], list[_Cases]] = {}
+
+    def drawn(self, share: float) -> Block:
+        """Il disegno con questa quota, con i nomi veri delle attivita' divise."""
+        if share not in self._drawn:
+            self._drawn[share] = together(tidy(_AdaptiveMiner(share).mine(self)))
+        return self._drawn[share]
+
+    def split(self, how: Callable[[Counter[Trace], _Parts], list[Counter[Trace]]], parts: _Parts) -> list[_Cases]:
+        """I casi divisi fra le parti; quelle vuote non ci sono."""
+        key = (how, tuple(parts))
+        if key not in self._split:
+            self._split[key] = [_Cases(part) for part in how(self.log, parts) if part]
+        return self._split[key]
+
+    @cached_property
+    def follows(self) -> Follows:
+        return Follows.of(self.log)
+
+    @cached_property
+    def not_empty(self) -> _Cases:
+        return _Cases(Counter({trace: times for trace, times in self.log.items() if trace}))
+
+    @cached_property
+    def together(self) -> tuple[Literal["loop", "parallel"], list[_Cases]] | None:
+        """Le parti che vanno avanti insieme, o il giro che si ripete intero; ``None`` se c'e' una parte sola."""
+        parts = _independent(self.follows)
+        if len(parts) > 1:
+            parts = _with_choices(parts, self.log)
+            back = [part for part in parts if any(_seen_again(trace, part) for trace in self.log)]
+            joined = frozenset(step for part in back for step in part)
+            # Se si ripetono insieme e' un giro solo, non tanti cicli indipendenti.
+            if len(back) > 1 and (found := passes(project(self.log, joined))):
+                if len(back) == len(parts):
+                    return "loop", [_Cases(part) for part in found]
+                parts = sorted([joined, *(part for part in parts if part not in back)], key=min)
+        return ("parallel", self.split(split_together, parts)) if len(parts) > 1 else None
+
+    @cached_property
+    def path(self) -> tuple[_Parts, list[_Cases], Counter[_Link]]:
+        """I nodi del percorso, che cosa succede dentro ognuno e i passaggi dall'uno all'altro.
+
+        I passi che lavorano insieme sono un nodo solo.
+        """
+        steps = self.follows.steps
+        groups = Groups(steps)
+        for one, other in _interleaved(self.log):
+            groups.join(one, other)
+        parts = groups.parts()
+        if len(parts) == 1:
+            parts = [frozenset({step}) for step in steps]
+        part_of = {step: at for at, part in enumerate(parts) for step in part}
+        inside: list[Counter[Trace]] = [Counter() for _ in parts]
+        passages: Counter[_Link] = Counter()
+        for trace, times in self.log.items():
+            visits: list[tuple[int, list[str]]] = []
+            for step in trace:
+                at = part_of[step]
+                if visits and visits[-1][0] == at and len(parts[at]) > 1:
+                    visits[-1][1].append(step)
+                else:
+                    visits.append((at, [step]))
+            for at, done in visits:
+                inside[at][tuple(done)] += times
+            for link in pairwise([None, *(at for at, _ in visits), None]):
+                passages[link] += times
+        return parts, list(map(_Cases, inside)), passages
+
+
 @dataclass(frozen=True, slots=True)
 class _AdaptiveMiner:
     share: float
 
-    def mine(self, log: Counter[Trace]) -> Block:
-        cases = log.total()
-        if empty := log.get((), 0):
-            rest = Counter({trace: times for trace, times in log.items() if trace})
-            if not rest:
-                return Block("nothing", cases)
-            if empty <= cases * self.share:
-                return self.mine(rest)
-            return Block("choice", cases, children=(Block("nothing", empty), self.mine(rest)))
-        follows = Follows.of(log)
-        if len(follows.steps) == 1:
-            return self._single(follows.steps[0], log)
-        graph = self._without_errors(follows)
+    def mine(self, cases: _Cases) -> Block:
+        if empty := cases.log.get((), 0):
+            if empty == cases.total:
+                return Block("nothing", cases.total)
+            rest = self.mine(cases.not_empty)
+            return rest if empty <= cases.total * self.share else Block(
+                "choice", cases.total, children=(Block("nothing", empty), rest))
+        if len(cases.follows.steps) == 1:
+            return self._single(cases.follows.steps[0], cases)
+        graph = self._without_errors(cases.follows)
         if len(parts := alternatives(graph)) > 1:
-            return Block("choice", cases, children=tuple(self.mine(part) for part in split_choice(log, parts) if part))
+            return self._block("choice", cases, cases.split(split_choice, parts))
         if len(parts := in_order(graph)) > 1:
-            return Block("sequence", cases, children=tuple(map(self.mine, split_order(log, parts))))
-        if len(parts := _independent(follows)) > 1:
-            return Block("parallel", cases, children=tuple(map(self.mine, split_together(log, parts))))
-        return self._path(log)
+            return self._block("sequence", cases, cases.split(split_order, parts))
+        return self._block(cases.together[0], cases, cases.together[1]) if cases.together else self._path(cases)
 
-    def _single(self, step: str, log: Counter[Trace]) -> Block:
-        cases = log.total()
+    def _block(self, kind: Kind, cases: _Cases, parts: list[_Cases]) -> Block:
+        return Block(kind, cases.total, children=tuple(map(self.mine, parts)))
+
+    def _single(self, step: str, inside: _Cases) -> Block:
+        log, cases = inside.log, inside.total
         repeated = sum(times for trace, times in log.items() if len(trace) > 1)
         if repeated <= cases * self.share:
             return Block("step", cases, step)
@@ -164,39 +319,16 @@ class _AdaptiveMiner:
             theirs.update({step: times for step, times in mine.items() if times >= self.share * cases})
         return kept
 
-    def _path(self, log: Counter[Trace]) -> Block:
-        """Ogni passo con quelli che lo seguono; i passi che lavorano insieme sono un nodo solo."""
-        steps = sorted({step for trace in log for step in trace})
-        groups = Groups(steps)
-        for one, other in _interleaved(log):
-            groups.join(one, other)
-        parts = groups.parts()
-        if len(parts) == 1:
-            parts = [frozenset({step}) for step in steps]
-        part_of = {step: at for at, part in enumerate(parts) for step in part}
-        inside: list[Counter[Trace]] = [Counter() for _ in parts]
-        passages: Counter[tuple[int | None, int | None]] = Counter()
-        for trace, times in log.items():
-            visits: list[tuple[int, list[str]]] = []
-            for step in trace:
-                at = part_of[step]
-                if visits and visits[-1][0] == at and len(parts[at]) > 1:
-                    visits[-1][1].append(step)
-                else:
-                    visits.append((at, [step]))
-            for at, done in visits:
-                inside[at][tuple(done)] += times
-            for link in pairwise([None, *(at for at, _ in visits), None]):
-                passages[link] += times
+    def _path(self, cases: _Cases) -> Block:
+        """Ogni passo con quelli che lo seguono."""
+        parts, inside, passages = cases.path
         children = tuple(
-            Block("step", done.total(), next(iter(part))) if len(part) == 1 else self.mine(done)
+            Block("step", done.total, next(iter(part))) if len(part) == 1 else self.mine(done)
             for part, done in zip(parts, inside, strict=True)
         )
-        return Block("flow", log.total(), children=children, links=self._links(passages, len(parts)))
+        return Block("flow", cases.total, children=children, links=self._links(passages, len(parts)))
 
-    def _links(
-        self, passages: Counter[tuple[int | None, int | None]], size: int
-    ) -> tuple[tuple[int | None, int | None, int], ...]:
+    def _links(self, passages: Counter[_Link], size: int) -> tuple[tuple[int | None, int | None, int], ...]:
         """I passaggi non rari, piu' i piu' frequenti che servono perche' ogni nodo stia su una strada intera."""
         leaving: Counter[int | None] = Counter()
         arriving: Counter[int | None] = Counter()
@@ -268,6 +400,41 @@ class _Relations:
 
     def between(self, one: frozenset[str], other: frozenset[str]) -> float:
         return sum(self.evidence.get((min(a, b), max(a, b)), 0.0) for a in one for b in other)
+
+
+def _seen_again(trace: Trace, part: frozenset[str]) -> bool:
+    mine = [step for step in trace if step in part]
+    return len(set(mine)) < len(mine)
+
+
+def _with_choices(parts: list[frozenset[str]], log: Counter[Trace]) -> list[frozenset[str]]:
+    """Le parti che non capitano mai nello stesso caso non sono indipendenti: sono strade di una scelta, una parte sola."""
+    of = {step: at for at, part in enumerate(parts) for step in part}
+    having: Counter[int] = Counter()
+    both: Counter[tuple[int, int]] = Counter()
+    for trace, times in log.items():
+        here = sorted({of[step] for step in trace})
+        having.update(dict.fromkeys(here, times))
+        both.update(dict.fromkeys(combinations(here, 2), times))
+    cases = log.total()
+    apart = {
+        (one, other) for one, other in combinations(range(len(parts)), 2)
+        if having[one] * having[other] >= _EXPECTED * cases
+        and both[one, other] <= _TOGETHER_SHARE * min(having[one], having[other])
+    }
+    choices = Groups(range(len(parts)))
+    for one, other in apart:
+        choices.join(one, other)
+    found = []
+    for choice in choices.parts():
+        # E' una scelta solo se si divide in strade: fra due strade diverse non capita mai insieme niente.
+        ways = Groups(choice)
+        for one, other in combinations(sorted(choice), 2):
+            if (one, other) not in apart:
+                ways.join(one, other)
+        whole = [frozenset(step for at in choice for step in parts[at])]
+        found += whole if len(ways.parts()) > 1 else [parts[at] for at in sorted(choice)]
+    return sorted(found, key=min)
 
 
 def _independent(follows: Follows) -> list[frozenset[str]]:

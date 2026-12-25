@@ -1631,7 +1631,11 @@
         },
         "mixed_one": "{{count}} case with several “{{name}}” objects in the same activity",
         "mixed_other": "{{count}} cases with several “{{name}}” objects in the same activity",
-        "mixedHint": "In these cases times and sequences combine separate paths."
+        "mixedHint": "In these cases times and sequences combine separate paths.",
+        "separate": "Separate paths by “{{name}}”",
+        "separated": "Paths separated by “{{name}}”",
+        "separatedHint": "Each “{{name}}” object is checked separately. A case conforms only if all its “{{name}}” objects do.",
+        "join": "Merge paths"
       },
       "attributes": {
         "case": "Case attributes",

@@ -282,6 +282,13 @@ def test_a_column_that_is_not_an_object_type_cannot_be_the_case():
         apply_mapping(read_table("a.json", EXAMPLE), _mapping("po_creator"))
 
 
+def test_paths_are_separated_only_by_an_object_the_file_has():
+    with pytest.raises(MappingError, match="Fattura"):
+        apply_mapping(read_table("a.json", EXAMPLE), _mapping("Invoice", separate="Fattura"))
+    log, _ = apply_mapping(read_table("a.json", EXAMPLE), _mapping("Invoice", separate="Payment"))
+    assert any(event.documents for event in log.events)
+
+
 def test_two_identical_events_of_an_object_log_are_two_events():
     log = _shared()
     log.events.append(log.events[0]._replace(id="e1 bis"))

@@ -37,10 +37,13 @@ class CanonicalEvent:
     source_row: int | None = None
     # Le sospensioni fra inizio e fine, se il log le registra: in quei periodi non si lavorava.
     pauses: tuple[tuple[datetime, datetime], ...] = ()
+    # Gli oggetti dell'evento di cui il consulente vuole i percorsi distinti: le fatture di un ordine.
+    # Vuoto: l'evento e' del caso intero.
+    documents: tuple[str, ...] = ()
 
     def paused(self) -> float:
         """I secondi di sospensione. Le sospensioni di un'esecuzione non si sovrappongono."""
-        return sum((until - since).total_seconds() for since, until in self.pauses)
+        return sum((until - since).total_seconds() for since, until in self.pauses) if self.pauses else 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +65,22 @@ class EventLog:
             events.sort(key=lambda e: (e.start or e.end, e.end))
         object.__setattr__(self, "_by_case", by_case)
         return by_case
+
+    def paths(self) -> dict[str, list[tuple[str, ...]]]:
+        """Le strade di ogni caso: una per documento, ognuna con i passi del caso intero e i suoi.
+
+        Un ordine con tre fatture le ha mescolate, e i loro passi sembrerebbero ripetizioni: guardate una alla
+        volta tornano una sequenza. Senza documenti la strada e' una sola.
+        """
+        found = {}
+        for case, events in self.cases().items():
+            shared = [at for at, event in enumerate(events) if not event.documents]
+            own: dict[str, list[int]] = {}
+            for at, event in enumerate(events):
+                for document in event.documents:
+                    own.setdefault(document, []).append(at)
+            found[case] = [tuple(events[at].activity for at in sorted(shared + places)) for places in own.values() or [[]]]
+        return found
 
     def activities(self) -> list[str]:
         return sorted({event.activity for event in self.events})

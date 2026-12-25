@@ -24,7 +24,7 @@ from backend.process_understanding import (
 @dataclass(frozen=True, slots=True)
 class Drawing:
     xml: str
-    #: Passo del log -> elemento del disegno: l'abbinamento non va indovinato dopo.
+    #: Passo del log -> elemento del disegno (il primo, se sta in piu' punti): l'abbinamento non va indovinato dopo.
     elements: dict[str, str]
 
 
@@ -33,10 +33,10 @@ def draw(block: Block, *, name: str) -> Drawing:
     plan = plan_of(block, title=name)
     model = build_bpmn_semantic_model(process_id="Process_1", process_name=name, process=plan)
     compiled = {ref: node.id for node in model.flowNodes for ref in node.sourceRefs}
-    return Drawing(
-        apply_enterprise_layout(model, process_name=name),
-        {step.label: compiled[f"steps:{step.id}"] for step in plan.steps},
-    )
+    elements: dict[str, str] = {}
+    for step in plan.steps:
+        elements.setdefault(step.label, compiled[f"steps:{step.id}"])
+    return Drawing(apply_enterprise_layout(model, process_name=name), elements)
 
 
 def plan_of(block: Block, *, title: str) -> ProcessUnderstanding:

@@ -84,13 +84,57 @@ PR #299, branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e
 Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**
 
 - Metodo: `backend/eventlog/adaptive.py`. Correzioni minime per caso: `alignment.py`. Misura sul prodotto: `scripts/benchmark_pdc.py`.
-- **Sul prodotto** (2026-12-24, commit `f40cf152`, 71 log a campione, `bench-pdc/`): F 2016 89,8, 2017 85,7, 2019 94,5, 2020 94,9, 2021 97,0,
-  2022 94,6, 2025 88,9; media 92,2. Metodo vecchio, a campione: 2025 62,8, 2022 76,2, 2020 42,5. Il campione 2025 è di 10 log su 288: non
-  si confronta ancora con il 91,8 di Pyrrhus. Tempo medio per log da 9 s (2022) a 54 s (2021), obiettivo 4.
+- **Sul prodotto** (2026-12-25, commit `2c39c576`, un log alla volta, nessuno fallito). 2016, 2017 e 2019 sono tutti i loro log; 2020, 2021 e 2022
+  un campione fisso; **2025 intero, 288 su 288**. Pyrrhus sul 2025 è a 91,9.
+
+  | Edizione | F | Positivi | Negativi | Secondi | Log |
+  |---|---|---|---|---|---|
+  | 2016 | 97,8 | 96,0 | 100,0 | 2,9 | 10 |
+  | 2017 | 96,1 | 99,0 | 94,0 | 2,4 | 10 |
+  | 2019 | 97,1 | 96,4 | 97,8 | 5,2 | 10 |
+  | 2020 | 99,9 | 100,0 | 99,7 | 4,8 | 9 |
+  | 2021 | 99,0 | 99,0 | 99,1 | 4,9 | 11 |
+  | 2022 | 97,1 | 97,1 | 97,1 | 1,9 | 11 |
+  | 2025 | **98,6** | 98,7 | 98,6 | 4,2 | 288 |
+
+  Il 2025 intero era a 98,0 e 9,4 s: il salto viene dalla rarità letta ramo per ramo (`habits._Branch`), scelta sulla metà A. Tempi 2025: p95 7,5 s,
+  massimo 9,7, 130 log oltre i 4 s; memoria del server 755 MB. È un'edizione di sviluppo, non una prova cieca.
+- **Ritocchi al disegno finito** (`refine.py`, 2026-12-25): una mossa alla volta, tenuta solo se migliora due esami diversi e se spiega una parte notevole
+  dei casi rifiutati. Scelti sulla metà A (97,4 → 97,7), confermati sulla B (97,3 → 97,5) e senza effetto sui processi generati. Sul prodotto 97,3 → 97,9:
+  2021_0010012 86 → 99,6, 2016_6 75 → 94,7, 2016_10 75 → 88,9; **peggiora** 2022_1100014 87,8 → 80,4, da capire. La metà B è già servita a più
+  conferme: la prova che conta resta l'edizione tenuta da parte.
+- **Dove si perde**: 2022_1100014 (80), 2016_10, 2017_5/_8/_10 (89), 2025_12011100 (92), 2022_1110111, 2019_10 (93), 2019_9, 2016_6 (94-95).
+- **Tempo**: sopra i 4 s su 2019, 2020, 2021 e 2025. La macchina di prova oscilla del 30-40% fra una prova e l'altra: confrontare solo con prove alternate.
+- **Scartato** (2026-12-25): limitare anche i ritocchi che stringono il disegno. Un log in meno su A, uno in meno su B, e 2022_1100014 non migliora.
+- Il metro coincide con il pubblicato sui miner banali: 2025 scarto 0,0; 2022 fino a 2,4 punti, da capire (`benchmark_pdc.py check`).
+- **1:1, 1:n, n:1, n:m** (Sohayb, 2026-12-25: la qualità deve valere in tutti e quattro). Il PDC ha un identificativo solo per caso e misura l'1:1.
+  Banco con verità nota: `scripts/benchmark_relations.py`, ordini e fatture generati, il motore da solo. F sui semi 500-515 (12 semi prima, stesso esito):
+
+  | | 1:1 | 1:n | n:1 | n:m |
+  |---|---|---|---|---|
+  | Un caso = un ordine con tutte le sue fatture (oggi) | 100,0 | 93,1 | 99,7 | 93,3 |
+  | Un caso = una coppia ordine-fattura | 100,0 | 100,0 | 99,7 | 99,6 |
+
+  Oggi con più fatture per ordine sfugge circa una fattura irregolare su tre: i passi di fatture diverse si mescolano e sembrano ripetizioni.
+  Le coppie **sono nel prodotto** (`EventLog.paths`): si appoggiano agli **oggetti collegati** di OC-M1 (`ColumnMapping.separate`,
+  `CanonicalEvent.documents`). In «Qualità e KPI» l'avviso «N casi con più oggetti «Fattura» nella stessa attività» ha l'azione «Distingui i percorsi»;
+  vale anche per i log OCEL e le tabelle collegate. Passi e casi si contano una volta; un caso e' regolare se lo e' ogni suo documento. Il file deve dire di quale documento e' ogni riga.
+  - Dalle API, 4 aziende generate per relazione (semi 700-703), con il documento: 100 / 100 / 100 / 100; senza: 100 / 95,1 / 100 / 96,2.
+  - Log pubblici, motore da solo (`--public`; qui non c'e' verita': casi veri mai visti contro gli stessi alterati), F senza -> con documento:
+    ordini-articoli 1:n 83,3 -> 95,3; articoli-pacchi n:1 97,3 = 97,3; offerte-ordini 1:n 97,1 -> 98,9; ordini-consegne 1:n 99,1 -> **97,4 (peggio)**;
+    ordini-trasporti 1:1 96,8 = 96,8; trasporti-container 1:n 68,5 -> 98,3; trasporti-navi n:m 84,1 -> 89,5.
+  - **98 non ancora raggiunto sui log pubblici.** Causa vista su ordini-articoli: i percorsi veri ma rari (1%) sono rifiutati, e con piu' documenti
+    per caso il rischio si somma. In un CSV un evento che riguarda piu' documenti ha una riga per documento e nei KPI conta piu' volte; in un log OCEL no.
+  - Schermate: `docs/vpt/ux/percorsi-distinti/`, rifatte con `scripts/relations_screen.mjs`. Da sistemare: nei percorsi fuori disegno si legge
+    «Manca: Fattura pagata» anche se il passo c'e', solo prima del tempo.
+- **Poche inversioni non fanno piu' un parallelo** (`ordered.py`, livelli essenziale e bilanciato): 12 fatture su 746 pagate prima dell'approvazione
+  finivano nel disegno e l'aderenza diceva 100%. Ora restano deviazioni. BPIC 2019 identico in tutti e 6 i gruppi. **Scartato**: togliere le strade
+  rare dalla precision (il gruppo piu' grande di BPIC 2019 perdeva il vantaggio, 96,1 -> 95,2). Il livello dettagliato le tiene ancora: per il PDC
+  un comportamento che si ripete e' vero.
+- **Processi generati** (`scripts/benchmark_generated.py`, semi 4000-4039, livello dettagliato): F 96,2, positivi 99,7, negativi 94,0. Lo script imparava le
+  abitudini senza il disegno: i numeri di prima (circa 98) non erano quelli del prodotto. Si perde quasi tutto dove ci sono **errori e scelte legate insieme**
+  (90,3; con doppioni 87,7). Il livello bilanciato, quello predefinito, resta sotto il dettagliato: da rimisurare con lo script corretto.
 - Il voto usa disegno **e abitudini** (`habits.py`), non il solo disegno.
-- **Sul prodotto, commit `4a7b9533`, stessi 71 log**: 2016 94,1, 2017 86,0, 2019 94,6, 2020 95,2, 2021 96,5, 2022 93,2, 2025 89,6; media 92,7.
-- **Dove si perde (2026-12-24)**: le attività duplicate, lo stesso nome in due punti. Senza, F 98,2 (2020) e 98,4 (2025); con, 87,4 e 88,5.
-  Prova di laboratorio su 12 log scelti fra i peggiori: riconoscerle porta la media da 89,2 a 98,2. Da portare nel prodotto (disegno, BPMN, conformità) e da velocizzare.
 - **BPI 2019 contro il vincitore, stesso metro** (`scripts/benchmark_bpic2019_winner.py`, tutti i casi, i suoi disegni trascritti dalle figure).
   Media armonica fra trace fitness e precision, vincitore / `main` / livello «equilibrato» nuovo:
   fattura prima 0,952 / 0,926 / 0,961; fattura dopo 0,835 / 0,614 / 0,845; conto deposito 0,987 / 0,971 / 0,988;
@@ -103,8 +147,8 @@ Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `
   passa a 0,5-1,4 s per log del concorso (2019: 8,8 s) con gli stessi voti; sul prodotto e' in misura.
 - Creare i 7 processi dalle schermate: 258 s prima, 99 e 136 s in due prove con altri calcoli in corso sulla stessa macchina.
   Schermate: `ux/disegno-equilibrato/`.
-- **Prossimi passi**: misura sul prodotto della versione nuova, ritocchi anche per il concorso, passi ripetuti in punti diversi, scelte che
-  dipendono da scelte lontane, rami inclusivi, disegno troppo potato sui log puliti (2017, 2022). Poi misura intera sul prodotto.
+- **Prossimi passi**: portare il tempo sotto 4 s ovunque; i log deboli qui sopra, con meccanismi generali scelti sulla metà A e tenuti solo se
+  reggono sulla B; misura intera sul prodotto; a 98 ovunque si congela e si valida (`PROTOCOL.md` § 14.2).
 - Limite noto: su Sepsis e BPIC 2012 il disegno segue molti più casi ma ha più incroci ed è meno preciso.
 - Consegna del concorso entro l'8 gennaio 2027: Sohayb deve chiedere il link a Eric Verbeek.
 - Il server di prova con più processi viene chiuso da uvicorn se un calcolo occupa la CPU per 5 s: misurare con `--workers 1`.
