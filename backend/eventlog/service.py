@@ -224,7 +224,9 @@ def linked_tables_of(event_log_id: str) -> LinkedTablesResponse:
 def relink_tables(event_log_id: str, choices: LinkedTables) -> UploadedEventLogResponse | None:
     """Gli stessi file con altre scelte: un log nuovo, perche' quello di prima ha gia' le sue analisi."""
     log, _, files = _tables_of(event_log_id)
-    return upload_linked_tables(log.process_id, files, choices)
+    # Una tabella esclusa puo' lasciare fuori il suo file.
+    wanted = choices.files()
+    return upload_linked_tables(log.process_id, [one for one in files if one[0] in wanted], choices)
 
 
 def _tables_of(event_log_id: str) -> tuple[EventLogResponse, LinkedTables, list[tuple[str, bytes]]]:

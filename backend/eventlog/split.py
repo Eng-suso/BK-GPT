@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import io
+import tempfile
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
@@ -145,21 +146,22 @@ def cut_out(
         part = _only(table.linked.source, mapping.case_type(), cases)
         return Part(compacted(write(part, "json").content), "ocel-json", None, len(part.events), _sketch(log, cases, detail))
     delimiter = table.delimiter or ","
-    out = io.BytesIO()
-    # Direttamente in byte: un testo intero in memoria ne occuperebbe quattro volte tanti.
-    text = io.TextIOWrapper(out, encoding="utf-8", newline="", write_through=True)
-    writer = csv.writer(text, delimiter=delimiter, lineterminator="\n")
-    writer.writerow(table.header)
     positions = [table.header.index(name) for name in mapping.case_id]
     rows = 0
-    for row in table.rows:
-        # Lo stesso identificativo che ``apply_mapping`` da' al caso.
-        if mapping.joiner.join(row[position].strip() for position in positions) in cases:
-            writer.writerow(row)
-            rows += 1
-    text.flush()
-    out.seek(0)
-    return Part(compacted(out), "csv", delimiter, rows, _sketch(log, cases, detail))
+    # Su disco: in memoria un gruppo grande peserebbe quanto il file del consulente.
+    with tempfile.TemporaryFile() as out:
+        text = io.TextIOWrapper(out, encoding="utf-8", newline="")
+        writer = csv.writer(text, delimiter=delimiter, lineterminator="\n")
+        writer.writerow(table.header)
+        for row in table.rows:
+            # Lo stesso identificativo che ``apply_mapping`` da' al caso.
+            if mapping.joiner.join(row[position].strip() for position in positions) in cases:
+                writer.writerow(row)
+                rows += 1
+        text.flush()
+        out.seek(0)
+        part = compacted(out)
+    return Part(part, "csv", delimiter, rows, _sketch(log, cases, detail))
 
 
 def _only(log: Ocel, case_type: str, cases: set[str]) -> Ocel:

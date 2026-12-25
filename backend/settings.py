@@ -1,8 +1,8 @@
 import os
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, BeforeValidator, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.private_logs import keep_customer_text_out
@@ -323,7 +323,7 @@ class Settings(BaseSettings):
     # Quanti byte di file (fonti ed event log) puo' tenere un account. 0 = nessun tetto.
     account_storage_max_bytes: int = 5 * 1024 * 1024 * 1024
     # La memoria della macchina: decide quanto possono essere grandi gli event log (`eventlog/limits.py`).
-    machine_memory_gb: Literal[16, 32] = 16
+    machine_memory_gb: Annotated[Literal[16, 32], BeforeValidator(int)] = 16
 
     # Chi porta lo schema a head. In sviluppo l'app, a ogni avvio: comodo. In
     # un deploy due container possono partire insieme e migrare in parallelo lo

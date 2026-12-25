@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 Task = Literal["check", "needs_ocr", "source", "document", "event_log", "large_event_log", "workbook", "large_workbook"]
 
 _LARGE: frozenset[Task] = frozenset({"large_event_log", "large_workbook"})
-_LARGE_MEMORY = int(os.environ.get("DELIR_READER_LARGE_MB") or 640) * 1024 * 1024
+_LARGE_MEMORY = int(os.environ.get("DELIR_READER_LARGE_MB") or 768) * 1024 * 1024
 # Le misure che lo giustificano stanno in docs/deployment-and-tenancy.md, "File caricati".
 MEMORY_BYTES: dict[Task, int] = {
     "check": 384 * 1024 * 1024,

@@ -522,6 +522,7 @@ def apply_mapping(
         ))
         steps.append(phase)
 
+    seen.clear()
     happened = executions(raw, steps, issues.add, by_case=linked is None) if mapping.lifecycle else raw
     outside: set[int] = set()
     if linked is not None:
@@ -649,7 +650,13 @@ def _repeated_events(
     return kept
 
 
+#: Uno solo per tutti gli eventi senza attributi, che nessuno scrive: su milioni di eventi sono centinaia di MB.
+_NO_ATTRIBUTES: dict[str, AttributeValue] = {}
+
+
 def _attributes(row, columns, cell, mapping: ColumnMapping, zone: ZoneInfo, issues: _Issues, line: int) -> dict[str, AttributeValue]:
+    if not columns:
+        return _NO_ATTRIBUTES
     values: dict[str, AttributeValue] = {}
     for attribute in columns:
         raw = cell(row, attribute.column)

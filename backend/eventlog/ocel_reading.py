@@ -9,17 +9,20 @@ from __future__ import annotations
 import codecs
 import json
 import re
+import shutil
 import sqlite3
+import tempfile
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Hashable, Iterable, Iterator
 from contextlib import closing
+from pathlib import Path
 from typing import Any, BinaryIO
 from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
-from backend.eventlog.compact import Content, opened, whole
+from backend.eventlog.compact import Content, opened
 from backend.eventlog.ocel import VALUE_TYPES, Link, Ocel, OcelEvent, OcelObject, OcelValue, ValueType, as_text, plain_time
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 
@@ -54,7 +57,7 @@ def read_ocel(filename: str, content: Content) -> Ocel:
     if found == "ocel-xml":
         return read_xml(opened(content))
     if found == "ocel-sqlite":
-        return read_sqlite(whole(content))
+        return read_sqlite(opened(content))
     raise OcelFileError("Formato non supportato: un log OCEL 2.0 è in JSON, XML o SQLite.")
 
 
@@ -64,12 +67,12 @@ def _value_type(raw: object) -> ValueType:
 
 
 class _Texts:
-    """Tipi, attributi e ruoli si ripetono su ogni evento: un solo testo per valore."""
+    """Tipi, attributi, ruoli e legami si ripetono su ogni evento: se ne tiene uno solo per valore."""
 
     def __init__(self) -> None:
-        self._known: dict[str, str] = {}
+        self._known: dict[Hashable, Any] = {}
 
-    def __call__(self, value: str) -> str:
+    def __call__[Value: Hashable](self, value: Value) -> Value:
         return self._known.setdefault(value, value)
 
 
@@ -227,7 +230,9 @@ def _required(one: dict[str, Any], name: str) -> str:
 def _json_event(one: dict[str, Any], text: _Texts) -> OcelEvent:
     return OcelEvent(
         _required(one, "id"), text(_required(one, "type")), plain_time(as_text(one.get("time"))),
-        tuple([(text(_required(item, "name")), text(as_text(item.get("value")))) for item in _list(one, "attributes")]),
+        text(tuple([
+            text((text(_required(item, "name")), text(as_text(item.get("value"))))) for item in _list(one, "attributes")
+        ])),
         _json_links(one, text),
     )
 
@@ -244,9 +249,9 @@ def _json_object(one: dict[str, Any], text: _Texts) -> OcelObject:
 
 
 def _json_links(one: dict[str, Any], text: _Texts) -> tuple[Link, ...]:
-    return tuple([
-        Link(text(_required(item, "objectId")), text(as_text(item.get("qualifier")))) for item in _list(one, "relationships")
-    ])
+    return text(tuple([
+        text(Link(text(_required(item, "objectId")), text(as_text(item.get("qualifier"))))) for item in _list(one, "relationships")
+    ]))
 
 
 # --------------------------------------------------------------------------- #
@@ -316,7 +321,9 @@ def _xml_required(element: Element, name: str) -> str:
 def _xml_event(element: Element, text: _Texts) -> OcelEvent:
     return OcelEvent(
         _xml_required(element, "id"), text(_xml_required(element, "type")), plain_time(element.get("time", "")),
-        tuple([(text(_xml_required(item, "name")), text(item.text or "")) for item in _children(element, "attributes")]),
+        text(tuple([
+            text((text(_xml_required(item, "name")), text(item.text or ""))) for item in _children(element, "attributes")
+        ])),
         _xml_links(element, text),
     )
 
@@ -334,16 +341,17 @@ def _xml_object(element: Element, text: _Texts) -> OcelObject:
 
 def _xml_links(element: Element, text: _Texts) -> tuple[Link, ...]:
     # La specifica scrive il ruolo in «qualifier», l'esempio del sito in «relationship».
-    return tuple([
-        Link(text(_xml_required(item, "object-id")), text(item.get("qualifier") or item.get("relationship") or ""))
+    return text(tuple([
+        text(Link(text(_xml_required(item, "object-id")), text(item.get("qualifier") or item.get("relationship") or "")))
         for item in _children(element, "objects")
-    ])
+    ]))
 
 
 # --------------------------------------------------------------------------- #
 # SQLite
 # --------------------------------------------------------------------------- #
 
+_SQLITE_START = b"SQLite format 3\x00"
 _SQLITE_BROKEN = "Il file SQLite è danneggiato o non è un database SQLite."
 _TABLES = ("event", "object", "event_object", "object_object", "event_map_type", "object_map_type")
 _SQL_TYPES: tuple[tuple[str, ValueType], ...] = (
@@ -353,14 +361,20 @@ _SQL_TYPES: tuple[tuple[str, ValueType], ...] = (
 )
 
 
-def read_sqlite(payload: bytes) -> Ocel:
-    # Zero byte per SQLite sono un database vuoto, e `deserialize` li rifiuta come memoria finita.
-    if not payload.startswith(b"SQLite format 3\x00"):
+def read_sqlite(file: BinaryIO) -> Ocel:
+    """Dal disco, una pagina alla volta: in memoria il database intero peserebbe due volte il file."""
+    # Zero byte per SQLite sono un database vuoto.
+    if file.read(len(_SQLITE_START)) != _SQLITE_START:
         raise OcelFileError(_SQLITE_BROKEN)
-    with closing(sqlite3.connect(":memory:")) as base:
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "log.sqlite"
+        with path.open("wb") as copy:
+            copy.write(_SQLITE_START)
+            shutil.copyfileobj(file, copy, _CHUNK)
         try:
-            base.deserialize(payload)
-            return _read_tables(base)
+            # `immutable`: niente blocchi e niente giornale da recuperare accanto al file.
+            with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro&immutable=1", uri=True)) as base:
+                return _read_tables(base)
         # MemoryError passa: lo riconosce chi ha messo il limite.
         except (sqlite3.Error, UnicodeDecodeError) as exc:
             raise OcelFileError(_SQLITE_BROKEN) from exc
@@ -387,9 +401,10 @@ def _read_tables(base: sqlite3.Connection) -> Ocel:
         columns = _own_columns(base, table)
         log.event_types[kind] = dict(columns)
         for identity, time, *values in _rows(base, table, ["ocel_id", "ocel_time", *(name for name, _ in columns)]):
-            event_rows.setdefault(as_text(identity), (plain_time(as_text(time)), tuple([
-                (text(name), text(_said_by(value, declared))) for (name, declared), value in zip(columns, values, strict=True) if value is not None
-            ])))
+            event_rows.setdefault(as_text(identity), (plain_time(as_text(time)), text(tuple([
+                text((text(name), text(_said_by(value, declared))))
+                for (name, declared), value in zip(columns, values, strict=True) if value is not None
+            ]))))
     changes: dict[str, list[OcelValue]] = defaultdict(list)
     for kind, table in _types(base, "object", tables):
         columns = _own_columns(base, table)
@@ -406,8 +421,8 @@ def _read_tables(base: sqlite3.Connection) -> Ocel:
     touched = _links(base, "event_object", ("ocel_event_id", "ocel_object_id"), text)
     related = _links(base, "object_object", ("ocel_source_id", "ocel_target_id"), text)
     for identity, kind in _rows(base, "event", ["ocel_id", "ocel_type"]):
-        time, own = event_rows.get(as_text(identity), ("", ()))
-        log.events.append(OcelEvent(as_text(identity), text(as_text(kind)), time, own, tuple(touched.pop(as_text(identity), ()))))
+        time, own = event_rows.pop(as_text(identity), ("", ()))
+        log.events.append(OcelEvent(as_text(identity), text(as_text(kind)), time, own, text(tuple(touched.pop(as_text(identity), ())))))
     for identity, kind in _rows(base, "object", ["ocel_id", "ocel_type"]):
         one = as_text(identity)
         log.objects.append(OcelObject(one, text(as_text(kind)), tuple(changes.get(one, ())), tuple(related.pop(one, ()))))
@@ -449,7 +464,7 @@ def _rows(base: sqlite3.Connection, table: str, columns: list[str]) -> sqlite3.C
 def _links(base: sqlite3.Connection, table: str, sides: tuple[str, str], text: _Texts) -> dict[str, list[Link]]:
     found: dict[str, list[Link]] = defaultdict(list)
     for source, target, role in _rows(base, table, [*sides, "ocel_qualifier"]):
-        found[as_text(source)].append(Link(text(as_text(target)), text(as_text(role))))
+        found[as_text(source)].append(text(Link(text(as_text(target)), text(as_text(role)))))
     return found
 
 
