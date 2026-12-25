@@ -40,24 +40,25 @@ PR #299, branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e
 Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**
 
 - Metodo: `backend/eventlog/adaptive.py`. Correzioni minime per caso: `alignment.py`. Misura sul prodotto: `scripts/benchmark_pdc.py`.
-- **Sul prodotto** (2026-12-24, commit `d54f43fe`, campione fisso di 71 log, uno alla volta, nessuno fallito): media **97,3**, 6,5 s per log.
+- **Sul prodotto** (2026-12-24, commit `31698ba4`, campione fisso di 71 log, uno alla volta, nessuno fallito): media **97,3**, 3,8 s per log.
 
   | Edizione | F | Positivi | Negativi | Secondi | Log |
   |---|---|---|---|---|---|
-  | 2016 | 94,5 | 91,0 | 100,0 | 4,3 | 10 |
-  | 2017 | 96,1 | 99,0 | 94,0 | 4,3 | 10 |
-  | 2019 | 96,6 | 96,2 | 97,1 | 7,3 | 10 |
-  | 2020 | 99,7 | 100,0 | 99,4 | 7,8 | 9 |
-  | 2021 | 97,8 | 96,8 | 99,1 | 7,7 | 11 |
-  | 2022 | 97,7 | 97,8 | 97,5 | 3,6 | 11 |
-  | 2025 | 98,5 | 98,7 | 98,3 | 10,4 | 10 |
+  | 2016 | 94,5 | 91,0 | 100,0 | 2,8 | 10 |
+  | 2017 | 96,1 | 99,0 | 94,0 | 2,5 | 10 |
+  | 2019 | 96,6 | 96,2 | 97,1 | 4,5 | 10 |
+  | 2020 | 99,7 | 100,0 | 99,4 | 4,7 | 9 |
+  | 2021 | 97,8 | 96,8 | 99,1 | 4,7 | 11 |
+  | 2022 | 97,7 | 97,8 | 97,5 | 1,7 | 11 |
+  | 2025 | 98,5 | 98,7 | 98,3 | 5,5 | 10 |
 
   Il campione 2025 è di 10 log su 288: non si confronta ancora con il 91,8 di Pyrrhus. Su 8 log le correzioni di qualche caso sono contate per
   eccesso (3 nel 2019, 5 nel 2025). Versioni prima, stesso campione: `f40cf152` 92,2; `4a7b9533` 92,7.
 - **Dove si perde**: 2016_6 e 2016_10 (rifiuta casi veri, F 75), 2021_0010012 (86), 2022_1100014 (88), 2017_5/_8/_10 (89), 2025_12011100 (92),
   2022_1110111, 2019_7, 2019_10 (93), 2019_9 (94).
-- **Tempo**: il motore da solo passa da 3,2 a 1,4 s medi di CPU su 64 log, con gli stessi disegni su 64 log su 64. Dopo questa misura le correzioni si
-  contano ramo per ramo e le pagine dell'elenco dei casi non rifanno il conto; il disegno resta la parte più lenta (fino a 5,5 s), poi creare il processo (circa 2 s).
+- **Tempo**: stesso campione, `d54f43fe` 6,5 s e `31698ba4` 3,8 s, con gli stessi voti. La media generale sta sotto i 4 s, ma **non ovunque**: 2019, 2020, 2021
+  e 2025 sono sopra, e 26 log su 71 superano i 4 s (il più lento 10.1 s, pdc_2020_1200001). Il motore da solo passa da 3,2 a 1,3 s medi di CPU con gli stessi
+  disegni su 64 log su 64. La macchina di prova oscilla del 30-40% fra una prova e l'altra: confrontare solo con prove alternate.
 - Il voto usa disegno **e abitudini** (`habits.py`), non il solo disegno.
 - **BPI 2019 contro il vincitore, stesso metro** (`scripts/benchmark_bpic2019_winner.py`, tutti i casi, i suoi disegni trascritti dalle figure).
   Media armonica fra trace fitness e precision, vincitore / `main` / livello «equilibrato» nuovo:
