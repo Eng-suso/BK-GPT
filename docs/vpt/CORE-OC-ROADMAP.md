@@ -25,7 +25,7 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | fatta |
 | **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | costruita; restano la misura con il modello vero (limite di spesa OpenAI) e la prova con un consulente |
 | **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | fatta 2026-12-25 |
-| **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | da fare |
+| **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | in corso |
 | **OC-M7** Tempi a oggetti | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma | Order Management, Camunda | da fare |
 | **OC-M8** Anomalie e cause possibili | associazione separata da causa; tasso di falsi allarmi misurato | dati con anomalie note | da fare |
 | **OC-M9** Simulazione a oggetti | confronto fra Prosimos e SimOC; il motore cambia solo con prove | Order Management | da fare |
@@ -124,6 +124,25 @@ Scritti prima di misurare. Dati: Order Management, Procure-to-Pay, Camunda Model
 **Esito** (numeri in [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 9): 1, 2, 3, 5, 6, 7 e 8 raggiunti. 4 raggiunto per tipo su tutti e tre i log;
 sulla rete intera DeliR perde di 0,003 su Order Management con 40 eventi, è pari su Procure-to-Pay e vince con 50 eventi (0,701 contro 0,520). Cinque
 tipi su ventidue non sono misurabili con i programmi pubblicati.
+
+## OC-M6, criteri di accettazione
+
+Scritti prima di misurare. Dati: Order Management, Procure-to-Pay, BPI 2019, log generati con violazioni note.
+
+1. **Un motore solo.** Le otto forme di regola di oggi si applicano a ogni tipo di oggetto. Una regola senza oggetto risponde come prima.
+2. **Regole fra oggetti collegati**: precedenza, attività successiva entro un termine, persone diverse, attività incompatibili, dove una delle due attività
+   è sugli oggetti collegati, su tutti o almeno su uno.
+3. **Forme nuove**: quanti oggetti collegati (in tutto o in un'attività); attività svolta con tutti gli oggetti collegati insieme; attività vietata finché
+   un oggetto è in uno stato; importo dell'oggetto contro la somma dei collegati, con una tolleranza.
+4. **Quattro esiti, nessuno indovinato.** Se il log non dice con certezza quali oggetti sono collegati, l'esito è «non determinabile», con il motivo.
+5. **Correttezza**: gli stessi oggetti in violazione trovati da una seconda implementazione in SQL, sui tre log e su almeno 200 log casuali. Violazioni
+   inserite apposta: precisione e richiamo 1,00.
+6. **Prova**: da ogni violazione si arriva agli eventi con la riga del file, agli oggetti coinvolti e, se la regola viene da un'intervista o da un
+   documento, alla frase.
+7. **BPI 2019**: le 16 regole storiche danno gli stessi numeri; 10 motori con le stesse risposte sulle baseline.
+8. **Schermata**: il consulente aggiunge, cambia e toglie ogni regola senza scrivere codice; le quantità dichiarate nel modello a oggetti si propongono
+   come regole con la loro fonte.
+9. **Tempo**: dieci regole a oggetti sul log più grande che si carica (150.283 eventi) entro 60 s a file chiuso.
 
 ## Riferimenti
 
