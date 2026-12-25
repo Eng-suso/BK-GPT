@@ -1,4 +1,4 @@
-"""I gruppi di un log che diventano processi: il disegno, il file con le sole righe del gruppo, l'abbinamento.
+"""I gruppi e i cicli di vita di un log che diventano processi: il disegno, il file con le sole righe del gruppo, l'abbinamento.
 
 Il processo creato e' un processo come gli altri: il consulente corregge il disegno nel
 canvas, e aderenza, regole, confronti e simulazione funzionano sul suo log.
@@ -16,16 +16,22 @@ from backend.eventlog import jobs, limits, questions, storage, workbench
 from backend.eventlog.comparisons import GROUP_JOINER
 from backend.eventlog.drawing import draw
 from backend.eventlog.service import EventLogNotFound, clean_filename, mapped_log
-from backend.eventlog.split import Detail
+from backend.eventlog.split import Detail, Part
+from backend.eventlog.mapping import ColumnMapping
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
     ComparisonEndingResponse,
     DrawnProcessRef,
     DrawnProcessResponse,
     DrawProcessRequest,
+    EventLogLifecyclesResponse,
     EventLogOrigin,
     EventLogResponse,
     EventLogSplitResponse,
+    LifecycleActivityResponse,
+    LifecycleDrawingResponse,
+    LifecycleResponse,
+    LifecycleStepResponse,
     SplitColumnResponse,
     SplitGroupResponse,
 )
@@ -75,6 +81,50 @@ def groups(event_log_id: str, *, column: str | None, also: Sequence[str] = (), d
     )
 
 
+def object_lifecycles(event_log_id: str) -> EventLogLifecyclesResponse:
+    """Il ciclo di vita di ogni tipo di oggetto del log, e le attivita' che ne riguardano piu' d'uno.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        ValueError: il log non e' mappato.
+    """
+    _log, file, mapping = mapped_log(event_log_id)
+    found = workbench.run(file, mapping, questions.object_lifecycles)
+    drawn = storage.processes_drawn_from(event_log_id)
+    return EventLogLifecyclesResponse(
+        types=[
+            LifecycleResponse(**asdict(one), processes=[
+                DrawnProcessRef(id=process_id, name=name)
+                for process_id, name in drawn.get(_lifecycle_origin(event_log_id, one.name, mapping), [])
+            ])
+            for one in found.types
+        ],
+        activities=[LifecycleActivityResponse.model_validate(one) for one in found.activities],
+    )
+
+
+def lifecycle_drawing(event_log_id: str, *, object_type: str, detail: Detail) -> LifecycleDrawingResponse:
+    """Il disegno del ciclo di vita di un tipo di oggetto, senza creare niente.
+
+    Raises:
+        EventLogNotFound: il log non esiste nel tenant.
+        UnknownObjectType: il log non ha oggetti di quel tipo.
+        ValueError: il log non e' mappato, o nessun evento riguarda quegli oggetti.
+    """
+    _log, file, mapping = mapped_log(event_log_id)
+    found = workbench.run(file, mapping, questions.draw_lifecycle, object_type=object_type, detail=detail)
+    return LifecycleDrawingResponse(
+        object_type=object_type,
+        detail=detail,
+        objects=found.objects,
+        bpmn_xml=found.drawing.xml,
+        steps=[
+            LifecycleStepResponse(activity=step.activity, element_id=found.drawing.elements.get(step.activity), objects=step.cases)
+            for step in (*found.steps, *found.left_out)
+        ],
+    )
+
+
 @contextmanager
 def _one_at_a_time(origin: EventLogOrigin) -> Iterator[None]:
     """Un turno per gruppo di casi, fra tutti i server: chi arriva secondo trova il processo gia' fatto."""
@@ -95,6 +145,9 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
         JobRunning: un'altra richiesta lo sta ancora creando.
     """
     origin = _origin(event_log_id, _label(request.column, request.also), request.value)
+    if request.object_type is not None:
+        _log, _file, mapping = mapped_log(event_log_id)
+        origin = _lifecycle_origin(event_log_id, request.object_type, mapping)
     with _one_at_a_time(origin):
         return _already_drawn(event_log_id, origin) or _create(event_log_id, request, origin)
 
@@ -106,7 +159,7 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
 
     Raises:
         EventLogNotFound: il log non esiste nel tenant.
-        UnknownChoice: la colonna o il valore non ci sono.
+        UnknownChoice, UnknownObjectType: la colonna, il valore o il tipo di oggetto non ci sono.
         ValueError: il log non e' mappato, o il processo non si puo' creare.
         StorageQuotaExceeded: lo spazio dell'account e' finito.
     """
@@ -114,10 +167,8 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
     source = get_process(log.process_id)
     if source is None:
         raise EventLogNotFound(event_log_id)
-    part = workbench.run(
-        file, mapping, questions.cut_out, column=request.column, also=tuple(request.also), value=request.value, detail=request.detail
-    )
-    new_name = _file_name(log, request.value, part.format)
+    part, mapping = _cut(file, mapping, request)
+    new_name = _file_name(log, request.object_type or request.value, part.format)
     if part.payload.byte_size > limits.current().of(new_name):
         # In OCEL gli stessi dati pesano molto piu' che in tabella: oltre il limite il log non si aprirebbe.
         raise ValueError("I dati di questo gruppo superano il limite per i log: dividere il log per una colonna con gruppi più piccoli.")
@@ -163,6 +214,15 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
     )
 
 
+def _cut(file: workbench.LogFile, mapping: ColumnMapping, request: DrawProcessRequest) -> tuple[Part, ColumnMapping]:
+    """Le righe chieste e il mapping con cui si leggono: un ciclo di vita ha come caso il suo tipo di oggetto."""
+    if request.object_type is not None:
+        return workbench.run(file, mapping, questions.cut_lifecycle, object_type=request.object_type, detail=request.detail)
+    return workbench.run(
+        file, mapping, questions.cut_out, column=request.column, also=tuple(request.also), value=request.value, detail=request.detail
+    ), mapping
+
+
 def _already_drawn(event_log_id: str, origin: EventLogOrigin) -> DrawnProcessResponse | None:
     for process_id, name in storage.processes_drawn_from(event_log_id).get(origin, []):
         for log in storage.list_event_logs(process_id) or []:
@@ -185,6 +245,13 @@ def _label(column: str | None, also: Sequence[str]) -> str | None:
 
 def _origin(event_log_id: str, column: str | None, value: str | None) -> EventLogOrigin:
     return EventLogOrigin(event_log_id=event_log_id, column=column, value=value)
+
+
+def _lifecycle_origin(event_log_id: str, object_type: str, mapping: ColumnMapping) -> EventLogOrigin:
+    """Il ciclo di vita del caso e' il disegno di tutti i casi: chi lo chiede in un modo o nell'altro ritrova lo stesso processo."""
+    return EventLogOrigin(
+        event_log_id=event_log_id, column=None, value=None, object_type=None if object_type == mapping.case_type() else object_type
+    )
 
 
 def _file_name(log: EventLogResponse, value: str | None, format: str) -> str:

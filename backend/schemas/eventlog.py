@@ -46,13 +46,15 @@ class EventLogJobResponse(BaseModel):
 
 
 class EventLogOrigin(BaseModel):
-    """Da quale log viene una parte: i casi in cui ``column`` vale ``value``, o tutti."""
+    """Da quale log viene una parte: i casi in cui ``column`` vale ``value``, o tutti; di un altro tipo di oggetto, se c'e'."""
 
     model_config = ConfigDict(frozen=True)
 
     event_log_id: str
     column: str | None
     value: str | None
+    # ``None``: il caso scelto nel mapping.
+    object_type: str | None = None
 
 
 class EventLogResponse(BaseModel):
@@ -712,6 +714,61 @@ class EventLogSplitResponse(BaseModel):
     ungrouped_cases: int
 
 
+class LifecycleResponse(BaseModel):
+    """Il ciclo di vita di un tipo di oggetto."""
+
+    name: str
+    is_case: bool
+    objects: int
+    events: int
+    activities: int
+    # I processi gia' creati da questo ciclo di vita.
+    processes: list[DrawnProcessRef]
+
+
+class ActivityTouchResponse(BaseModel):
+    """Gli oggetti di un tipo in un'attivita'."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    object_type: str
+    events: int
+    # Eventi che ne riguardano piu' d'uno insieme, e il massimo in un evento solo.
+    several: int
+    most: int
+
+
+class LifecycleActivityResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    events: int
+    # Eventi che riguardano almeno due tipi di oggetto.
+    together: int
+    touches: list[ActivityTouchResponse]
+
+
+class EventLogLifecyclesResponse(BaseModel):
+    types: list[LifecycleResponse]
+    activities: list[LifecycleActivityResponse]
+
+
+class LifecycleStepResponse(BaseModel):
+    activity: str
+    # ``None``: troppo raro per stare nel disegno.
+    element_id: str | None
+    # Gli oggetti che hanno il passo.
+    objects: int
+
+
+class LifecycleDrawingResponse(BaseModel):
+    object_type: str
+    detail: DrawingDetail
+    objects: int
+    bpmn_xml: str
+    steps: list[LifecycleStepResponse]
+
+
 class DrawProcessRequest(BaseModel):
     """Un gruppo del log che diventa un processo, con il suo disegno e il suo file."""
 
@@ -722,10 +779,14 @@ class DrawProcessRequest(BaseModel):
     # Altre colonne: il valore e' la combinazione, come la dice EventLogSplitResponse.
     also: list[Annotated[str, Field(max_length=500)]] = Field(default=[], max_length=MAX_MORE_COLUMNS)
     value: str | None = Field(default=None, max_length=2000)
+    # Il ciclo di vita di questo tipo di oggetto, al posto di un gruppo di casi.
+    object_type: str | None = Field(default=None, max_length=500)
     detail: DrawingDetail = "balanced"
 
     @model_validator(mode="after")
     def _column_with_value(self):
+        if self.object_type is not None and self.column is not None:
+            raise ValueError("indica un gruppo di casi o un tipo di oggetto, non tutti e due")
         if (self.column is None) != (self.value is None):
             raise ValueError("indica la colonna e il suo valore, o nessuno dei due")
         if self.also and self.column is None:

@@ -19,6 +19,7 @@ from backend.eventlog import (
     diagnostics,
     documents,
     habits,
+    lifecycles,
     links,
     measured,
     ocel_writing,
@@ -28,6 +29,7 @@ from backend.eventlog import (
 )
 from backend.eventlog.export import Exported
 from backend.eventlog.kpi import summarize
+from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.periods import cases_started
 from backend.eventlog.validation import validate
@@ -131,6 +133,18 @@ def split_groups(prepared: Prepared, **choices: Any) -> split.Split:
 def cut_out(prepared: Prepared, **choices: Any) -> split.Part:
     log, mapping, _ = prepared.mapped()
     return split.cut_out(log, prepared.table, mapping, **choices)
+
+
+def object_lifecycles(prepared: Prepared) -> lifecycles.Lifecycles:
+    return lifecycles.lifecycles(prepared)
+
+
+def draw_lifecycle(prepared: Prepared, **choices: Any) -> lifecycles.DrawnLifecycle:
+    return lifecycles.draw_lifecycle(prepared, **choices)
+
+
+def cut_lifecycle(prepared: Prepared, **choices: Any) -> tuple[split.Part, ColumnMapping]:
+    return lifecycles.cut_lifecycle(prepared, **choices)
 
 
 @dataclass(frozen=True, slots=True)
