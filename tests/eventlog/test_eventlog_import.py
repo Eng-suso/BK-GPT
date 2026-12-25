@@ -40,6 +40,7 @@ ERP_MAPPING = ColumnMapping(
     ),
     timestamps=TimestampFormat(pattern="%d/%m/%Y %H:%M"),
     numbers=NumberFormat(decimal=",", thousands="."),
+    keep_identical=False,
 )
 
 
@@ -312,7 +313,7 @@ DELIVERIES = (
 
 
 def test_rows_that_differ_only_in_an_unmapped_column_are_kept_and_flagged():
-    mapping = ColumnMapping(case_id=("ordine",), activity=("attivita",), end="ora", resource="utente")
+    mapping = ColumnMapping(case_id=("ordine",), activity=("attivita",), end="ora", resource="utente", keep_identical=False)
 
     log, report = apply_mapping(read_csv(DELIVERIES.encode()), mapping)
 
@@ -329,8 +330,8 @@ def test_rows_that_differ_only_in_an_unmapped_column_are_kept_and_flagged():
     assert report.rows_excluded == 2
 
 
-def test_identical_rows_are_all_kept_when_the_consultant_says_so():
-    mapping = ColumnMapping(case_id=("ordine",), activity=("attivita",), end="ora", resource="utente", keep_identical=True)
+def test_identical_rows_are_all_kept_until_the_consultant_says_they_are_copies():
+    mapping = ColumnMapping(case_id=("ordine",), activity=("attivita",), end="ora", resource="utente")
 
     log, report = apply_mapping(read_csv(DELIVERIES.encode()), mapping)
 
@@ -341,7 +342,7 @@ def test_identical_rows_are_all_kept_when_the_consultant_says_so():
 
 def test_kept_identical_rows_are_reported_even_when_no_event_repeats():
     text = "caso,attivita,ora,stato\n" + "A,X,2026-01-05T10:00:00,start\n" * 2 + "A,X,2026-01-05T11:00:00,complete\n"
-    mapping = ColumnMapping(case_id=("caso",), activity=("attivita",), timestamp="ora", lifecycle="stato", keep_identical=True)
+    mapping = ColumnMapping(case_id=("caso",), activity=("attivita",), timestamp="ora", lifecycle="stato")
 
     _, report = apply_mapping(read_csv(text.encode()), mapping)
 
@@ -349,9 +350,28 @@ def test_kept_identical_rows_are_reported_even_when_no_event_repeats():
     assert {issue.code: issue.rows for issue in report.issues} == {"kept_identical": [3], "unpaired_start": [3]}
 
 
+def test_a_value_that_means_nobody_is_not_a_person():
+    text = "caso,attivita,ora,utente\nA,X,2026-01-05T10:00:00,anna\nA,Y,2026-01-05T11:00:00,NONE\nA,Z,2026-01-05T12:00:00,NA\n"
+    mapping = ColumnMapping(case_id=("caso",), activity=("attivita",), end="ora", resource="utente")
+
+    log, report = apply_mapping(read_csv(text.encode()), mapping)
+
+    assert [event.resource for event in log.events] == ["anna", None, "NA"]  # "NA" puo' essere una sigla
+    assert (report.events, report.resources, report.rows_excluded) == (3, 2, 0)
+    assert {issue.code: issue.rows for issue in report.issues} == {"nobody": [3]}
+
+    log, report = apply_mapping(read_csv(text.encode()), mapping.model_copy(update={"nobody": ()}))
+
+    assert report.resources == 3
+    assert {issue.code: issue.rows for issue in report.issues} == {"nobody_kept": [3]}
+
+    log, report = apply_mapping(read_csv(text.encode()), mapping.model_copy(update={"nobody": ("NA",)}))
+    assert [event.resource for event in log.events] == ["anna", "NONE", None]
+
+
 def test_merging_repeated_events_also_excludes_identical_rows():
     mapping = ColumnMapping(
-        case_id=("ordine",), activity=("attivita",), end="ora", resource="utente", keep_identical=True, merge_repeated=True,
+        case_id=("ordine",), activity=("attivita",), end="ora", resource="utente", merge_repeated=True,
     )
 
     log, report = apply_mapping(read_csv(DELIVERIES.encode()), mapping)
@@ -366,7 +386,7 @@ def test_a_repeated_start_and_complete_pair_counts_once():
         + "A,X,2026-01-05T10:00:00,start\n" * 2
         + "A,X,2026-01-05T11:00:00,complete\n" * 2
     )
-    mapping = ColumnMapping(case_id=("caso",), activity=("attivita",), timestamp="ora", lifecycle="stato")
+    mapping = ColumnMapping(case_id=("caso",), activity=("attivita",), timestamp="ora", lifecycle="stato", keep_identical=False)
 
     log, report = apply_mapping(read_csv(text.encode()), mapping)
 

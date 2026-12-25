@@ -49,6 +49,7 @@ export const columnMappingSchema = z.object({
   joiner: z.string().optional(),
   merge_repeated: z.boolean().optional(),
   keep_identical: z.boolean().optional(),
+  nobody: z.array(z.string()).nullable().optional(),
   period: z.object({ since: z.string().nullable().optional(), until: z.string().nullable().optional() }).nullable().optional(),
   drop_cut_cases: z.boolean().optional(),
 });
@@ -278,6 +279,9 @@ export const conformanceSchema = z.object({
   cases: z.number(),
   fitting_cases: z.number(),
   fitting_share: z.number(),
+  only_unmodeled_cases: z.number(),
+  events: z.number(),
+  unmodeled_events: z.number(),
   deviations: z.array(z.object({
     element_id: z.string(),
     name: z.string(),

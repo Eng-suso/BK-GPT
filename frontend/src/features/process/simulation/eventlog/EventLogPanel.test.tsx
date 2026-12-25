@@ -280,9 +280,9 @@ describe("EventLogPanel", () => {
     expect(sent()).toEqual([MAPPING, { ...MAPPING, merge_repeated: true }, MAPPING]);
   });
 
-  it("lets the consultant keep identical rows, and exclude them again", async () => {
+  it("keeps identical rows until the consultant says they are copies", async () => {
     const withIssue = (code: string) => ({ ...ANALYSIS, quality: { ...ANALYSIS.quality, issues: [{ code, message: "", count: 2, rows: [3], excludes_rows: code === "duplicate_event" }] } });
-    const overrides: Record<string, unknown> = { "POST /v1/workspace/event-logs/elog_1/mapping": withIssue("duplicate_event") };
+    const overrides: Record<string, unknown> = { "POST /v1/workspace/event-logs/elog_1/mapping": withIssue("kept_identical") };
     routes(overrides);
     const user = userEvent.setup();
     renderPanel();
@@ -291,12 +291,31 @@ describe("EventLogPanel", () => {
     await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
 
     const sent = () => calls("POST", "/v1/workspace/event-logs/elog_1/mapping").map(([, o]) => (o as { body: { mapping: unknown } }).body.mapping);
-    overrides["POST /v1/workspace/event-logs/elog_1/mapping"] = withIssue("kept_identical");
-    await user.click(await screen.findByRole("button", { name: "Mantieni tutte le righe" }));
+    overrides["POST /v1/workspace/event-logs/elog_1/mapping"] = withIssue("duplicate_event");
     await user.click(await screen.findByRole("button", { name: "Escludi le copie" }));
+    await user.click(await screen.findByRole("button", { name: "Mantieni tutte le righe" }));
 
     await waitFor(() => expect(sent()).toHaveLength(3));
-    expect(sent()).toEqual([MAPPING, { ...MAPPING, keep_identical: true }, MAPPING]);
+    expect(sent()).toEqual([MAPPING, { ...MAPPING, keep_identical: false }, MAPPING]);
+  });
+
+  it("lets the consultant count a value such as NONE as a person, and take it back", async () => {
+    const withIssue = (code: string) => ({ ...ANALYSIS, quality: { ...ANALYSIS.quality, issues: [{ code, message: "", count: 2, rows: [3], excludes_rows: false }] } });
+    const overrides: Record<string, unknown> = { "POST /v1/workspace/event-logs/elog_1/mapping": withIssue("nobody") };
+    routes(overrides);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    overrides["POST /v1/workspace/event-logs/elog_1/mapping"] = withIssue("nobody_kept");
+    await user.click(await screen.findByRole("button", { name: "Conta il valore come persona" }));
+    await user.click(await screen.findByRole("button", { name: "Escludi il valore dalle persone" }));
+
+    const sent = () => calls("POST", "/v1/workspace/event-logs/elog_1/mapping").map(([, o]) => (o as { body: { mapping: unknown } }).body.mapping);
+    await waitFor(() => expect(sent()).toHaveLength(3));
+    expect(sent()).toEqual([MAPPING, { ...MAPPING, nobody: [] }, MAPPING]);
   });
 
   it("lets the consultant choose the period and leave out the cases cut at the edges", async () => {

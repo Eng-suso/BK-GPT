@@ -35,6 +35,8 @@ export type MappingDraft = {
   /** Gli eventi uguali per caso, attivita', momento e risorsa sono copie: se ne tiene uno. */
   mergeRepeated: boolean;
   keepIdentical: boolean;
+  /** I valori della risorsa che non sono una persona; `null` = quelli usuali, come "NONE". */
+  nobody: string[] | null;
   /** Il periodo da analizzare (AAAA-MM-GG); vuoto = senza limite. */
   since: string;
   until: string;
@@ -71,7 +73,8 @@ export function emptyDraft(): MappingDraft {
     decimal: ".",
     thousands: "",
     mergeRepeated: false,
-    keepIdentical: false,
+    keepIdentical: true,
+    nobody: null,
     since: "",
     until: "",
     dropCutCases: false,
@@ -101,7 +104,8 @@ export function draftFromMapping(mapping: ColumnMapping): MappingDraft {
     decimal: mapping.numbers.decimal,
     thousands: mapping.numbers.thousands,
     mergeRepeated: mapping.merge_repeated ?? false,
-    keepIdentical: mapping.keep_identical ?? false,
+    keepIdentical: mapping.keep_identical ?? true,
+    nobody: mapping.nobody ?? null,
     since: mapping.period?.since ?? "",
     until: mapping.period?.until ?? "",
     dropCutCases: mapping.drop_cut_cases ?? false,
@@ -130,7 +134,8 @@ export function toColumnMapping(draft: MappingDraft): ColumnMapping {
     ...(!interval && draft.lifecycle && draft.lifecycleValues.length ? { lifecycle_values: draft.lifecycleValues } : {}),
     ...(draft.objects.length ? { objects: draft.objects } : {}),
     ...(draft.mergeRepeated ? { merge_repeated: true } : {}),
-    ...(draft.keepIdentical ? { keep_identical: true } : {}),
+    ...(draft.keepIdentical ? {} : { keep_identical: false }),
+    ...(draft.nobody ? { nobody: draft.nobody } : {}),
     ...(draft.since || draft.until ? { period: { since: orNull(draft.since), until: orNull(draft.until) } } : {}),
     ...(draft.dropCutCases ? { drop_cut_cases: true } : {}),
   };

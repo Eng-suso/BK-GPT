@@ -1673,8 +1673,10 @@
         "missing_timestamp": "rows without an end timestamp, excluded",
         "unreadable_timestamp": "timestamps unreadable with the given format, rows excluded",
         "end_before_start": "rows ending before they start, excluded",
-        "duplicate_event": "rows identical in every column, one kept",
-        "kept_identical": "rows identical in every column, all kept as you chose",
+        "duplicate_event": "rows identical in every column, one kept as you chose",
+        "kept_identical": "rows identical in every column: all kept, the file does not say whether they are copies",
+        "nobody": "events without a person: the resource says “nobody”, for example NONE",
+        "nobody_kept": "events with a value such as NONE, counted as a person as you chose",
         "possible_duplicate": "events with the same case, activity, time and resource but other data that differs: all kept",
         "merged_duplicate": "events with the same case, activity, time and resource: one kept, as you chose",
         "unpaired_start": "activity starts excluded because no matching completion was found",
@@ -1724,6 +1726,10 @@
         "timedCases_one": "on {{count, number}} case out of {{total, number}}",
         "timedCases_other": "on {{count, number}} cases out of {{total, number}}",
         "paused": "of which {{duration}} suspended"
+      },
+      "nobody": {
+        "keep": "Count the value as a person",
+        "drop": "Exclude the value from people"
       },
       "identical": {
         "keep": "Keep all rows",
@@ -1885,6 +1891,9 @@
         },
         "fitting_one": "{{fitting}} of {{total}} cases follows the design ({{share}}).",
         "fitting_other": "{{fitting}} of {{total}} cases follow the design ({{share}}).",
+        "onlyUnmodeled_one": "One more case ({{share}}) follows the steps in the design, but contains activities the design does not show.",
+        "onlyUnmodeled_other": "Another {{value}} cases ({{share}}) follow the steps in the design, but contain activities the design does not show.",
+        "fitnessScope": "Fitness only measures the steps in the design: {{value}} of {{total}} events ({{share}}) belong to activities the design does not show. Cases that contain them do not count as conforming.",
         "where": "Where cases leave the design",
         "onCanvas": "Show on the design",
         "noDeviations": "No step skipped or done out of order.",

@@ -851,13 +851,18 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
                 </details>
               )}
               {(issue.code === "possible_duplicate" || issue.code === "merged_duplicate") && (
-                <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onChoice(issue.code === "possible_duplicate" ? { mergeRepeated: true, keepIdentical: false } : { mergeRepeated: false })}>
+                <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onChoice({ mergeRepeated: issue.code === "possible_duplicate" })}>
                   {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.repeated.${issue.code === "possible_duplicate" ? "merge" : "keep"}`)}
                 </Button>
               )}
               {(issue.code === "duplicate_event" || issue.code === "kept_identical") && (
                 <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onChoice(issue.code === "duplicate_event" ? { keepIdentical: true, mergeRepeated: false } : { keepIdentical: false })}>
                   {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.identical.${issue.code === "duplicate_event" ? "keep" : "drop"}`)}
+                </Button>
+              )}
+              {(issue.code === "nobody" || issue.code === "nobody_kept") && (
+                <Button size="sm" variant="outline" className="justify-self-start" disabled={pending} onClick={() => onChoice({ nobody: issue.code === "nobody" ? [] : null })}>
+                  {pending ? t("simulation.eventLog.applying") : t(`simulation.eventLog.nobody.${issue.code === "nobody" ? "keep" : "drop"}`)}
                 </Button>
               )}
               {CUT_ISSUES.has(issue.code) && (
