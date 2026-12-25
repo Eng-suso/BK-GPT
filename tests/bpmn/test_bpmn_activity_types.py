@@ -17,6 +17,7 @@ from backend.process_understanding import (
     ProcessBoundaries,
     ProcessDecision,
     ProcessDecisionOutcome,
+    ProcessEvent,
     ProcessExceptionPath,
     ProcessFlowEdge,
     ProcessPath,
@@ -147,6 +148,44 @@ def test_a_compensation_activity_is_reached_by_association_from_the_step_it_undo
     assert refund.isForCompensation and boundary.attachedToRef == payment.id
     assert any(a.sourceRef == boundary.id and a.targetRef == refund.id and a.direction == "one" for a in model.associations)
     assert not [flow for flow in model.sequenceFlows if refund.id in {flow.sourceRef, flow.targetRef}]
+
+
+def _refund_after_a_decision(*missing: str) -> ProcessUnderstanding:
+    """«Se il cliente disdice si rimborsa, poi si chiude», con ogni passaggio sul flusso tranne quelli in ``missing``."""
+    edges = [
+        ("inizio", "prenota"), ("prenota", "paga"), ("paga", "disdice"), ("disdice", "storno"), ("disdice", "conferma"),
+        ("storno", "fine"), ("conferma", "fine"),
+    ]
+    return _booking(
+        steps=[step for step in _booking().steps if step.id in ("prenota", "paga", "conferma", "storno")],
+        events=[ProcessEvent(id="inizio", label="Richiesta", type="start"), ProcessEvent(id="fine", label="Fine", type="end")],
+        decisions=[ProcessDecision(id="disdice", label="Il cliente disdice?", outcome_details=[
+            ProcessDecisionOutcome(id="si", label="Sì", target_ref="storno"),
+            ProcessDecisionOutcome(id="no", label="No", target_ref="conferma"),
+        ])],
+        exceptions=[],
+        flow_edges=[
+            ProcessFlowEdge(id=f"{source}_{target}", source_id=source, target_id=target, label="poi")
+            for source, target in edges if not {source, target} & set(missing)
+        ],
+    )
+
+
+def test_a_refund_the_flow_passes_through_is_a_step_like_the_others():
+    model = _compile(_refund_after_a_decision())
+
+    refund = _node(model, "Storna il pagamento")
+    names = {node.id: node.name for node in model.flowNodes}
+    assert not refund.isForCompensation
+    assert [names[flow.sourceRef] for flow in model.sequenceFlows if flow.targetRef == refund.id] == ["Il cliente disdice?"]
+    assert [names[flow.targetRef] for flow in model.sequenceFlows if flow.sourceRef == refund.id] == ["Fine"]
+    assert not [node for node in model.flowNodes if node.eventDefinition == "compensation"]
+    assert omg_xsd_issues(semantic_model_to_bpmn_xml(model)) == []
+
+
+def test_a_refund_no_flow_passes_through_stays_a_compensation():
+    model = _compile(_refund_after_a_decision("storno"))
+    assert _node(model, "Storna il pagamento").isForCompensation
 
 
 def test_a_cancel_boundary_sits_only_on_a_transaction():
