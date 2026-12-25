@@ -273,8 +273,9 @@ def _graph_one(row: dict) -> bool:
                         claim["segment_ordinal"],
                         claim["quote"],
                         claim["quote_verified"],
+                        claim["confirmed"],
                     )
-                    for claim in wd.list_source_claims(row["id"])
+                    for claim in wd.list_source_claims(row["id"]) if not claim["superseded"]
                 ],
                 divergences=[
                     canonical.SourceDivergence(

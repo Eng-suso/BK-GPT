@@ -842,6 +842,30 @@ class WorkspaceClaimRelation(WorkspaceBase):
     kg_contradiction_id: Mapped[str | None] = mapped_column(String)
 
 
+class WorkspaceClaimDecision(WorkspaceBase):
+    """Quale versione vale fra due file che si contraddicono, detto dal consulente (ONB-7).
+
+    I lati sono in ordine di fonte e impronta, cosi' la stessa coppia ha una riga sola. L'impronta
+    e' della posizione e della citazione: sopravvive a una nuova estrazione dello stesso file.
+    """
+
+    __tablename__ = "workspace_claim_decisions"
+    __table_args__ = (CheckConstraint("holds IN ('first', 'second', 'both')", name="ck_claim_decision_holds"),)
+
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    first_source_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_sources.id", ondelete="CASCADE"), primary_key=True
+    )
+    first_key: Mapped[str] = mapped_column(String, primary_key=True)
+    second_source_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_sources.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    second_key: Mapped[str] = mapped_column(String, primary_key=True)
+    holds: Mapped[str] = mapped_column(String, nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False)
+    decided_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class WorkspaceEvidenceSegment(WorkspaceBase):
     """Una porzione citabile di una fonte, con la sua ancora (`Ordini!B7`, `#/texts/12`)."""
 

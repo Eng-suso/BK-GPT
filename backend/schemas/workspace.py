@@ -3,6 +3,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
+from backend.schemas.claim_decisions import RelationDecisionResponse
 from backend.workspace_defaults import DecidedBy, ProjectTrackedField
 
 
@@ -499,8 +500,10 @@ class ProjectSourceResponse(BaseModel):
     claims_error: str | None = None
     # In coda ma ferma: l'account ha usato la sua quota del giorno (SEC-26).
     claims_paused: bool = False
-    # Il confronto con gli altri file del processo (P1.13).
+    # Il confronto con gli altri file del progetto (P1.13).
     reconcile_status: Literal["pending", "done", "failed"] | None = None
+    # Perche' non e' riuscito, o quante affermazioni sono rimaste fuori.
+    reconcile_error: str | None = None
 
 
 class UploadedSourceResponse(ProjectSourceResponse):
@@ -536,6 +539,8 @@ class SourceClaimResponse(BaseModel):
     # La citazione e' stata ritrovata parola per parola nella porzione.
     quote_verified: bool
     extracted_at: str
+    # Il consulente ha detto che al suo posto vale la versione di un altro file.
+    superseded: bool = False
 
 
 class ClaimRelationSide(BaseModel):
@@ -579,6 +584,8 @@ class ClaimRelationResponse(BaseModel):
     explanation: str = ""
     claim: ClaimRelationSide
     other: ClaimRelationSide
+    #: Quale versione vale, se il consulente l'ha detto; solo per una divergenza.
+    decision: RelationDecisionResponse | None = None
 
 
 class EvidenceSegmentResponse(BaseModel):

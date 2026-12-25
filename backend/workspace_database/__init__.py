@@ -14,6 +14,7 @@ Dentro, un modulo per aggregato:
 - `conformance`: decisioni per elemento e confronto con le fonti, con la coda;
 - `sources`: fonti di progetto e cliente, acquisizione, verifica e scarto;
 - `evidence`: affermazioni, riconciliazione, divergenze e proiezione nel grafo;
+- `claim_decisions`: quale versione vale fra due file che si contraddicono;
 - `plans`: estrazioni del piano, audit delle fonti e coda di ricostruzione;
 - `decisions`: le decisioni registrate su un incarico;
 - `lifecycle`: impatto, archivio, ripristino, cancellazione, azzeramento.
@@ -36,6 +37,11 @@ from backend.workspace_database._common import (
     slugify,
     tenant_id,
     tenant_row,
+)
+from backend.workspace_database.claim_decisions import (
+    RelationNotFound,
+    decide_relation,
+    forget_relation_decision,
 )
 from backend.workspace_database.macro_processes import (
     MacroProcessConflict,
@@ -241,7 +247,10 @@ from backend.workspace_storage import (
 )
 
 __all__ = [
+    "RelationNotFound",
     "StructureProblem",
+    "decide_relation",
+    "forget_relation_decision",
     "set_up_process_structure",
     "clear_handoff_content",
     "describe_handoff",

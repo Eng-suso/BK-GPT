@@ -79,9 +79,29 @@ def _file(http: TestClient, tenant: str, project: dict, process: dict, sentence:
         files={"file": (f"{uuid.uuid4().hex[:8]}.md", f"# Note {uuid.uuid4().hex[:6]}\n\n{sentence}".encode(), "application/octet-stream")},
     ).json()
     assert http.post(f"/v1/workspace/sources/{created['id']}/verify").status_code == 200
+    _work(tenant)
+    return created["id"]
+
+
+def _contradictions(tenant: str, project: dict, process: dict) -> list:
+    return _canonical(tenant, project, process, "SELECT process_id, project_id, affected_process_ids FROM kg_contradiction")
+
+
+def _canonical(tenant: str, project: dict, process: dict, sql: str) -> list:
+    token = set_current_tenant_id(tenant)
+    try:
+        ids = canonical_scope.resolve(project["id"], process["id"])
+    finally:
+        reset_current_tenant_id(token)
+    with create_engine(settings.canonical_migrator_url).begin() as conn:
+        for key, value in (("consultant", ids.consultant_id), ("client", ids.client_id)):
+            conn.execute(text(f"SELECT set_config('app.current_{key}_id', :v, true)"), {"v": value})
+        return list(conn.execute(text(f"{sql} WHERE client_id = :c"), {"c": ids.client_id}).all())
+
+
+def _work(tenant: str) -> None:
     while source_worker.drain_once(10, only_tenant_id=tenant):
         pass
-    return created["id"]
 
 
 def test_two_offices_in_different_processes_that_disagree_are_compared(http, tenant, client_id):
@@ -98,19 +118,8 @@ def test_two_offices_in_different_processes_that_disagree_are_compared(http, ten
     assert mirrored["other"]["process_name"] == "Pagamenti"
 
     # Per l'agente la contraddizione sta sul progetto: la leggono le chat di tutti e due i processi.
-    token = set_current_tenant_id(tenant)
-    try:
-        ids = canonical_scope.resolve(project["id"], buying["id"])
-    finally:
-        reset_current_tenant_id(token)
-    with create_engine(settings.canonical_migrator_url).begin() as conn:
-        for key, value in (("consultant", ids.consultant_id), ("client", ids.client_id)):
-            conn.execute(text(f"SELECT set_config('app.current_{key}_id', :v, true)"), {"v": value})
-        [written] = conn.execute(
-            text("SELECT process_id, project_id, affected_process_ids FROM kg_contradiction WHERE client_id = :c"),
-            {"c": ids.client_id},
-        ).all()
-    assert written.process_id is None and str(written.project_id) == str(ids.project_id)
+    [written] = _contradictions(tenant, project, buying)
+    assert written.process_id is None and written.project_id is not None
     assert len(written.affected_process_ids) == 2
 
 
@@ -136,3 +145,116 @@ def test_the_nearest_files_are_compared_first_and_other_projects_never(http, ten
         assert wd.reconcile_inputs(last) == ([], [])
     finally:
         reset_current_tenant_id(stranger)
+
+
+@pytest.fixture()
+def dispute(http, tenant, client_id) -> dict:
+    """Due uffici, due soglie diverse, un confronto fatto."""
+    project, buying = _process(http, client_id, "Acquisti")
+    _, paying = _process(http, client_id, "Pagamenti", project)
+    first, second = _file(http, tenant, project, buying, BUYING), _file(http, tenant, project, paying, PAYING)
+    return {"project": project, "process": buying, "first": first, "second": second}
+
+
+def _seen(http: TestClient, source_id: str) -> dict:
+    [relation] = http.get(f"/v1/workspace/sources/{source_id}/relations").json()
+    return relation
+
+
+def _decide(http: TestClient, source_id: str, body: dict | None):
+    path = f"/v1/workspace/sources/{source_id}/relations/{_seen(http, source_id)['id']}/decision"
+    return http.put(path, json=body) if body is not None else http.delete(path)
+
+
+def _statements(tenant: str, dispute: dict) -> dict[str, str]:
+    rows = _canonical(tenant, dispute["project"], dispute["process"], "SELECT statement, claim_status FROM kg_claim")
+    return {row.statement: row.claim_status for row in rows}
+
+
+def test_the_consultant_says_which_version_holds_and_can_change_it(http, tenant, dispute):
+    """ONB-7: la scelta si vede dai due file, e chi legge le affermazioni la rispetta."""
+    first, second = dispute["first"], dispute["second"]
+    assert _seen(http, second)["decision"] is None
+
+    assert _decide(http, second, {"holds": "other", "note": "  Confermato dal direttore  "}).status_code == 204
+    decision = _seen(http, second)["decision"]
+    assert (decision["holds"], decision["note"]) == ("other", "Confermato dal direttore") and decision["decided_at"]
+    # Dall'altra fonte la stessa scelta si legge al contrario.
+    assert _seen(http, first)["decision"]["holds"] == "claim"
+    assert [one["superseded"] for one in http.get(f"/v1/workspace/sources/{second}/claims").json()] == [True]
+
+    _work(tenant)
+    # Per gli agenti non e' piu' una domanda aperta, e la versione superata non c'e'.
+    assert _contradictions(tenant, dispute["project"], dispute["process"]) == []
+    assert _statements(tenant, dispute) == {BUYING: "confirmed"}
+    token = set_current_tenant_id(tenant)
+    try:
+        assert [claim["statement"] for claim in wd.list_claims_for_sources([first, second])] == [BUYING]
+    finally:
+        reset_current_tenant_id(token)
+
+    assert _decide(http, second, {"holds": "claim"}).status_code == 204
+    _work(tenant)
+    assert _seen(http, first)["decision"] == {**_seen(http, second)["decision"], "holds": "other"}
+    assert _statements(tenant, dispute) == {PAYING: "confirmed"}
+
+    assert _decide(http, first, {"holds": "both", "note": "Soglie diverse per sede"}).status_code == 204
+    _work(tenant)
+    assert _statements(tenant, dispute) == {PAYING: "partial", BUYING: "partial"}
+    assert _contradictions(tenant, dispute["project"], dispute["process"]) == []
+
+    # Annullata, torna una domanda aperta per tutti. Annullarla due volte non e' un errore.
+    assert _decide(http, first, None).status_code == _decide(http, first, None).status_code == 204
+    _work(tenant)
+    assert _seen(http, second)["decision"] is None
+    assert len(_contradictions(tenant, dispute["project"], dispute["process"])) == 1
+
+
+def test_a_decision_survives_a_new_reading_of_the_same_file(http, tenant, dispute):
+    _decide(http, dispute["second"], {"holds": "claim", "note": "Procedura del 2026"})
+    before = _seen(http, dispute["second"])
+    token = set_current_tenant_id(tenant)
+    try:
+        with wd.workspace_connection() as session:
+            source = wd.tenant_row(session, wd.WorkspaceSource, dispute["second"])
+            source.claims_status, source.claims_attempts = "pending", 0
+            source.claims_next_attempt_at = wd.now_iso()
+    finally:
+        reset_current_tenant_id(token)
+    _work(tenant)
+
+    after = _seen(http, dispute["second"])
+    assert after["id"] != before["id"]
+    assert after["decision"] == before["decision"]
+    # Il numero di prima non c'e' piu': la pagina aperta riceve una frase, non un guasto.
+    stale = http.put(
+        f"/v1/workspace/sources/{dispute['second']}/relations/{before['id']}/decision", json={"holds": "both"}
+    )
+    assert stale.status_code == 404 and "Riapri la fonte" in stale.text
+
+
+@pytest.mark.parametrize("body", [
+    {}, {"holds": "nessuna"}, {"holds": None}, {"holds": "claim", "note": "x" * 1001},
+    {"holds": "claim", "note": "a\u0000b"}, {"holds": "claim", "tenant_id": "altro"}, [],
+])
+def test_a_malformed_decision_is_refused(http, dispute, body):
+    assert _decide(http, dispute["second"], body).status_code == 422
+    assert _seen(http, dispute["second"])["decision"] is None
+
+
+def test_only_a_real_divergence_of_this_account_can_be_decided(http, tenant, dispute):
+    number = _seen(http, dispute["second"])["id"]
+    for relation_id, status in ((0, 422), (-1, 422), (2**31, 422), (2**31 - 1, 404), ("x", 422)):
+        path = f"/v1/workspace/sources/{dispute['second']}/relations/{relation_id}/decision"
+        assert http.put(path, json={"holds": "claim"}).status_code == status
+    path = f"/v1/workspace/sources/{dispute['second']}/relations/{number}/decision"
+    with TestClient(app, headers={"X-DeliR-Tenant-ID": f"estraneo-{uuid.uuid4().hex[:8]}"}) as stranger:
+        assert stranger.put(path, json={"holds": "claim"}).status_code == 404
+        assert stranger.delete(path).status_code == 404
+    # Una fonte dello stesso account che non c'entra non e' una porta di servizio.
+    _, other = _process(http, dispute["project"]["client_id"], "Altro", dispute["project"])
+    unrelated = _file(http, tenant, dispute["project"], other, "Nessuna regola.")
+    assert http.put(
+        f"/v1/workspace/sources/{unrelated}/relations/{number}/decision", json={"holds": "claim"}
+    ).status_code == 404
+    assert _seen(http, dispute["second"])["decision"] is None

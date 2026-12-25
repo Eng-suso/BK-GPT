@@ -81,6 +81,7 @@ class Account:
                    json={"fact": {"kind": "object", "object": f"ordine {spy}"}}))
         objects = _ok(p.get(f"{W}/projects/{ids['project_id']}/object-model"))["objects"]
         ids["decision_id"] = objects[0]["decision_id"]
+        self._divergence()
         self._event_log()
         self._next_process()
         self._simulation(model)
@@ -89,6 +90,35 @@ class Account:
 
     def put(self, path: str, body: dict):
         return _ok(self.person._client.put(path, headers=self.person.headers(), json=body))
+
+    def _divergence(self) -> None:
+        """Un secondo file che contraddice il primo: il confronto lo scrive il worker, qui la riga."""
+        from backend.security import acting_as
+        from backend.workspace_storage import WorkspaceClaimRelation, WorkspaceSourceClaim, workspace_connection
+
+        p, ids, spy = self.person, self.ids, self.spy
+        other = _ok(p.post(
+            f"{W}/projects/{ids['project_id']}/sources/upload",
+            files={"file": (f"altro-{spy}.txt", f"Versione opposta {spy}".encode(), "text/plain")},
+            data={"roles": '["process_evidence"]', "retention": "persistent"},
+        ))
+        with acting_as(p.tenant), workspace_connection() as session:
+            claims = [WorkspaceSourceClaim(
+                tenant_id=p.tenant, source_id=source_id, ordinal=0, statement=f"Soglia {spy}", segment_ordinal=0,
+                anchor_ref="R1", quote=f"Soglia {spy}", quote_verified=True, content_hash="h", prompt_version="1",
+                extracted_at="2026-12-25T10:00:00Z",
+            ) for source_id in (ids["source_id"], (other.get("source") or other)["id"])]
+            session.add_all(claims)
+            session.flush()
+            relation = WorkspaceClaimRelation(
+                tenant_id=p.tenant, project_id=ids["project_id"], claim_id=claims[0].id, other_claim_id=claims[1].id,
+                kind="divergence", divergence_type="incompatible", prompt_version="1", created_at="2026-12-25T10:00:00Z",
+            )
+            session.add(relation)
+            session.flush()
+            ids["relation_id"] = relation.id
+        self.put(f"{W}/sources/{ids['source_id']}/relations/{ids['relation_id']}/decision",
+                 {"holds": "claim", "note": f"Deciso {spy}"})
 
     def _event_log(self) -> None:
         p, ids = self.person, self.ids
@@ -233,6 +263,7 @@ BODIES: dict[str, Body] = {
     "PATCH /macro-processes/{macro_process_id}": lambda a: {"json": {"name": "Preso"}},
     "PUT /clients/{client_id}/process-links/{process_id}/{other_id}": lambda a: {"json": {}},
     "PUT /clients/{client_id}/process-handoffs/{process_id}/{other_id}": lambda a: {"json": {"state": "rejected"}},
+    "PUT /sources/{source_id}/relations/{relation_id}/decision": lambda a: {"json": {"holds": "other"}},
     "PUT /clients/{client_id}/handoff-contents/{process_id}/{other_id}": lambda a: {"json": {"what": "Preso"}},
     "GET /clients/{client_id}/process-links/{process_id}/{other_id}/cases": lambda a: {"params": {"finding": "after"}},
     "GET /event-logs/{event_log_id}/validation": lambda a: {"params": {"run_ids": a.ids["run_id"]}},

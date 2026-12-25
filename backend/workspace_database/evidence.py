@@ -11,6 +11,7 @@ from sqlalchemy import and_, case, delete, or_, select
 from backend.llm.spend_cap import accounts_over_share
 from backend.local_store import across_tenants
 from backend.workspace_database._common import now_iso, tenant_id, tenant_row
+from backend.workspace_database.claim_decisions import Decisions
 from backend.workspace_storage import (
     WorkspaceClaimRelation,
     WorkspaceEvidenceSegment,
@@ -163,7 +164,7 @@ RECONCILE_BACKOFF_SECONDS = 60
 RECONCILE_LEASE_SECONDS = 900
 
 
-def _queue_graph(source: WorkspaceSource) -> None:
+def queue_graph(source: WorkspaceSource) -> None:
     """La fonte entra nella coda del grafo (P1.14), che sostituisce cio' che c'era."""
     source.graph_status = "pending"
     source.graph_attempts = 0
@@ -197,7 +198,7 @@ def due_source_reconcile(limit: int = 1, *, only_tenant_id: str | None = None) -
                 row.reconcile_next_attempt_at = None
                 row.reconcile_error = row.reconcile_error or "Il confronto si e' interrotto troppe volte."
                 # Il grafo non aspetta un confronto che non arrivera'.
-                _queue_graph(row)
+                queue_graph(row)
                 continue
             row.reconcile_attempts += 1
             row.reconcile_next_attempt_at = lease_until
@@ -317,7 +318,7 @@ def complete_source_reconcile(source_id: str, result: "ReconcileResult") -> int 
             if result.existing_left_out
             else None
         )
-        _queue_graph(source)
+        queue_graph(source)
         session.flush()
         return len(result.relations)
 
@@ -336,7 +337,7 @@ def fail_source_reconcile(source_id: str, *, error: str, permanent: bool) -> Non
         if permanent or source.reconcile_attempts >= RECONCILE_MAX_ATTEMPTS:
             source.reconcile_status = "failed"
             source.reconcile_next_attempt_at = None
-            _queue_graph(source)
+            queue_graph(source)
         else:
             delay = RECONCILE_BACKOFF_SECONDS * (2 ** max(0, source.reconcile_attempts - 1))
             source.reconcile_next_attempt_at = (datetime.now(UTC) + timedelta(seconds=delay)).isoformat(
@@ -363,6 +364,13 @@ def _sides(session, relation: WorkspaceClaimRelation, source_id: str):
     return (claim, other) if claim.source_id == source_id else (other, claim)
 
 
+def _decisions_on(session, relations: list[WorkspaceClaimRelation]) -> Decisions:
+    claims = {one for relation in relations for one in (relation.claim_id, relation.other_claim_id)}
+    return Decisions(session, session.scalars(
+        select(WorkspaceSourceClaim.source_id).where(WorkspaceSourceClaim.id.in_(claims))
+    ).all())
+
+
 def graph_divergences(source_id: str) -> list[dict]:
     """Le divergenze di questa fonte da portare nel grafo come contraddizioni.
 
@@ -379,11 +387,14 @@ def graph_divergences(source_id: str) -> list[dict]:
         if tenant_row(session, WorkspaceSource, source_id) is None:
             return []
         out = []
-        for relation in _relations_touching(session, source_id):
+        relations = _relations_touching(session, source_id)
+        decisions = _decisions_on(session, relations)
+        for relation in relations:
             if relation.kind != "divergence":
                 continue
             mine, theirs = _sides(session, relation, source_id)
-            if not theirs.kg_claim_id:
+            # Decisa dal consulente non e' piu' una domanda aperta.
+            if not theirs.kg_claim_id or decisions.between(mine, theirs):
                 continue
             out.append(
                 {
@@ -441,7 +452,9 @@ def list_claim_relations(source_id: str) -> list[dict]:
         if tenant_row(session, WorkspaceSource, source_id) is None:
             return []
         out = []
-        for relation in _relations_touching(session, source_id):
+        relations = _relations_touching(session, source_id)
+        decisions = _decisions_on(session, relations)
+        for relation in relations:
             mine, theirs = _sides(session, relation, source_id)
             out.append(
                 {
@@ -454,6 +467,7 @@ def list_claim_relations(source_id: str) -> list[dict]:
                     "explanation": relation.explanation,
                     "claim": side(mine, session.get(WorkspaceSource, mine.source_id)),
                     "other": side(theirs, session.get(WorkspaceSource, theirs.source_id)),
+                    "decision": decisions.between(mine, theirs) if relation.kind == "divergence" else None,
                 }
             )
         return out
@@ -552,6 +566,7 @@ def list_source_claims(source_id: str) -> list[dict]:
             .where(WorkspaceSourceClaim.tenant_id == tenant_id())
             .order_by(WorkspaceSourceClaim.ordinal)
         ).scalars().all()
+        decisions = Decisions(session, [source_id])
         return [
             {
                 "id": row.id,
@@ -563,13 +578,18 @@ def list_source_claims(source_id: str) -> list[dict]:
                 "quote": row.quote,
                 "quote_verified": row.quote_verified,
                 "extracted_at": row.extracted_at,
+                "superseded": decisions.superseded(row),
+                "confirmed": decisions.confirmed(row),
             }
             for row in rows
         ]
 
 
 def list_claims_for_sources(source_ids: list[str]) -> list[dict]:
-    """Le affermazioni di piu' fonti del tenant corrente, in una sola lettura."""
+    """Le affermazioni che valgono, di piu' fonti del tenant corrente, in una sola lettura.
+
+    Quelle superate da un'altra versione (ONB-7) restano fuori.
+    """
     if not source_ids:
         return []
     with workspace_connection() as session:
@@ -579,10 +599,11 @@ def list_claims_for_sources(source_ids: list[str]) -> list[dict]:
             .where(WorkspaceSourceClaim.tenant_id == tenant_id())
             .order_by(WorkspaceSourceClaim.source_id, WorkspaceSourceClaim.ordinal)
         ).scalars().all()
+        decisions = Decisions(session, source_ids)
         return [
             {"id": row.id, "statement": row.statement, "quote": row.quote,
              "quote_verified": row.quote_verified, "source_id": row.source_id}
-            for row in rows
+            for row in rows if not decisions.superseded(row)
         ]
 
 

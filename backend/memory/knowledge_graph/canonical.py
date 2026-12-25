@@ -1062,6 +1062,8 @@ class SourceClaim:
     segment_ordinal: int
     quote: str
     quote_verified: bool
+    #: Il consulente ha detto che vale questa e non quella di un altro file (ONB-7).
+    confirmed: bool = False
 
 
 @dataclass(frozen=True)
@@ -1237,6 +1239,7 @@ def write_source_claims(
                 project_id=project_id, process_id=process_id,
                 source_ids=[source_id], source_name=title, quote=claim.quote,
                 quote_verified=claim.quote_verified,
+                claim_status="confirmed" if claim.confirmed else "partial",
                 evidence_id=evidence_ids[claim.segment_ordinal], tx=session,
             )
 
