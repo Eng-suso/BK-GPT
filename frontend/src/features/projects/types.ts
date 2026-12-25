@@ -15,6 +15,7 @@ export const PROJECT_TABS: ProjectTab[] = [
   { id: "processes", labelKey: "detail.tabs.processes" },
   { id: "architecture", labelKey: "architecture.tab" },
   { id: "sources", labelKey: "detail.tabs.sources" },
+  { id: "objects", labelKey: "objectModel.tab" },
   { id: "decisions", labelKey: "detail.tabs.decisions" },
 ];
 

@@ -599,5 +599,121 @@
     "restore": "Restore",
     "rejected": "Rejected link: {{from}} → {{to}}.",
     "savedFailed": "Unable to read the confirmed links"
+  },
+  "objectModel": {
+    "tab": "Object model",
+    "intro": "Business objects, relationships and rules taken from interviews and documents, with the sentences that state them. With an event log, the statements are compared with the data.",
+    "loadFailed": "The object model could not be read.",
+    "comparisonFailed": "Comparison with the data failed",
+    "retry": "Retry",
+    "saveFailed": "Change not saved: try again.",
+    "summary": {
+      "objects_one": "{{count}} object",
+      "objects_other": "{{count}} objects",
+      "links_one": "{{count}} relationship",
+      "links_other": "{{count}} relationships",
+      "broken_one": "{{count}} deviation from the data",
+      "broken_other": "{{count}} deviations from the data",
+      "disputed_one": "{{count}} conflicting statement",
+      "disputed_other": "{{count}} conflicting statements"
+    },
+    "read": {
+      "action_one": "Analyse {{count}} statement",
+      "action_other": "Analyse {{count}} statements",
+      "running_one": "Analysis in progress: {{count}} statement left",
+      "running_other": "Analysis in progress: {{count}} statements left",
+      "pending_one": "{{count}} source statement to analyse",
+      "pending_other": "{{count}} source statements to analyse",
+      "failed": "Analysis interrupted"
+    },
+    "empty": {
+      "title": "No objects defined",
+      "description": "Analyse the project sources or add the objects manually."
+    },
+    "links": {
+      "title": "Relationships",
+      "empty": "No relationships stated.",
+      "per": "For each {{object}}",
+      "quantity": "Number of {{other}} for each {{object}}",
+      "undeclared": "Not stated"
+    },
+    "quantity": {
+      "one": "Exactly 1",
+      "at_most_one": "0 or 1",
+      "at_least_one": "1 or more",
+      "many": "Possibly more than 1"
+    },
+    "finding": {
+      "holds": "Confirmed by the data",
+      "broken": "In conflict with the data",
+      "never_more": "Never more than 1 in the data",
+      "unstated": "Present in the data",
+      "disputed": "Conflicting sources"
+    },
+    "evidence": {
+      "objects": "{{count}} {{object}} in the data",
+      "without": "{{count}} without {{other}}",
+      "several": "{{count}} with more than 1 {{other}} (maximum {{most}})",
+      "examples": "Examples: {{codes}}"
+    },
+    "sources_one": "{{count}} statement",
+    "sources_other": "{{count}} statements",
+    "byConsultant": "Set by the consultant",
+    "undo": "Restore the sources",
+    "objects": {
+      "title": "Objects",
+      "otherNames": "Also: {{names}}",
+      "edit": "Edit {{name}}",
+      "remove": "Remove {{name}}",
+      "dataType": "Object type in the data",
+      "dataTypeAuto": "Automatic match",
+      "matched": "In the data: {{type}} ({{count}})",
+      "unmatched": "No match in the data",
+      "noDetails": "No activity, state or rule stated."
+    },
+    "kind": {
+      "object": "Object",
+      "activity": "Activities",
+      "role": "Roles and responsibilities",
+      "state": "States",
+      "rule": "Rules and constraints",
+      "exception": "Exceptions",
+      "link": "Relationship"
+    },
+    "after": "after “{{state}}”",
+    "undeclared": {
+      "title": "Object types found only in the data",
+      "item": "{{type}} ({{count}}) · {{log}}"
+    },
+    "unreadable": "Event log “{{name}}” could not be read",
+    "removed": {
+      "title_one": "{{count}} removed item",
+      "title_other": "{{count}} removed items",
+      "restore": "Restore"
+    },
+    "joined": {
+      "label": "Merged names",
+      "split": "Separate {{name}}"
+    },
+    "add": {
+      "object": "Add object",
+      "link": "Add relationship",
+      "detail": "Add detail",
+      "submit": "Add",
+      "name": "Name",
+      "from": "For each",
+      "to": "Linked object",
+      "quantity": "Quantity",
+      "kind": "Type of detail",
+      "text": "Description",
+      "responsibility": "Responsibility",
+      "previous": "Previous state"
+    },
+    "edit": {
+      "title": "Edit object",
+      "name": "Name",
+      "nameHint": "With the name of an existing object, the two objects are merged.",
+      "save": "Save"
+    }
   }
 }
