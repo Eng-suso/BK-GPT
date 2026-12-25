@@ -177,6 +177,8 @@ def _proof(trials: Sequence[Trial], accepts: Callable[[Trace], bool]) -> float |
         combinations = Combinations.of(trial.used)
         usual += [combinations.against(case) for case in trial.real if accepts(case)]
         unseen += [combinations.against(case) for case in trial.altered if accepts(case)]
+    if not usual:
+        return None  # Nessun caso vero segue il resto: non c'e' niente su cui provarle.
     best, chosen = worth(len(usual) / real, len(unseen) / altered), None
     mistaken = _MISTAKEN * (real - len(usual))
     for proof in _PROOFS:

@@ -126,3 +126,9 @@ def test_the_limit_of_a_combination_is_brought_to_the_number_of_cases_it_is_lear
     assert trial is not None and trial.used.total() == 400
 
     assert learn(log, drawing=discover(log)).proof == 60.0
+
+
+def test_a_drawing_that_no_case_follows_does_not_switch_the_combinations_on():
+    log = Counter({("a", "b", "x", "d"): 450, ("a", "c", "y", "d"): 450})
+
+    assert learn(log, drawing=discover(Counter({("d", "a"): 1}))).combinations is None
