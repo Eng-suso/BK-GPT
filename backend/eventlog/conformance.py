@@ -900,9 +900,9 @@ def _step_impacts(
     durations = case_durations(log)
     concluded = sorted(
         (
-            (durations[case_id], {event.activity for event in events})
-            for case_id, events in log.cases().items()
-            if tuple(event.activity for event in events) in finished
+            (durations[case_id], {step for way in ways for step in way})
+            for case_id, ways in log.paths().items()
+            if all(way in finished for way in ways)
         ),
         key=lambda case: case[0],
     )
@@ -1000,9 +1000,11 @@ def check_conformance(
     net = build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v))
     known = set(net.by_element)
 
-    variants: Counter[tuple[str, ...]] = Counter(
-        tuple(event.activity for event in events) for events in log.cases().values()
-    )
+    # I casi per insieme di strade: una sola, se il log non dice di quale documento e' ogni evento.
+    grouped = Counter(tuple(sorted(set(ways))) for ways in log.paths().values())
+    variants: Counter[tuple[str, ...]] = Counter()
+    for ways, cases in grouped.items():
+        variants.update(dict.fromkeys(ways, cases))
     ordered = variants.most_common()
     kept, dropped = ordered[:max_variants], ordered[max_variants:]
 
@@ -1021,25 +1023,33 @@ def check_conformance(
     if off_process:
         warnings.append(ConformanceWarning("mapped_to_non_activity", {"activities": ", ".join(off_process)}))
 
+    by_path: dict[tuple[str, ...], VariantConformance] = {}
     for activities, cases in kept:
         variant, elements, ended = replay_variant(net, mapping, activities, cases)
+        by_path[activities] = variant
         observed.update(elements)
         replayed[elements] += cases
         if ended:
             finished.add(activities)
         results.append(variant)
-        for name in variant.unmodeled:
-            unmodeled_cases[name] += cases
-        for element in set(variant.out_of_order):
-            out_of_order_cases[element] += cases
-        for element in variant.waiting:
-            waiting_cases[element] += cases
-        for element in set(variant.out_of_order) | set(variant.waiting):
-            affected_cases[element] += cases
-        if variant.fits:
-            fitting += cases
         for index, value in enumerate((variant.produced, variant.consumed, variant.missing, variant.remaining)):
             totals[index] += value * cases
+
+    excluded = 0
+    for ways, cases in grouped.items():
+        if not all(way in by_path for way in ways):
+            excluded += cases
+            continue
+        replays = [by_path[way] for way in ways]
+        # ``dict.fromkeys`` e non un insieme: a pari conteggio l'ordine resta sempre lo stesso.
+        out_of_order = dict.fromkeys((element for variant in replays for element in variant.out_of_order), cases)
+        waiting = dict.fromkeys((element for variant in replays for element in variant.waiting), cases)
+        unmodeled_cases.update(dict.fromkeys((name for variant in replays for name in variant.unmodeled), cases))
+        out_of_order_cases.update(out_of_order)
+        waiting_cases.update(waiting)
+        affected_cases.update(out_of_order | waiting)
+        if all(variant.fits for variant in replays):
+            fitting += cases
 
     deviations = tuple(
         sorted(
@@ -1056,7 +1066,7 @@ def check_conformance(
             key=lambda d: (-d.cases_affected, d.name),
         )
     )
-    replayed_cases = sum(cases for _, cases in kept)
+    replayed_cases = grouped.total() - excluded
     if dropped:
         warnings.append(ConformanceWarning("variants_truncated", {"kept": len(kept), "dropped": len(dropped)}))
     return ConformanceResult(
@@ -1070,7 +1080,7 @@ def check_conformance(
         step_impacts=_step_impacts(log, [name for name, _ in unmodeled_cases.most_common()], finished),
         unobserved_elements=tuple(sorted(known - observed)),
         excluded_variants=len(dropped),
-        excluded_cases=sum(cases for _, cases in dropped),
+        excluded_cases=excluded,
         warnings=tuple(warnings),
     )
 
@@ -1092,15 +1102,19 @@ def branch_choices(
 ) -> BranchChoices:
     """Quante volte i casi che seguono il disegno prendono ogni ramo di una decisione esclusiva.
 
+    Con piu' documenti per caso si contano le loro strade: una decisione presa su ogni fattura conta per ogni
+    fattura, e una presa sull'ordine pesa quanto le sue fatture.
+
     Raises:
         ConformanceModelError: Se il BPMN non si puo' riprodurre.
     """
     net = build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v))
     known = set(net.by_element)
     traces: Counter[tuple[str, ...]] = Counter()
-    for events in log.cases().values():
-        matched = (mapping.get(event.activity) for event in events)
-        traces[tuple(e for e in matched if e and e in known)] += 1
+    for ways in log.paths().values():
+        for way in ways:
+            matched = (mapping.get(activity) for activity in way)
+            traces[tuple(e for e in matched if e and e in known)] += 1
 
     taken: dict[str, dict[str, int]] = {}
     for transition in net.transitions:

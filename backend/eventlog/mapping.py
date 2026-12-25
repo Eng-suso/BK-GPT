@@ -97,6 +97,9 @@ class ColumnMapping(_Spec):
     enable: str | None = None
     timestamp: str | None = None
     lifecycle: str | None = None
+    # Il secondo documento, quando un caso ne ha piu' d'uno: le fatture di un ordine.
+    # Vuota sulle righe che sono del caso intero.
+    document: str | None = None
     resource: str | None = None
     role: str | None = None
     cost: str | None = None
@@ -125,6 +128,8 @@ class ColumnMapping(_Spec):
             raise ValueError("il ciclo di vita si usa con la colonna timestamp, non con inizio e fine")
         if by_transition and self.start:
             raise ValueError("con timestamp e ciclo di vita non serve la colonna di inizio")
+        if self.document in self.case_id or self.document in self.activity:
+            raise ValueError("il documento collegato è una colonna diversa da quelle del caso e dell'attività")
         names = [a.name for a in self.case_attributes + self.event_attributes]
         duplicated = sorted({n for n in names if names.count(n) > 1})
         if duplicated:
@@ -138,7 +143,7 @@ class ColumnMapping(_Spec):
 
     def columns(self) -> set[str]:
         used = {*self.case_id, *self.activity}
-        used |= {c for c in (self.start, self.enable, self.end, self.timestamp, self.lifecycle, self.resource, self.role, self.cost) if c}
+        used |= {c for c in (self.start, self.enable, self.end, self.timestamp, self.lifecycle, self.document, self.resource, self.role, self.cost) if c}
         used |= {a.column for a in self.case_attributes + self.event_attributes}
         return used
 
@@ -377,6 +382,7 @@ def apply_mapping(
                 role=cell(row, mapping.role) or None,
                 cost=cost,
                 attributes=attributes,
+                document=cell(row, mapping.document) or None,
                 source_row=line,
             ),
             transition,
@@ -430,11 +436,11 @@ def _covered_events(
 
 
 def _pair_transitions(raw: list[tuple[int, CanonicalEvent, str | None]], issues: _Issues) -> list[CanonicalEvent]:
-    """Ricompone start/complete per caso e attivita', nell'ordine del tempo."""
-    open_starts: dict[tuple[str, str], list[tuple[int, CanonicalEvent]]] = defaultdict(list)
+    """Ricompone start/complete per caso, attivita' e documento, nell'ordine del tempo."""
+    open_starts: dict[tuple[str, str, str | None], list[tuple[int, CanonicalEvent]]] = defaultdict(list)
     events: list[CanonicalEvent] = []
     for line, event, transition in sorted(raw, key=lambda item: (item[1].end, item[0])):
-        key = (event.case_id, event.activity)
+        key = (event.case_id, event.activity, event.document)
         if transition == "start":
             open_starts[key].append((line, event))
             continue
@@ -460,6 +466,7 @@ def _with_start(event: CanonicalEvent, start: datetime, *, merge: CanonicalEvent
         role=event.role or merge.role,
         cost=event.cost if event.cost is not None else merge.cost,
         attributes={**merge.attributes, **event.attributes},
+        document=event.document,
         source_row=event.source_row,
     )
 

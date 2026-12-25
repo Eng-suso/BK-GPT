@@ -493,6 +493,9 @@ def corrections_by_case(
 ) -> CaseCorrections:
     """Quante correzioni servono a ogni caso per seguire il disegno; zero se lo segue gia'.
 
+    Un caso con piu' documenti (``EventLog.paths``) lo segue se lo segue ogni sua strada; le correzioni sono
+    quelle della strada peggiore.
+
     ``mapping`` e' quello di ``check_conformance``: un'attivita' fuori dal disegno e' una correzione.
     ``habits`` distingue i casi con le stesse correzioni: prima i piu' rari. Sono imparate sui nomi di ``on_drawing``.
 
@@ -500,23 +503,32 @@ def corrections_by_case(
         ConformanceModelError: Se il BPMN non si puo' riprodurre.
     """
     net = build_petri_net(bpmn_xml, relevant_elements=(v for v in mapping.values() if v))
-    paths = {case: tuple(event.activity for event in events) for case, events in log.cases().items()}
+    paths = log.paths()
+    variants = Counter(path for ways in paths.values() for path in ways).most_common(DEFAULT_MAX_VARIANTS)
     block = blocks_of(net)
     needed: dict[Trace, int] = {}
     corrections = Corrections(block) if block is not None else None
     if corrections is not None:
-        for path, _ in Counter(paths.values()).most_common(DEFAULT_MAX_VARIANTS):
+        for path, _ in variants:
             # Un'attivita' senza elemento non e' di nessun blocco: conta come passo in piu'.
             needed[path] = corrections.of(tuple(mapping.get(activity) or "" for activity in path))
     else:
-        for path, cases in Counter(paths.values()).most_common(DEFAULT_MAX_VARIANTS):
+        for path, cases in variants:
             variant, _, _ = replay_variant(net, mapping, path, cases)
             outside = sum(activity in variant.unmodeled for activity in path)
             needed[path] = variant.missing + variant.remaining + outside
-    usual: dict[Trace, tuple[bool, float] | tuple[()]] = {}
-    for path in needed:
+    usual: dict[Trace, tuple[bool, float]] = {}
+    for path in needed if habits else ():
+        assert habits is not None
         known = on_drawing(path, mapping)
-        usual[path] = (habits.unusual(known), habits.rarity(known)) if habits else ()
-    found = [CaseCorrection(case, needed[path], *usual[path]) for case, path in paths.items() if path in needed]
+        usual[path] = habits.unusual(known), habits.rarity(known)
+    found = [
+        # I passi del caso intero stanno in ogni strada: sommarle li conterebbe piu' volte. Vale la peggiore.
+        CaseCorrection(
+            case, max(needed[path] for path in ways),
+            *((any(usual[path][0] for path in ways), max(usual[path][1] for path in ways)) if habits else ()),
+        )
+        for case, ways in paths.items() if all(path in needed for path in ways)
+    ]
     found.sort(key=lambda case: (-case.corrections, -(case.rarity or 0), case.case_id))
     return CaseCorrections(corrections is not None and corrections.exact, tuple(found), len(paths) - len(found))

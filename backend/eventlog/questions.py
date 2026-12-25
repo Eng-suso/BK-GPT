@@ -70,7 +70,7 @@ def count_corrections(
 
 def learn_habits(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None]) -> habits.Habits:
     log, _, _ = prepared.mapped()
-    paths = Counter(tuple(event.activity for event in events) for events in log.cases().values())
+    paths = Counter(path for paths in log.paths().values() for path in paths)
     named: Counter[tuple[str, ...]] = Counter()
     for path, cases in paths.items():
         named[alignment.on_drawing(path, matches)] += cases

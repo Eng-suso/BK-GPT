@@ -33,6 +33,9 @@ class CanonicalEvent:
     role: str | None = None
     cost: float | None = None
     attributes: dict[str, AttributeValue] = field(default_factory=dict)
+    # Il secondo documento a cui l'evento appartiene, per esempio la fattura di un ordine.
+    # ``None``: e' del caso intero.
+    document: str | None = None
     # Riga del file da cui viene (1 = intestazione): per ritrovarla nel report.
     source_row: int | None = None
 
@@ -56,6 +59,20 @@ class EventLog:
             events.sort(key=lambda e: (e.start or e.end, e.end))
         object.__setattr__(self, "_by_case", by_case)
         return by_case
+
+    def paths(self) -> dict[str, list[tuple[str, ...]]]:
+        """Le strade di ogni caso: una per documento, ognuna con i passi del caso intero e i suoi.
+
+        Un ordine con tre fatture le ha mescolate, e i loro passi sembrerebbero ripetizioni: guardate una alla
+        volta tornano una sequenza. Senza documenti la strada e' una sola.
+        """
+        found = {}
+        for case, events in self.cases().items():
+            documents = dict.fromkeys(event.document for event in events if event.document is not None)
+            found[case] = [
+                tuple(event.activity for event in events if event.document in (None, document)) for document in documents or [None]
+            ]
+        return found
 
     def activities(self) -> list[str]:
         return sorted({event.activity for event in self.events})
