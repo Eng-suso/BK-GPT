@@ -12,9 +12,13 @@ from backend.agents.plan_element_removal import remove_plan_element
 from backend.agents.plan_provenance import verify_plan_provenance
 from backend.agents.process_plan import merge_process_understanding
 from backend.behaviour.described import described
-from backend.behaviour.evidence import Loop, Relation, cardinality, weighed
+from backend.behaviour.evidence import Loop, Relation, weighed
+from backend.behaviour.objects import cardinality, described_links, observed_links
 from backend.behaviour.observed import observed
+from backend.concepts.model import build
+from backend.eventlog.seen_objects import SeenObjects, SeenSide
 from backend.process_understanding import ProcessFrequency, ProcessRelation, ProcessUnderstanding
+from tests.concepts.test_object_model import chosen, link, said
 
 TOLD = (
     "Laura riceve la richiesta. Dopo aver ricevuto la richiesta controlla il budget. "
@@ -201,6 +205,32 @@ def test_an_empty_log_is_no_evidence():
 ])
 def test_a_ratio_needs_both_directions(each, back, expected):
     assert cardinality(each, back) == expected
+
+
+def _links(*sources, decisions=()):
+    found = described_links(build([said(n, "x", *facts) for n, facts in enumerate(sources)], decisions))
+    return [(one.object, one.other, one.cardinality, one.standing) for one in found]
+
+
+def test_the_links_between_objects_come_from_the_object_model_with_who_supports_them():
+    one_way, back = link("ordine", "consegna", "many"), link("consegna", "ordine", "one")
+    assert _links([one_way]) == [("consegna", "ordine", None, "declared")]
+    assert _links([one_way, back]) == [("consegna", "ordine", "N:1", "declared")]
+    assert _links([one_way, back], [one_way, back]) == [("consegna", "ordine", "N:1", "confirmed")]
+    assert _links([one_way, back], decisions=[chosen(1, one_way)]) == [("consegna", "ordine", "N:1", "confirmed")]
+
+
+def test_two_sources_that_count_differently_leave_the_ratio_open():
+    back = link("consegna", "ordine", "one")
+    assert _links([link("ordine", "consegna", "many"), back], [link("ordine", "consegna", "one")]) == [("consegna", "ordine", None, "contradicted")]
+
+
+def test_the_links_seen_in_the_data_use_the_same_words():
+    def seen(one, other, without, several):
+        return SeenSide(one, other, 10, without, several, 3, (), ())
+
+    log = SeenObjects((), (seen("ordine", "consegna", 2, 4), seen("consegna", "ordine", 0, 0)))
+    assert [(one.object, one.other, one.cardinality, one.origin) for one in observed_links(log)] == [("ordine", "consegna", "1:N", "observed")]
 
 
 def test_a_relation_links_two_different_elements():

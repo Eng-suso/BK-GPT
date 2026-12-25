@@ -13,7 +13,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from backend.concepts.facts import Quantity
 from backend.process_understanding import ProcessFrequency, RelationKind
 
 Origin = Literal["described", "observed"]
@@ -22,7 +21,6 @@ Origin = Literal["described", "observed"]
 #: Cio' che manca non e' una prova debole: sta in ``Gap``.
 Standing = Literal["contradicted", "inferred", "declared", "confirmed"]
 _STRENGTH: dict[Standing, int] = {"contradicted": 0, "inferred": 1, "declared": 2, "confirmed": 3}
-Cardinality = Literal["1:1", "1:N", "N:1", "N:M"]
 
 UNKNOWN = ProcessFrequency()
 
@@ -172,13 +170,3 @@ def _clash(one: Relation, other: Relation, *, looped: bool) -> bool:
         # Un ritorno sotto condizione e' un ciclo che nessuno ha chiamato cosi'.
         return one.source == other.target and not (looped or one.condition or other.condition)
     return not looped and frozenset((one.kind, other.kind)) in _INCOMPATIBLE
-
-
-def cardinality(each: Quantity | None, back: Quantity | None) -> Cardinality | None:
-    """Il rapporto fra due oggetti: quanti ``altri`` ha ognuno, e viceversa. ``None`` se un verso non si sa."""
-    if each is None or back is None:
-        return None
-    several, back_several = each in ("many", "at_least_one"), back in ("many", "at_least_one")
-    if several and back_several:
-        return "N:M"
-    return "1:N" if several else "N:1" if back_several else "1:1"
