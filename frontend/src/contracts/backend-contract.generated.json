@@ -127,6 +127,24 @@
         "process_ids": "string[]"
       }
     },
+    "HandoffContentResponse": {
+      "required": [
+        "from_process_id",
+        "to_process_id",
+        "updated_at",
+        "what"
+      ],
+      "properties": {
+        "channel": "string",
+        "from_process_id": "string",
+        "incomplete_percent": "integer?",
+        "note": "string",
+        "to_process_id": "string",
+        "updated_at": "string",
+        "wait_minutes": "integer?",
+        "what": "string"
+      }
+    },
     "ProjectSourceResponse": {
       "required": [
         "id",

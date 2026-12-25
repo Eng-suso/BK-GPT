@@ -29,6 +29,7 @@ const saved = (from: string, to: string, state: string, origin = "name", missing
 async function open(page: Page, info: TestInfo, handoffs: ReturnType<typeof saved>[] = []) {
   const calls: { method: string; path: string; body: unknown }[] = [];
   let separate: unknown[] = [];
+  let contents: Record<string, unknown>[] = [];
   await page.addInitScript(() => {
     Object.assign(window, { DELIR_API_BASE: "http://127.0.0.1:8000" });
     localStorage.setItem("delir-language", "it");
@@ -54,6 +55,16 @@ async function open(page: Page, info: TestInfo, handoffs: ReturnType<typeof save
       handoffs = handoffs.filter(item => item.from_process_id !== from || item.to_process_id !== to);
       if (request.method() === "PUT") handoffs.push(saved(from, to, request.postDataJSON().state, from === "richieste" && to === "audit" ? "consultant" : "name"));
       return route.fulfill({ status: 204 });
+    }
+    if (path.includes("/handoff-contents")) {
+      const [from, to] = path.split("/").slice(-2);
+      if (request.method() === "GET") return route.fulfill({ json: contents });
+      calls.push({ method: request.method(), path, body: request.postDataJSON() });
+      contents = contents.filter(item => item.from_process_id !== from || item.to_process_id !== to);
+      if (request.method() === "DELETE") return route.fulfill({ status: 204 });
+      const saved = { ...request.postDataJSON(), from_process_id: from, to_process_id: to, updated_at: "2026-12-25T10:00:00Z" };
+      contents.push(saved);
+      return route.fulfill({ json: saved });
     }
     if (path.endsWith("/map-layout")) return route.fulfill({ json: { views: {} } });
     if (path.endsWith("/cases")) return route.fulfill({ json: { total: 10, cases: [
@@ -162,4 +173,34 @@ test("the consultant adds a link nobody suggested, and removes it", async ({ pag
   await list.getByRole("button", { name: "Rimuovi: Richieste → Verifica fornitori" }).click();
   await expect(row).toHaveCount(0);
   expect(calls.map(({ method }) => method)).toEqual(["PUT", "DELETE"]);
+});
+
+test("the consultant says what passes between two offices", async ({ page }, info) => {
+  const { landscape, calls } = await open(page, info);
+  await landscape.getByRole("tab", { name: "Interdipendenze" }).click();
+  const list = page.getByRole("region", { name: "Collegamenti fra processi" });
+  await list.getByRole("button", { name: "Descrivi il passaggio: Richieste → Ordini" }).click();
+  const dialog = page.getByRole("dialog", { name: "Contenuto del passaggio" });
+  await dialog.getByLabel("Passaggi incompleti (%)").fill("130");
+  await dialog.getByLabel(/Informazione trasferita/).fill("Richiesta d’acquisto con codice articolo e quantità");
+  await dialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("I passaggi incompleti sono un numero intero da 0 a 100.");
+  expect(calls).toEqual([]);
+  await dialog.getByLabel("Passaggi incompleti (%)").fill("30");
+  await dialog.getByLabel("Mezzo").fill("Email");
+  await dialog.getByLabel("Attesa tipica").fill("1,5");
+  await dialog.getByRole("combobox", { name: "Unità dell’attesa" }).click();
+  await page.getByRole("option", { name: "giorni" }).click();
+  await dialog.getByLabel("Note").fill("Manca spesso il codice articolo");
+  await page.screenshot({ path: info.outputPath("contenuto-finestra.png"), animations: "disabled", scale: "css" });
+  await dialog.getByRole("button", { name: "Salva modifiche" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(calls).toEqual([{ method: "PUT", path: "/v1/workspace/clients/demo/handoff-contents/richieste/ordini", body: {
+    what: "Richiesta d’acquisto con codice articolo e quantità", channel: "Email", wait_minutes: 2160, incomplete_percent: 30, note: "Manca spesso il codice articolo",
+  } }]);
+  await page.reload();
+  await landscape.getByRole("tab", { name: "Interdipendenze" }).click();
+  await expect(list.locator("li", { hasText: "Richiesta d’acquisto con codice articolo" })).toContainText("1g 12h");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await list.locator("li", { hasText: "Richiesta d’acquisto con codice articolo" }).screenshot({ path: info.outputPath("contenuto-elenco.png"), animations: "disabled", scale: "css" });
 });

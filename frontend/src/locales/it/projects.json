@@ -598,7 +598,42 @@
     "reject": "Rifiuta",
     "restore": "Ripristina",
     "rejected": "Collegamento rifiutato: {{from}} → {{to}}.",
-    "savedFailed": "Impossibile leggere i collegamenti confermati"
+    "savedFailed": "Impossibile leggere i collegamenti confermati",
+    "content": {
+      "title": "Contenuto del passaggio",
+      "add": "Descrivi il passaggio",
+      "edit": "Modifica",
+      "remove": "Rimuovi descrizione",
+      "what": "Informazione trasferita",
+      "whatHint": "Dati, documenti o materiali che il processo di arrivo riceve per iniziare.",
+      "whatPlaceholder": "Es. Conferma d’ordine con quantità e data di consegna",
+      "channel": "Mezzo",
+      "channelPlaceholder": "Es. Email, gestionale, foglio condiviso",
+      "wait": "Attesa tipica",
+      "waitHint": "Dall’invio alla presa in carico.",
+      "waitUnit": "Unità dell’attesa",
+      "noWait": "Nessuna attesa",
+      "unit": {
+        "minutes": "minuti",
+        "hours": "ore",
+        "days": "giorni"
+      },
+      "incomplete": "Passaggi incompleti (%)",
+      "incompleteHint": "Quanti, su 100, tornano indietro per dati mancanti.",
+      "incompleteValue": "{{value}}%",
+      "note": "Note",
+      "notePlaceholder": "Es. Dati che mancano più spesso",
+      "saved": "Contenuto del passaggio salvato",
+      "removed": "Descrizione rimossa",
+      "saveFailed": "Il contenuto del passaggio non è stato salvato",
+      "readFailed": "Impossibile leggere il contenuto dei passaggi",
+      "problem": {
+        "whatRequired": "Indicare l’informazione trasferita.",
+        "waitInvalid": "L’attesa deve essere un numero, per esempio 4 oppure 1,5.",
+        "waitTooLong": "L’attesa non può superare un anno.",
+        "incompleteInvalid": "I passaggi incompleti sono un numero intero da 0 a 100."
+      }
+    }
   },
   "objectModel": {
     "tab": "Modello a oggetti",

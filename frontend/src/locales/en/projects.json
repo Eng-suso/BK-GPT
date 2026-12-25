@@ -598,7 +598,42 @@
     "reject": "Reject",
     "restore": "Restore",
     "rejected": "Rejected link: {{from}} → {{to}}.",
-    "savedFailed": "Unable to read the confirmed links"
+    "savedFailed": "Unable to read the confirmed links",
+    "content": {
+      "title": "Handoff content",
+      "add": "Describe the handoff",
+      "edit": "Edit",
+      "remove": "Remove description",
+      "what": "Information transferred",
+      "whatHint": "Data, documents or materials the target process needs to start.",
+      "whatPlaceholder": "E.g. Order confirmation with quantities and delivery date",
+      "channel": "Channel",
+      "channelPlaceholder": "E.g. Email, ERP, shared sheet",
+      "wait": "Typical wait",
+      "waitHint": "From sending to being picked up.",
+      "waitUnit": "Unit of the wait",
+      "noWait": "No wait",
+      "unit": {
+        "minutes": "minutes",
+        "hours": "hours",
+        "days": "days"
+      },
+      "incomplete": "Incomplete handoffs (%)",
+      "incompleteHint": "How many out of 100 come back because data is missing.",
+      "incompleteValue": "{{value}}%",
+      "note": "Notes",
+      "notePlaceholder": "E.g. Data most often missing",
+      "saved": "Handoff content saved",
+      "removed": "Description removed",
+      "saveFailed": "The handoff content was not saved",
+      "readFailed": "Unable to read the handoff contents",
+      "problem": {
+        "whatRequired": "Enter the information transferred.",
+        "waitInvalid": "The wait must be a number, for example 4 or 1.5.",
+        "waitTooLong": "The wait cannot exceed one year.",
+        "incompleteInvalid": "Incomplete handoffs must be a whole number from 0 to 100."
+      }
+    }
   },
   "objectModel": {
     "tab": "Object model",
