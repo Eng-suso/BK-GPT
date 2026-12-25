@@ -517,7 +517,7 @@ def _assemble_model(
         node_ids={node.id for node in nodes},
         used_ids=used_ids,
         warnings=warnings,
-        process_of_node={node.id: node.processId for node in nodes if node.processId},
+        process_of_node={node.id: node.processId or safe_process_id for node in nodes},
     )
     data_flow = build_data_flow(
         process, step_node_by_original_id=step_node_by_original_id, used_ids=used_ids
