@@ -155,7 +155,9 @@ def learn(variants: Counter[Trace], *, drawing: Block | None = None) -> Habits:
     proof = _proof(trial, lambda case: accepted(case) and not habits.unusual(case))
     if proof is None:
         return habits
-    return replace(habits, combinations=Combinations.of(Counter(dict(cases.most_common(_MAX_VARIANTS)))), proof=proof)
+    usual = Counter(dict(cases.most_common(_MAX_VARIANTS)))
+    # La prova cresce con i casi: il limite scelto su una parte va riportato a tutti.
+    return replace(habits, combinations=Combinations.of(usual), proof=proof * usual.total() / trial.used.total())
 
 
 def _proof(trial: Trial, accepts: Callable[[Trace], bool]) -> float | None:
