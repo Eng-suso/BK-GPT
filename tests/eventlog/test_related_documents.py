@@ -81,6 +81,15 @@ def test_start_and_end_of_a_step_belong_to_the_same_document():
     }
 
 
+def test_two_invoices_registered_together_are_not_copies():
+    table = Table(
+        header=("Ordine", "Passo", "Quando", "Stato", "Fattura"),
+        rows=tuple(("1", "Registra", "2026-01-01T10:00", "complete", bill) for bill in ("F1", "F2")), format="csv",
+    )
+    log, quality = apply_mapping(table, MAPPING.model_copy(update={"merge_repeated": True}))
+    assert len(log.events) == 2 and not quality.issues
+
+
 def test_the_document_is_not_the_case_itself():
     with pytest.raises(ValidationError, match="documento collegato"):
         ColumnMapping.model_validate({"case_id": ["Ordine"], "activity": ["Passo"], "end": "Fine", "document": "Ordine"})

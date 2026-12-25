@@ -479,7 +479,7 @@ def _repeated_events(events: list[CanonicalEvent], issues: _Issues, *, merge: bo
     seen: set[tuple] = set()
     kept: list[CanonicalEvent] = []
     for event in events:
-        key = (event.case_id, event.activity, event.start, event.end, event.resource)
+        key = (event.case_id, event.activity, event.start, event.end, event.resource, event.document)
         if key in seen:
             if merge:
                 issues.add("merged_duplicate", event.source_row or 0)
