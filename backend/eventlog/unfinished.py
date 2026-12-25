@@ -15,6 +15,8 @@ from backend.eventlog.discovery import Trace
 _RARELY_LAST = 0.05
 #: Interruzioni in almeno tanti passi diversi e in questa quota dei casi: altrimenti sono errori o chiusure rare.
 _SCATTERED, _SHARE = 5, 0.03
+#: Se resterebbero meno casi di cosi', il processo finisce davvero in molti punti.
+_LEFT = 0.1
 
 
 def finished(log: Counter[Trace]) -> Counter[Trace]:
@@ -29,4 +31,5 @@ def finished(log: Counter[Trace]) -> Counter[Trace]:
     halfway = {step for step, times in last.items() if times < _RARELY_LAST * done[step]}
     if len(halfway) < _SCATTERED or sum(last[step] for step in halfway) < _SHARE * log.total():
         return log
-    return Counter({trace: times for trace, times in log.items() if trace and trace[-1] not in halfway})
+    whole = Counter({trace: times for trace, times in log.items() if trace and trace[-1] not in halfway})
+    return whole if whole.total() >= _LEFT * log.total() else log

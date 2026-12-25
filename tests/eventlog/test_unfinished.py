@@ -75,3 +75,13 @@ def test_the_condition_makes_a_case_unusual_even_if_the_drawing_allows_it():
 
 def test_nothing_is_said_of_an_empty_log():
     assert Combinations.of(Counter()).against(("Apri",)) == 0
+
+
+def test_a_process_that_ends_anywhere_is_still_drawn():
+    # Casi lunghi: ogni passo e' l'ultimo solo di rado, e sembrerebbero tutti interrotti.
+    rng = random.Random(3)
+    steps = [f"Passo {n}" for n in range(30)]
+    log = Counter(tuple(rng.choices(steps, k=50)) for _ in range(200))
+
+    assert finished(log) == log
+    assert discover_adaptive(log).steps()
