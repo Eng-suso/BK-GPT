@@ -33,6 +33,13 @@ def _log(cases: dict[str, list[Step]], *, regular: int = 30):
     return log, table
 
 
+def test_a_number_written_in_two_ways_is_the_same_document() -> None:
+    cases = {f"p{i}": [("Consegna", 1, f"00{i}7a"), ("Consegna", 2, f"{i}8"), ("Fattura", 3, f" {i}8"), ("Fattura", 4, f"{i}7A")] for i in range(1, 40)}
+    log, table = _log(cases)
+    report = match_documents(log, table, MAPPING, kinds=(DocumentKind("Consegna"), DocumentKind("Fattura")), reference="numero")
+    assert _found(report.pairs[0])["reference"][1:] == (78 + 30, 78 + 30)
+
+
 def _found(pair: PairReport) -> dict[str, tuple[int, int, int]]:
     return {item.outcome: (item.cases, item.firsts, item.seconds) for item in pair.outcomes}
 

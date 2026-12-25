@@ -422,6 +422,22 @@ const tableColumnsSchema = z.object({ file: z.string(), /** Il foglio, se il fil
 export const tableColumnsListSchema = z.array(tableColumnsSchema);
 export type TableColumns = z.infer<typeof tableColumnsSchema>;
 
+/** Il codice di una tabella e i suoi legami con le altre, con le prove trovate nei valori. */
+const tableRelationsSchema = z.object({
+  file: z.string(),
+  sheet: z.string().nullable().optional(),
+  key: z.object({
+    columns: z.array(z.string()), certain: z.boolean(), repeated: z.number(), conflicting: z.number(), examples: z.array(z.string()), without_code: z.number(),
+  }).nullable(),
+  relations: z.array(z.object({
+    columns: z.array(z.string()), target: z.number(), rows: z.number(), missing_rows: z.number(), examples: z.array(z.string()), many: z.boolean(),
+    doubt: z.enum(["several", "small_numbers", "few", "missing", "either_way", "other_name"]).nullable(),
+  })),
+});
+export const tableRelationsListSchema = z.array(tableRelationsSchema);
+export type TableRelations = z.infer<typeof tableRelationsSchema>;
+export type TableRelation = TableRelations["relations"][number];
+
 /** `LinkedTables` del backend: come piu' tabelle diventano un log solo. */
 const linkedTablesSchema = z.object({
   tables: z.array(z.object({
@@ -429,7 +445,9 @@ const linkedTablesSchema = z.object({
     sheet: z.string().nullable().optional(),
     type: z.string().nullable(),
     id: z.string().nullable(),
-    links: z.array(z.object({ column: z.string(), type: z.string() })),
+    /** Il numero di riga, se il codice da solo si ripete. */
+    line: z.string().nullable().optional(),
+    links: z.array(z.object({ column: z.string(), line: z.string().nullable().optional(), type: z.string() })),
     events: z.array(z.object({ column: z.string(), activity: z.string().nullable(), activity_column: z.string().nullable() })),
     resource: z.string().nullable(),
     attributes: z.array(attributeColumnSchema),

@@ -32,6 +32,34 @@ Modello:
 - Skill: code-review, security-review. Nessuna schermata toccata.
 - Prossimo: KD-M3, tabelle delle baseline sulle corse dal vivo.
 
+## 2026-12-25 — OC-M3 entità e legami — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Caricate più tabelle, DeliR trova nei dati il codice di ognuna e i collegamenti con le altre. Quelli dimostrati
+  sono già compilati con la prova accanto (righe trovate, codici assenti, codici ripetuti); quelli dubbi restano fuori dal log finché il consulente non li
+  conferma. Il consulente può cambiare tutto.
+- Meta → misura (`scripts/link_truth.py`, `CORE-OC-BENCHMARK.md` § 7): F1 ≥ 0,95 dove la risposta è nei dati → 1,000, e 0,982 con i soli numeri
+  progressivi; legami certi sbagliati → nessuno in 12 prove; il legame vero fra le scelte → sempre.
+- Iterazioni: 1) la proprietà di un codice decisa dai soli valori dava F1 1,000 ma indovinava: provata dal browser prendeva i prelievi per la tabella degli
+  ordini → ora decide il nome, e senza nome sceglie il consulente (F1 0,938 senza nomi, dichiarato); 2) numero di riga 10 offerto come spedizione 10 →
+  escluso; 3) importi tondi, 26 abbinamenti certi e sbagliati → 0, con richiamo da 0,553 a 0,682.
+- Riuso: nessun secondo sistema. Una regola sola sui codici (`codes.py`) per tabelle, log e documenti; le parole del settore fuori dal motore
+  (`vocabulary.json`).
+- Prove di chiusura:
+  1. unità: `test_relations.py`, `test_diary_workbook.py`, `test_vocabulary.py` nuove; codici doppi, molti a molti, date incoerenti;
+  2. integrazione con Postgres: tutta la suite, 6.445 prove passate; frontend 597 sulla simulazione;
+  3. sicurezza: rotte nuove senza accesso e con l'id di un'altra azienda (404); un codice di 5.000 cifre fermava la ricerca, ora no;
+  4. end-to-end: 32 prove full-stack su 32, con `table-links` nuova;
+  5. frontend e backend: le stesse prove usano le rotte vere;
+  6. persistenza: scelte e prove identiche dopo il riavvio del server; i log salvati prima della regola sui codici rispondono come prima;
+  7. più consulenti: due aziende con due consulenti ciascuna insieme, ognuno riceve solo le sue prove e il suo log.
+- Regressione: BPI 2017, BPI 2019 intero ed estratto, stesse risposte dai 10 motori.
+- Trovato provando: Excel di 40 fogli da 10,9 a 1,1 s (si apre una volta sola); tabelle da 120 colonne senza una chiave da 94 a 2,8 s.
+- Review: `code-review`, 3 rilievi corretti: due Excel con un foglio dello stesso nome si collegavano alla tabella sbagliata; i log già salvati avrebbero
+  cambiato risposta; lo stesso collegamento offerto due volte. Revisione di qualità e di sicurezza a mano, regole ast-grep pulite.
+- Gate UX: `ux/OC-M3/`, desktop e mobile, aperte e lette.
+- Skill: frontend-dev-guidelines, ui-ux-designer, react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review.
+- Prossimo: OC-M4, interviste e Knowledge Graph.
+
 ## 2026-12-25 — BENCH-PDC: percorsi distinti, rarità per ramo, tempi — in corso
 
 - Branch `claude/amazing-cerf-r1fvwc`. Obiettivo 98 su tutte le edizioni **non raggiunto**: 2016 97,8, 2017 96,1, 2019 97,1, 2022 97,1; raggiunto su

@@ -24,7 +24,7 @@ file CSV/XES ─ readers ─► Table ─ mapping(case_id obbligatorio) ─► E
 | Cella del file dalla riga dell'evento | `comparisons`, `diagnostics`, `documents`, `rules`, `questions`, `links` | un solo punto di lettura, fornito dalla proiezione |
 | Log sotto un processo | `workspace_event_logs.process_id` | ADR-003 D4 |
 | Caso nella simulazione | `simulation/engine` (`LogEvent.case_id`), `horizon`, `sla`, `log_processor` | fino a OC-M9 resta: un modello, un flusso di arrivi |
-| Parole di dominio nel motore | `documents.py` (`_KIND_WORDS`, `_CANCEL_WORDS`), esempi nel prompt di `rule_language.py` | fuori dal motore in OC-M3 |
+| Parole di dominio nel motore | fuori da OC-M3: `eventlog/vocabulary.json`. Restano gli esempi nel prompt di `rule_language.py` | si tolgono in OC-M6, con le nuove forme di regola |
 
 ## 2. Inventario dei componenti
 
@@ -44,9 +44,11 @@ file CSV/XES ─ readers ─► Table ─ mapping(case_id obbligatorio) ─► E
 | `conformance.py`, `alignment.py`, `bpmn_match.py` | Riusa | M5, M6 | per tipo di oggetto; lavorano su varianti, non sul significato del caso |
 | `rules.py`, `compliance.py` | Estendi | M6 | regole fra oggetti e di cardinalità; le 16 di BPI 2019 restano |
 | `rule_language.py` | Estendi | M6 | nuove forme di regola; esempi senza dominio |
-| `documents.py` | Estendi | M3 | l'abbinamento diventa scoperta di legami; le parole di dominio diventano configurazione |
-| `amounts.py` | Riusa | M3, M11 | non conosce il dominio e dichiara le ambiguità |
-| `links.py`, `process_links.py` | Estendi | M3 | i codici comuni fra due log diventano legami fra oggetti |
+| `relations.py`, `codes.py` | Nuovi | M3 | chiavi e legami fra tabelle dai valori; una regola sola per dire quando due codici sono lo stesso |
+| `linked_tables.py` | Estendi | M3 | codice di due colonne, tabelle di sole corrispondenze (molti a molti), date incoerenti contate |
+| `documents.py` | Estendi | M3 | stessa regola per i codici; le parole del settore in `vocabulary.json` |
+| `amounts.py` | Estendi | M3, M11 | certo solo ciò che vale in ogni modo di far tornare i conti, anche mescolando i versi |
+| `links.py`, `process_links.py` | Riusa | M3 | fra log di processi diversi; la regola sui codici è quella di `codes.py` |
 | `export.py` | Estendi | M2 | OCEL 2.0 in uscita |
 | `measured.py`, `fidelity.py`, `validation.py`, `synthetic.py` | Riusa | M9 | per tipo di oggetto |
 | `simulation/engine`, adattatore Prosimos | Riusa | M9 | si cambia solo con prove |

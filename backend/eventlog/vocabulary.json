@@ -1,0 +1,12 @@
+{
+  "documents": [
+    ["consegn", "merce", "merci", "goods", "deliver", "ddt", "bolla"],
+    ["fattur", "invoice"],
+    ["paga", "pay", "paid", "clear invoice", "bonific", "incass"]
+  ],
+  "cancels": ["annull", "storn", "cancel", "revers", "void"],
+  "not_a_document": [
+    "modific", "change", "blocc", "sblocc", "block", "unblock", "indicat", "elimin", "delete", "aggiorn", "update",
+    "debit", "credit", "approv", "richie", "request", "promemoria", "remind"
+  ]
+}

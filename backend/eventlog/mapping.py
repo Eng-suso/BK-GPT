@@ -196,6 +196,7 @@ IssueCode = Literal[
     "row_without_id",
     "event_without_activity",
     "event_without_date",
+    "before_linked",
 ]
 
 _MESSAGES: dict[IssueCode, str] = {
@@ -237,6 +238,7 @@ _MESSAGES: dict[IssueCode, str] = {
     "row_without_id": "Righe di una tabella senza identificativo dell'oggetto: ignorate.",
     "event_without_activity": "Date di una tabella senza il nome dell'attività: ignorate.",
     "event_without_date": "Date di una tabella non leggibili con il formato indicato: eventi non creati.",
+    "before_linked": "Righe con date tutte precedenti all'oggetto a cui sono collegate: tenute, da verificare.",
     "undeclared_attribute": "Attributi usati ma non dichiarati nel file: letti come testo.",
 }
 _EXCLUDING: set[IssueCode] = {

@@ -147,10 +147,46 @@ sono gli stessi e immediati, la prima domanda costa 15,7 s, la seconda 1,0 s.
 **Due consulenti insieme su un processo qualsiasi**, dal punto di vista di un tipo di oggetto: Order Management per ordine (135 s) e Procure to Pay
 per ordine d'acquisto (130 s), nessuna differenza e nessun doppione (`bench-oc/any-process.json`).
 
-## 7. Limiti
+## 7. OC-M3: legami fra tabelle e fra documenti
+
+`scripts/link_truth.py` trasforma due log pubblici in tabelle come quelle di un gestionale. Il motore riceve solo le tabelle. `links.json` tiene l'esito.
+
+| Versione | Che cosa manca al motore | Order Management: legami certi, F1 | Procure to Pay: legami certi, F1 |
+| --- | --- | --- | --- |
+| com'erano | niente | 15 su 15, 1,000 | 16 su 16, 1,000 |
+| codici sporchi | 3% di codici inesistenti, 1% di righe doppie, scritture diverse | 15 su 15, 1,000 | 16 su 16, 1,000 |
+| righe d'ordine | un codice solo: servono ordine e numero di riga | 16 su 16, 1,000 | 18 su 18, 1,000 |
+| numeri da 1 a n | codici che dicono da soli di che cosa si parla | 11 su 15, 0,982 | 16 su 16, 1,000 |
+| senza nomi | nomi utili di tabelle e colonne | 14 su 15, 0,938 | 0 su 16 |
+| numeri senza nomi | tutti e due | 0 su 15 | 0 su 16 |
+
+- **Legami certi sbagliati: nessuno**, in tutte e dodici le prove. Dove il legame non è certo, quello vero è sempre fra le scelte offerte.
+- Codici mancanti, codici ripetuti, righe ripetute con dati diversi e cardinalità: uguali alla verità.
+- «Senza nomi» non ha una meta di F1: due tabelle con gli stessi codici non dicono quale delle due li descrive, e la scelta passa al consulente. Una prima
+  versione dava 1,000 su Order Management, ma indovinava: su quattro tabelle caricate dal browser aveva preso i prelievi per la tabella degli ordini.
+
+**Importi fra documenti, molti a molti** (`amounts.py`, verità generata: 4.000 casi per riga, da uno a tre gruppi uno a molti e molti a uno mescolati).
+
+| Importi | Documenti mancanti | Precisione prima | Precisione ora | Richiamo prima | Richiamo ora |
+| --- | --- | --- | --- | --- | --- |
+| al centesimo | nessuno | 1,000 | 1,000 | 1,000 | 1,000 |
+| al centesimo | un caso su tre | 1,000 | 1,000 | 0,946 | 0,946 |
+| tondi (centinaia) | nessuno | 0,997 | 1,000 | 0,553 | 0,682 |
+| tondi (centinaia) | un caso su tre | 0,998 | 1,000 | 0,521 | 0,620 |
+
+Prima il motore si fermava al primo verso in cui i conti tornavano e non guardava se tornavano anche in un altro modo.
+
+**Tempo e memoria.** Tre tabelle, 1,75 milioni di righe, 75 MB (il massimo su 16 GB): 12,8 s e 0,9 GB, in un processo a parte. Un Excel di 40 fogli: 1,1 s. Una tabella di 20.000
+righe e 120 colonne senza una chiave: 2,8 s.
+
+**Regressione.** BPI 2017, BPI 2019 intero e l'estratto pubblico: stesse risposte dai 10 motori.
+
+## 8. Limiti
 
 - La baseline fissa le risposte, non dice che siano giuste. Quelle verificate con un calcolo indipendente sono in `bench-bpic2019/`,
   `bench-storico/` e `tests/eventlog/pm4py_reference.json`.
 - I limiti di ogni formato, su 16 e 32 GB, stanno in [`benchmark-file-grandi.md`](../launch/benchmark-file-grandi.md). Un processo creato da un gruppo
   con dati oltre il limite si rifiuta con il motivo.
+- Una riga di totale o di appunti sotto la tabella di un foglio entra fra i dati: se ha un testo nella colonna del codice, diventa un oggetto senza date.
+- I legami si cercano fra colonne di una cella, un codice. Un codice dentro un testo libero («vedi ordine 45») non si riconosce: è materia di OC-M4.
 - Tabelle collegate provate fino a 203 MB e 760.000 eventi; oltre non è misurato.

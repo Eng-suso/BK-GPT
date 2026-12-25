@@ -13,30 +13,34 @@ const KEY = "simulation.eventLog.objects";
 const MAX_NAME = 64;
 
 /** Le colonne che indicano un altro oggetto oltre al caso, ognuna con il nome che avrà nelle analisi. */
-export function ObjectColumns({ items, columns, names, hint, onChange }: {
-  items: ObjectColumn[];
+export function ObjectColumns<Item extends ObjectColumn & { line?: string }>({ items, columns, names, hint, details, onChange }: {
+  items: Item[];
   columns: string[];
   /** L'elenco (`datalist`) dei nomi già usati, da proporre mentre si scrive. */
   names?: string;
   hint?: string;
-  onChange: (items: ObjectColumn[]) => void;
+  /** Che cosa si sa del collegamento, sotto il suo nome. */
+  details?: (item: Item, change: (patch: Partial<Item>) => void) => React.ReactNode;
+  onChange: (items: (Item | ObjectColumn)[]) => void;
 }): React.JSX.Element {
   const { t } = useTranslation("process");
-  const free = columns.filter((column) => !items.some((item) => item.column === column));
+  const free = columns.filter((column) => !items.some((item) => item.column === column && !item.line));
+  const patch = (item: Item, change: Partial<Item>) => onChange(items.map((one) => (one === item ? { ...one, ...change } : one)));
   return (
     <fieldset className="sim-eventlog-attributes">
       <legend>{t(`${KEY}.title`)}</legend>
       <p className="sim-eventlog-hint">{hint ?? t(`${KEY}.hint`)}</p>
       {items.map((item) => (
-        <div key={item.column} className="sim-eventlog-attribute" data-object>
-          <span className="sim-eventlog-attribute-column">{item.column}</span>
+        <div key={`${item.column}\n${item.line ?? ""}`} className="sim-eventlog-attribute" data-object>
+          <span className="sim-eventlog-attribute-column">{item.line ? `${item.column} + ${item.line}` : item.column}</span>
           <label className="sim-field">
             <span>{t(`${KEY}.name`)}</span>
-            <input value={item.name} list={names} maxLength={MAX_NAME} onChange={(event) => onChange(items.map((one) => (one === item ? { ...one, name: event.target.value } : one)))} />
+            <input value={item.name} list={names} maxLength={MAX_NAME} onChange={(event) => patch(item, { name: event.target.value } as Partial<Item>)} />
           </label>
           <Button size="icon" variant="ghost" aria-label={t("simulation.eventLog.removeColumn", { column: item.column })} onClick={() => onChange(items.filter((one) => one !== item))}>
             <X aria-hidden className="size-3" />
           </Button>
+          {details?.(item, (change) => patch(item, change))}
         </div>
       ))}
       <label className="sim-field">
