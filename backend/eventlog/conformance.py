@@ -58,7 +58,7 @@ minima di correzioni per ogni caso.
 from __future__ import annotations
 
 from collections import Counter, deque
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from itertools import combinations
 from statistics import median
@@ -400,6 +400,12 @@ def _subsets(items: list[str]) -> list[tuple[str, ...]]:
         for size in range(len(items), 0, -1)
         for subset in combinations(items, size)
     ]
+
+
+def repeated_steps(bpmn_xml: str, matched: Collection[str]) -> dict[str, str]:
+    """``same_steps`` sulle attivita' del disegno."""
+    activities = (element for element in ElementTree.fromstring(bpmn_xml.encode("utf-8")).iter() if _local(element.tag) in ACTIVITY_TAGS)
+    return same_steps({element.attrib["id"]: element.attrib.get("name") or "" for element in activities}, matched)
 
 
 def build_petri_net(bpmn_xml: str, *, relevant_elements: Iterable[str] = ()) -> PetriNet:

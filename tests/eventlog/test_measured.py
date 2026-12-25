@@ -200,3 +200,13 @@ def test_another_tenant_sees_neither_the_values_nor_the_logs(client):
 
 def _project_of(client, headers) -> str:
     return client.get("/v1/workspace/projects", headers=headers).json()[0]["id"]
+
+
+def test_a_step_drawn_twice_has_the_same_duration_in_both_boxes():
+    drawing = _bpmn(
+        '<startEvent id="S"/><task id="A" name="Controlla"/><task id="B" name="Approva"/><task id="A2" name="controlla"/><endEvent id="E"/>'
+        + _flows(("S", "A"), ("A", "B"), ("B", "A2"), ("A2", "E"))
+    )
+    log = EventLog("real", (event("1", "Controlla", "2026-03-02T09:00", "2026-03-02T10:00"),))
+    found = measure(log, bpmn_xml=drawing, matches={"Controlla": "A"}, roles={}, windows=OFFICE, timezone="Europe/Rome")
+    assert {m.target_id: m.value for m in found if m.kind == "duration"} == {"A": 60, "A2": 60}
