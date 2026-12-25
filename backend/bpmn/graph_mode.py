@@ -39,7 +39,7 @@ def _off_the_flow(step: ProcessStep, passed: set[str]) -> bool:
     return started_by_event(step) and (step.type == "event_subprocess" or step.id not in passed)
 
 
-def _passed(process: ProcessUnderstanding) -> set[str]:
+def passed_through(process: ProcessUnderstanding) -> set[str]:
     """Gli elementi in cui un flusso entra e da cui un flusso esce."""
     drawn = [edge for edge in process.flow_edges if edge.kind == "sequence"]
     return {edge.source_id for edge in drawn} & {edge.target_id for edge in drawn}
@@ -71,7 +71,7 @@ def plan_is_a_graph(process: ProcessUnderstanding) -> bool:
         return False
     if not any(event.type == "end" for event in process.events):
         return False
-    passed = _passed(process)
+    passed = passed_through(process)
     on_flow = [step.id for step in process.steps if not _off_the_flow(step, passed)]
     nodes = set(on_flow) | {event.id for event in process.events} | {
         decision.id for decision in process.decisions
@@ -132,7 +132,7 @@ def compile_graph(
     shaped = process.has_structure
     performers = process.actors if shaped else []
     decisions = {decision.id for decision in process.decisions}
-    passed = _passed(process)
+    passed = passed_through(process)
     for step in process.steps:
         if _off_the_flow(step, passed):
             continue

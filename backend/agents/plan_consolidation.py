@@ -394,7 +394,9 @@ def rewrite_references(
         out["relations"] = list(relations.values())
     for step in out.get("steps") or []:
         if step.get("compensates_step_id"):
-            step["compensates_step_id"] = _remap(step["compensates_step_id"], n)
+            undone = _remap(step["compensates_step_id"], n)
+            # Unito al passaggio che annulla, e' un passaggio solo: nessuno annulla se stesso.
+            step["compensates_step_id"] = undone if undone != _remap(step.get("id"), n) else None
 
     # Passaggi, eventi e decisioni dicono chi li fa: tutti si riscrivono.
     for key in ("steps", "events", "decisions"):

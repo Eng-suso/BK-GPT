@@ -6,8 +6,10 @@ sub-process and compensation, on a travel booking.
 
 import pytest
 
+from backend.agents.plan_element_removal import remove_plan_element
 from backend.bpmn import build_bpmn_semantic_model, semantic_model_to_bpmn_xml
 from backend.bpmn._helpers import called_element_ref
+from backend.bpmn.graph_mode import plan_is_a_graph
 from backend.bpmn.omg_conformance import omg_xsd_issues
 from backend.bpmn.plan_import import plan_from_bpmn
 from backend.bpmn.soundness import analyze_control_flow
@@ -186,6 +188,20 @@ def test_a_refund_the_flow_passes_through_is_a_step_like_the_others():
 def test_a_refund_no_flow_passes_through_stays_a_compensation():
     model = _compile(_refund_after_a_decision("storno"))
     assert _node(model, "Storna il pagamento").isForCompensation
+
+
+def test_removing_the_undone_step_keeps_the_rest_of_the_drawing():
+    beside = remove_plan_element(_refund_after_a_decision("storno"), kind="step", element_id="paga")
+    model = _compile(beside)
+    assert plan_is_a_graph(beside)
+    assert {node.name for node in model.flowNodes if node.name} == {
+        "Richiesta", "Prenota volo e hotel", "Invia la conferma", "Il cliente disdice?", "Fine",
+    }
+    assert any("Storna il pagamento" in warning for warning in model.model_warnings)
+
+    on_the_way = remove_plan_element(_refund_after_a_decision(), kind="step", element_id="paga")
+    assert not any(step.compensates_step_id for step in on_the_way.steps)
+    assert not _node(_compile(on_the_way), "Storna il pagamento").isForCompensation
 
 
 def test_a_cancel_boundary_sits_only_on_a_transaction():

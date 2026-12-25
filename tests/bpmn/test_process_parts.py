@@ -9,7 +9,7 @@ from backend.agents.process_split import propose_split
 from backend.bpmn import build_bpmn_semantic_model, semantic_model_to_bpmn_xml
 from backend.bpmn.graph_mode import plan_is_a_graph
 from backend.bpmn.parts import EmptyPart, ProcessParts, cut_into_parts
-from backend.process_understanding import ProcessPhase, ProcessUnderstanding
+from backend.process_understanding import ProcessPhase, ProcessRelation, ProcessUnderstanding
 from backend.workspace_services.bpmn_canvas_validation import validate_bpmn_xml
 
 LIVE = Path(__file__).resolve().parents[1] / "fixtures" / "live_plans" / "ciclo_passivo_dieci_interviste.plan.json"
@@ -76,6 +76,18 @@ def test_a_result_reached_by_many_belongs_to_the_last(divided):
     paid = "Pagamento registrato e partita fornitore chiusa."
     owners = [plan.title for plan in divided.plans.values() if any(event.label == paid for event in plan.events)]
     assert owners == [list(divided.plans.values())[-1].title]
+
+
+def test_what_was_said_of_two_steps_follows_them_into_their_part(whole):
+    wanted = _wanted(whole)
+    drawn = {step.id for step in cut_into_parts(whole, wanted).plans[wanted[0].id].steps}
+    one, other = [ref for ref in wanted[0].step_ids if ref in drawn][:2]
+    said = [
+        ProcessRelation(id="dentro", source_id=one, target_id=other, kind="response"),
+        ProcessRelation(id="fra", source_id=one, target_id=wanted[-1].step_ids[0], kind="response"),
+    ]
+    plans = cut_into_parts(whole.model_copy(update={"relations": said}), wanted).plans
+    assert {part: [item.id for item in plan.relations] for part, plan in plans.items() if plan.relations} == {wanted[0].id: ["dentro"]}
 
 
 def test_a_compensation_stays_beside_the_step_it_undoes(whole, divided):

@@ -28,7 +28,8 @@ from collections.abc import Mapping
 from typing import Literal
 
 from backend.agents.plan_provenance import ElementKind
-from backend.process_understanding import ProcessFlowEdge, ProcessUnderstanding
+from backend.bpmn.graph_mode import passed_through
+from backend.process_understanding import ProcessFlowEdge, ProcessRelation, ProcessUnderstanding
 
 RemovableKind = Literal["step", "event", "exception"]
 
@@ -119,6 +120,10 @@ def _rewire_flow_edges(plan: ProcessUnderstanding, element_id: str) -> list[Proc
     return kept
 
 
+def _relations_without(plan: ProcessUnderstanding, gone: set[str]) -> list[ProcessRelation]:
+    return [item for item in plan.relations if not gone & {item.source_id, item.target_id}]
+
+
 def remove_plan_element(
     understanding: ProcessUnderstanding | Mapping[str, object],
     *,
@@ -157,6 +162,7 @@ def remove_plan_element(
             raise ElementNotRemovable(f"Eccezione non trovata nel piano: {element_id}")
         plan.exceptions = [item for item in plan.exceptions if item.id != element_id]
         plan.flow_edges = _rewire_flow_edges(plan, element_id)
+        plan.relations = _relations_without(plan, {element_id})
         return plan
 
     collection = plan.steps if kind == "step" else plan.events
@@ -190,6 +196,7 @@ def remove_plan_element(
                 outcome.rejoins_at = successor
 
     # Le eccezioni attaccate al passaggio sono eccezioni di quel passaggio.
+    attached = {item.id for item in plan.exceptions if item.attached_to_step_id == element_id}
     plan.exceptions = [item for item in plan.exceptions if item.attached_to_step_id != element_id]
 
     for control in plan.controls:
@@ -203,9 +210,12 @@ def remove_plan_element(
         loop.repeated_steps = _without(loop.repeated_steps, element_id)
     plan.loops = [loop for loop in plan.loops if loop.repeated_steps]
 
-    plan.relations = [item for item in plan.relations if element_id not in (item.source_id, item.target_id)]
+    plan.relations = _relations_without(plan, {element_id, *attached})
+    # Fuori dal flusso, chi lo annullava non ha un altro posto: il riferimento resta, e il disegno
+    # avvisa che manca il passaggio da annullare. Senza, sarebbe un passaggio appeso.
+    on_the_way = passed_through(plan)
     for step in plan.steps:
-        if step.compensates_step_id == element_id:
+        if step.compensates_step_id == element_id and step.id in on_the_way:
             step.compensates_step_id = None
 
     plan.input_outputs = [item for item in plan.input_outputs if item.step != element_id]
