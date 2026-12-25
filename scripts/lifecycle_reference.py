@@ -103,7 +103,37 @@ def export(dataset: str, file: str, target: Path) -> None:
 def _ocel(path: str) -> Any:
     import pm4py
 
-    return pm4py.read_ocel2_sqlite(path) if path.endswith("sqlite") else pm4py.read_ocel2_json(path)
+    if not path.endswith("sqlite"):
+        return pm4py.read_ocel2_json(path)
+    return _in_file_order(pm4py.read_ocel2_sqlite(path), path)
+
+
+def _in_file_order(ocel: Any, path: str) -> Any:
+    """Gli eventi dello stesso istante nell'ordine della tabella ``event``, come li legge DeliR.
+
+    PM4Py li mette in fila per tipo di evento: se meta' del log ha istanti condivisi i passaggi sarebbero diversi
+    senza che nessuno dei due sbagli. Si sposta ognuno di un milionesimo di secondo dopo il precedente.
+    """
+    import sqlite3
+    from contextlib import closing
+
+    import pandas as pd
+
+    # Con il tipo accanto: il solo codice si leggerebbe dal suo indice, in un altro ordine.
+    with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as base:
+        place = {event: at for at, (event, _) in enumerate(base.execute("SELECT ocel_id, ocel_type FROM event"))}
+    whole = sorted(zip(ocel.events[ocel.event_timestamp], ocel.events[ocel.event_id_column], strict=True), key=lambda one: (one[0], place[one[1]]))
+    moved: dict[str, Any] = {}
+    last, ahead = None, 0
+    for when, event in whole:
+        ahead = ahead + 1 if when == last else 0
+        last = when
+        moved[event] = when + pd.Timedelta(microseconds=ahead)
+    for table in (ocel.events, ocel.relations):
+        table[ocel.event_timestamp] = table[ocel.event_id_column].map(moved)
+        table.sort_values([ocel.event_timestamp, ocel.event_id_column], inplace=True, kind="stable")
+        table.reset_index(drop=True, inplace=True)
+    return ocel
 
 
 def graph(data: dict[str, Any]) -> dict[str, Any]:

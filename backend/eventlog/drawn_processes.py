@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import PurePath
 
-from backend.eventlog import jobs, limits, linked_tables, questions, storage, workbench
+from backend.eventlog import jobs, lifecycles, limits, linked_tables, questions, storage, workbench
 from backend.eventlog.comparisons import GROUP_JOINER
 from backend.eventlog.drawing import draw
 from backend.eventlog.ocel_reading import SUFFIXES
@@ -90,7 +90,7 @@ def object_lifecycles(event_log_id: str) -> EventLogLifecyclesResponse:
         ValueError: il log non e' mappato.
     """
     log, file, mapping = mapped_log(event_log_id)
-    found = workbench.run(file, mapping, questions.object_lifecycles)
+    found = workbench.run(file, mapping, lifecycles.lifecycles)
     drawn = storage.processes_drawn_from(event_log_id)
     return EventLogLifecyclesResponse(
         types=[
@@ -113,7 +113,7 @@ def lifecycle_drawing(event_log_id: str, *, object_type: str, detail: Detail) ->
         ValueError: il log non e' mappato, o nessun evento riguarda quegli oggetti.
     """
     _log, file, mapping = mapped_log(event_log_id)
-    found = workbench.run(file, mapping, questions.draw_lifecycle, object_type=object_type, detail=detail)
+    found = workbench.run(file, mapping, lifecycles.draw_lifecycle, object_type=object_type, detail=detail)
     return LifecycleDrawingResponse(
         object_type=object_type,
         detail=detail,
@@ -219,7 +219,7 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
 def _cut(file: workbench.LogFile, mapping: ColumnMapping, request: DrawProcessRequest) -> tuple[Part, ColumnMapping]:
     """Le righe chieste e il mapping con cui si leggono: un ciclo di vita ha come caso il suo tipo di oggetto."""
     if request.object_type is not None:
-        return workbench.run(file, mapping, questions.cut_lifecycle, object_type=request.object_type, detail=request.detail)
+        return workbench.run(file, mapping, lifecycles.cut_lifecycle, object_type=request.object_type, detail=request.detail)
     return workbench.run(
         file, mapping, questions.cut_out, column=request.column, also=tuple(request.also), value=request.value, detail=request.detail
     ), mapping
