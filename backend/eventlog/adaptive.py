@@ -165,7 +165,7 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
             role = role_of(base.cases.log, step)
             if role is None:
                 continue
-            cases, roles = _Cases(role.apart(base.cases.log)), (*base.roles, role)
+            cases, roles = _Cases(role.apart(base.cases.log), known=plain.cases.known), (*base.roles, role)
             # Quasi sempre bastano le quote vicine a dire che la divisione non serve.
             at = SHARES.index(base.share)
             tried = _best_share(trial, cases, roles, SHARES[max(at - 1, 0):at + 2])
@@ -180,7 +180,7 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
         log = trial.used
         for other in fewer:
             log = other.apart(log)
-        without = _best_share(trial, _Cases(log), fewer, (best.share,))
+        without = _best_share(trial, _Cases(log, known=plain.cases.known), fewer, (best.share,))
         if without.reaches(best.worth - _GAIN):
             best = without
     return best
@@ -189,7 +189,7 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
 def _remembering(plain: _Found) -> _Found:
     """Lo stesso disegno con percorsi che ricordano da dove si arriva, se distingue meglio: ha piu' nodi, e si legge peggio."""
     at = SHARES.index(plain.share)
-    tried = _best_share(plain.trial, _Cases(plain.cases.log, memory=True), plain.roles, SHARES[max(at - 1, 0):at + 2])
+    tried = _best_share(plain.trial, _Cases(plain.cases.log, memory=True, known=plain.cases.known), plain.roles, SHARES[max(at - 1, 0):at + 2])
     if tried.block == plain.block or not tried.reaches(plain.worth - _PROMISING):
         return plain
     tried = _best_share(plain.trial, tried.cases, plain.roles, known=tried)
@@ -204,6 +204,7 @@ def _remembering(plain: _Found) -> _Found:
 type _Parts = list[frozenset[str]]
 #: Da un nodo a un altro; ``None`` e' l'inizio o la fine.
 type _Link = tuple[int | None, int | None]
+type _Known = dict[tuple[frozenset[tuple[Trace, int]], bool], _Cases]
 
 
 class _Cases:
@@ -212,8 +213,10 @@ class _Cases:
     Quote diverse danno quasi sempre le stesse divisioni: il lavoro sui casi si fa una volta sola.
     """
 
-    def __init__(self, log: Counter[Trace], *, memory: bool = False) -> None:
+    def __init__(self, log: Counter[Trace], *, memory: bool = False, known: _Known | None = None) -> None:
         self.log = log
+        #: Le parti gia' viste: dividere un'attivita' cambia un pezzo di processo, gli altri restano uguali.
+        self.known: _Known = {} if known is None else known
         #: Se i percorsi ricordano da dove si arriva (``memory_paths``).
         self.memory = memory
         self.total = log.total()
@@ -234,7 +237,11 @@ class _Cases:
         return self._split[key]
 
     def _part(self, log: Counter[Trace]) -> _Cases:
-        return _Cases(log, memory=self.memory)
+        key = frozenset(log.items()), self.memory
+        found = self.known.get(key)
+        if found is None:
+            found = self.known[key] = _Cases(log, memory=self.memory, known=self.known)
+        return found
 
     @cached_property
     def follows(self) -> Follows:
