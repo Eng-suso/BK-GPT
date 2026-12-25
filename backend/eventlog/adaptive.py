@@ -81,19 +81,19 @@ def discover_adaptive(variants: Variants) -> Block:
     trial = held_out(log)
     if trial is None:
         return adaptive_with(log, SHARES[0])
-    found = _apart(_best_share(trial, _Cases(trial.used), ()), trial)
+    found = _remembering(_apart(_best_share(trial, _Cases(trial.used), ()), trial))
     for role in found.roles:
         log = role.apart(log)
-    drawing = adaptive_with(log, found.share)
+    drawing = adaptive_with(log, found.share, memory=found.cases.memory)
     # Con i casi tenuti da parte di nuovo nel log il disegno puo' cambiare forma: se peggiora vale quello provato.
     if trial.worth(together(drawing)) < found.distinguishes - _WORSE:
-        drawing, log = adaptive_with(found.cases.log, found.share), found.cases.log
+        drawing, log = adaptive_with(found.cases.log, found.share, memory=found.cases.memory), found.cases.log
     return together(refined(drawing, trial, log))
 
 
-def adaptive_with(log: Counter[Trace], share: float) -> Block:
+def adaptive_with(log: Counter[Trace], share: float, *, memory: bool = False) -> Block:
     """I blocchi con una quota data."""
-    return tidy(_AdaptiveMiner(share).mine(_Cases(log)))
+    return tidy(_AdaptiveMiner(share).mine(_Cases(log, memory=memory)))
 
 
 # --------------------------------------------------------------------------- #
@@ -186,6 +186,16 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
     return best
 
 
+def _remembering(plain: _Found) -> _Found:
+    """Lo stesso disegno con percorsi che ricordano da dove si arriva, se distingue meglio: ha piu' nodi, e si legge peggio."""
+    at = SHARES.index(plain.share)
+    tried = _best_share(plain.trial, _Cases(plain.cases.log, memory=True), plain.roles, SHARES[max(at - 1, 0):at + 2])
+    if tried.block == plain.block or not tried.reaches(plain.worth - _PROMISING):
+        return plain
+    tried = _best_share(plain.trial, tried.cases, plain.roles, known=tried)
+    return tried if tried.reaches(plain.worth + _GAIN) else plain
+
+
 # --------------------------------------------------------------------------- #
 # Il disegno, data la quota
 # --------------------------------------------------------------------------- #
@@ -202,8 +212,10 @@ class _Cases:
     Quote diverse danno quasi sempre le stesse divisioni: il lavoro sui casi si fa una volta sola.
     """
 
-    def __init__(self, log: Counter[Trace]) -> None:
+    def __init__(self, log: Counter[Trace], *, memory: bool = False) -> None:
         self.log = log
+        #: Se i percorsi ricordano da dove si arriva (``memory_paths``).
+        self.memory = memory
         self.total = log.total()
         self._drawn: dict[float, Block] = {}
         self._split: dict[tuple[Callable[..., Any], tuple[frozenset[str], ...]], list[_Cases]] = {}
@@ -218,8 +230,11 @@ class _Cases:
         """I casi divisi fra le parti; quelle vuote non ci sono."""
         key = (how, tuple(parts))
         if key not in self._split:
-            self._split[key] = [_Cases(part) for part in how(self.log, parts) if part]
+            self._split[key] = [self._part(part) for part in how(self.log, parts) if part]
         return self._split[key]
+
+    def _part(self, log: Counter[Trace]) -> _Cases:
+        return _Cases(log, memory=self.memory)
 
     @cached_property
     def follows(self) -> Follows:
@@ -227,7 +242,7 @@ class _Cases:
 
     @cached_property
     def not_empty(self) -> _Cases:
-        return _Cases(Counter({trace: times for trace, times in self.log.items() if trace}))
+        return self._part(Counter({trace: times for trace, times in self.log.items() if trace}))
 
     @cached_property
     def together(self) -> tuple[Literal["loop", "parallel"], list[_Cases]] | None:
@@ -240,7 +255,7 @@ class _Cases:
             # Se si ripetono insieme e' un giro solo, non tanti cicli indipendenti.
             if len(back) > 1 and (found := passes(project(self.log, joined))):
                 if len(back) == len(parts):
-                    return "loop", [_Cases(part) for part in found]
+                    return "loop", list(map(self._part, found))
                 parts = sorted([joined, *(part for part in parts if part not in back)], key=min)
         return ("parallel", self.split(split_together, parts)) if len(parts) > 1 else None
 
@@ -271,7 +286,8 @@ class _Cases:
             walk = tuple(at for at, _ in visits)
             visited.append((walk, [tuple(done) for _, done in visits], times))
             walks[walk] += times
-        node_of, on_copies = with_memory(walks, len(parts))
+        node_of, on_copies = with_memory(walks, len(parts)) if self.memory else (
+            list(range(len(parts))), {walk: walk for walk in walks})
         inside: list[Counter[Trace]] = [Counter() for _ in node_of]
         passages: Counter[_Link] = Counter()
         for walk, pieces, times in visited:
@@ -280,7 +296,7 @@ class _Cases:
                 inside[at][done] += times
             for link in pairwise([None, *copies, None]):
                 passages[link] += times
-        return [parts[node] for node in node_of], list(map(_Cases, inside)), passages
+        return [parts[node] for node in node_of], list(map(self._part, inside)), passages
 
 
 @dataclass(frozen=True, slots=True)
