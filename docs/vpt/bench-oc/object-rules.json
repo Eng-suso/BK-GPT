@@ -743,6 +743,17 @@
        "type": "case:concept:name"
       },
       "times": 50
+     },
+     "result": {
+      "counts": {
+       "violated": 277,
+       "unknown": 23126,
+       "respected": 52946,
+       "not_applicable": 0
+      },
+      "sql": 277,
+      "in_doubt": {},
+      "different": 0
      }
     },
     {
@@ -754,6 +765,17 @@
       },
       "minimum": 1,
       "times": 1
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 68057,
+       "respected": 183677,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
      }
     },
     {
@@ -767,6 +789,17 @@
        "type": "case:concept:name",
        "every": true
       }
+     },
+     "result": {
+      "counts": {
+       "violated": 2755,
+       "unknown": 0,
+       "respected": 50368,
+       "not_applicable": 23226
+      },
+      "sql": 2755,
+      "in_doubt": {},
+      "different": 0
      }
     },
     {
@@ -780,6 +813,17 @@
        "type": "case:concept:name",
        "every": false
       }
+     },
+     "result": {
+      "counts": {
+       "violated": 278,
+       "unknown": 0,
+       "respected": 52845,
+       "not_applicable": 23226
+      },
+      "sql": 278,
+      "in_doubt": {},
+      "different": 0
      }
     },
     {
@@ -794,6 +838,19 @@
        "type": "case:concept:name",
        "every": true
       }
+     },
+     "result": {
+      "counts": {
+       "violated": 30708,
+       "unknown": 29,
+       "respected": 30337,
+       "not_applicable": 15275
+      },
+      "sql": 30737,
+      "in_doubt": {
+       "same_time": 29
+      },
+      "different": 0
      }
     },
     {
@@ -806,6 +863,17 @@
       "linked": {
        "type": "case:concept:name"
       }
+     },
+     "result": {
+      "counts": {
+       "violated": 321,
+       "unknown": 0,
+       "respected": 60753,
+       "not_applicable": 15275
+      },
+      "sql": 321,
+      "in_doubt": {},
+      "different": 0
      }
     },
     {
@@ -818,6 +886,17 @@
       "linked": {
        "type": "case:concept:name"
       }
+     },
+     "result": {
+      "counts": {
+       "violated": 1957,
+       "unknown": 1273,
+       "respected": 49893,
+       "not_applicable": 23226
+      },
+      "sql": 1957,
+      "in_doubt": {},
+      "different": 0
      }
     },
     {
@@ -827,6 +906,17 @@
       "step": "Clear Invoice",
       "other": "Set Payment Block",
       "until": "Remove Payment Block"
+     },
+     "result": {
+      "counts": {
+       "violated": 41,
+       "unknown": 0,
+       "respected": 183636,
+       "not_applicable": 68057
+      },
+      "sql": 41,
+      "in_doubt": {},
+      "different": 0
      }
     },
     {
@@ -840,6 +930,17 @@
       "linked": {
        "type": "case:concept:name"
       }
+     },
+     "result": {
+      "counts": {
+       "violated": 24,
+       "unknown": 0,
+       "respected": 53099,
+       "not_applicable": 23226
+      },
+      "sql": 24,
+      "in_doubt": {},
+      "different": 0
      }
     },
     {
@@ -851,6 +952,17 @@
       "linked": {
        "type": "case:concept:name"
       }
+     },
+     "result": {
+      "counts": {
+       "violated": 28249,
+       "unknown": 0,
+       "respected": 48100,
+       "not_applicable": 0
+      },
+      "sql": 28249,
+      "in_doubt": {},
+      "different": 0
      }
     }
    ]
