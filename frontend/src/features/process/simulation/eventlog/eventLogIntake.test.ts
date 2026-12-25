@@ -14,6 +14,8 @@ describe("un event log caricato dalle Fonti", () => {
     expect(await looksLikeEventLog(file("erp.csv", "case_id;activity;end\n1;Paga;2026-01-05T09:00:00"))).toBe(true);
     expect(await looksLikeEventLog(file("erp.csv", '\uFEFF"case:concept:name","concept:name","time:timestamp"\r\n1,Paga,x'))).toBe(true);
     expect(await looksLikeEventLog(file("processo.xes", "<log/>"))).toBe(true);
+    // Compressa, una tabella non è fra i documenti che si leggono: può essere solo un log.
+    expect(await looksLikeEventLog(file("ordini.csv.gz", "\u001f"))).toBe(true);
   });
 
   it("una tabella qualunque o un documento restano documenti", async () => {
@@ -33,7 +35,7 @@ describe("un event log caricato dalle Fonti", () => {
     expect(automaticMapping(["a", "b"], [["1", "2"]])).toBeNull();
   });
 
-  const uploaded = (extra: object = {}) => ({ id: "elog_1", status: "uploaded", job: null, row_count: 2000, columns: COLUMNS,
+  const uploaded = (extra: object = {}) => ({ id: "elog_1", status: "uploaded", format: "csv", job: null, row_count: 2000, columns: COLUMNS,
     preview: { columns: COLUMNS, sample_rows: [["1", "Paga", "02/03/2026 09:00"]], row_count: 2000 }, ...extra }) as never;
   const COLUMNS = ["case_id", "activity", "end"];
   const page = (day: string) => ({ columns: COLUMNS, sample_rows: [["9", "Paga", day]] }) as never;
@@ -65,5 +67,19 @@ describe("un event log caricato dalle Fonti", () => {
     vi.mocked(api.uploadEventLog).mockResolvedValue(uploaded({ status: "mapped" }));
     await intakeEventLog("p1", file("erp.csv", "x"), () => undefined);
     expect(api.applyEventLogMapping).not.toHaveBeenCalled();
+  });
+
+  it("riconosce i log a oggetti dal nome del file, anche compressi, e lascia scegliere l'oggetto", async () => {
+    for (const name of ["a.json", "a.xmlocel", "a.sqlite3", "a.json.gz"]) expect(await looksLikeEventLog(file(name, "x"))).toBe(true);
+    const log = { id: "elog_1", status: "uploaded", format: "ocel-json", preview: { columns: [], sample_rows: [] } };
+    vi.mocked(api.uploadEventLog).mockResolvedValue(log as never);
+    expect(await intakeEventLog("acquisti", file("a.json", "{}"), () => undefined)).toEqual({ log, analysis: null });
+    expect(api.applyEventLogMapping).not.toHaveBeenCalled();
+  });
+
+  it("manda un file già compresso com'è, con il nome di quello che contiene", async () => {
+    const body = await api.eventLogUploadForm(file("acquisti.json.gz", "compresso"));
+    expect(body.get("compression")).toBe("gzip");
+    expect((body.get("file") as File).name).toBe("acquisti.json");
   });
 });

@@ -309,7 +309,7 @@
           "mapped": "Analysed"
         }
       },
-      "fileHintLog": "PDF, Word, Excel, CSV, PowerPoint, TXT or Markdown · up to 25 MB. Event logs: CSV up to 200 MB, XES up to 25 MB"
+      "fileHintLog": "PDF, Word, Excel, CSV, PowerPoint, TXT or Markdown · up to 25 MB. Event logs: CSV and OCEL 2.0 up to 200 MB, XES up to 25 MB"
     },
     "decisions": {
       "all": "View all",

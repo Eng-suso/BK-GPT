@@ -21,7 +21,7 @@ vi.mock("../useSimulationSection", () => ({
 const { DrawingStep } = await import("./DrawingStep");
 
 const LOG: EventLog = {
-  id: "elog_1", process_id: "proc1", name: "acquisti.csv", format: "csv", delimiter: ",", byte_size: 10, row_count: 400,
+  id: "elog_1", process_id: "proc1", name: "acquisti.csv", format: "csv", delimiter: ",", content_hash: "aa", byte_size: 10, row_count: 400,
   columns: ["Ordine", "Tipo"], status: "mapped", mapping: null, template: null, created_at: "2026-12-23T08:00:00Z", mapped_at: "2026-12-23T08:01:00Z",
 };
 

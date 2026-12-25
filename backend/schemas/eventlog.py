@@ -13,13 +13,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.bpmn_match import MatchReason
 from backend.eventlog.documents import Outcome as DocumentOutcome
+from backend.eventlog.lifecycle import Phase
 from backend.eventlog.links import Order as LinkOrder
+from backend.eventlog.linked_tables import LinkedTables
 from backend.eventlog.mapping import ColumnMapping, IssueCode
 
 EventLogStatus = Literal["uploaded", "mapped"]
 JobStatus = Literal["running", "failed"]
 JobStage = Literal["waiting", "reading", "checking", "measuring"]
-EventLogFormat = Literal["csv", "xes"]
+EventLogFormat = Literal["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]
 # Gli stessi di `readers.CANDIDATE_DELIMITERS`.
 Delimiter = Literal[",", ";", "\t", "|"]
 
@@ -58,6 +60,8 @@ class EventLogResponse(BaseModel):
     name: str
     format: EventLogFormat
     delimiter: str | None
+    # L'impronta del file: due log con la stessa sono lo stesso file su processi diversi.
+    content_hash: str
     byte_size: int
     row_count: int
     columns: list[str]
@@ -70,12 +74,41 @@ class EventLogResponse(BaseModel):
     origin: EventLogOrigin | None = None
 
 
+class ObjectTypeChoice(BaseModel):
+    """Un tipo di oggetto di un log OCEL, fra cui il consulente sceglie da dove guardare il processo."""
+
+    name: str
+    objects: int
+    # Gli eventi che ne riguardano almeno uno.
+    events: int
+
+
 class EventLogPreviewResponse(BaseModel):
     format: EventLogFormat
     delimiter: str | None
     columns: list[str]
     row_count: int
     sample_rows: list[list[str]]
+    object_types: list[ObjectTypeChoice] = Field(default_factory=list)
+
+
+class TableColumnsResponse(BaseModel):
+    """Che cosa c'e' in una tabella, prima di dire come si collega alle altre."""
+
+    file: str
+    columns: list[str]
+    sample_rows: list[list[str]]
+
+
+class LinkedTablesResponse(BaseModel):
+    """Le tabelle di un log gia' caricato, con le scelte da cui ripartire."""
+
+    tables: list[TableColumnsResponse]
+    choices: LinkedTables
+
+
+class ShareEventLogRequest(BaseModel):
+    event_log_id: str = Field(min_length=1, max_length=64)
 
 
 class UploadedEventLogResponse(EventLogResponse):
@@ -117,6 +150,14 @@ class QualityIssueResponse(BaseModel):
     excludes_rows: bool
 
 
+class LifecycleStateResponse(BaseModel):
+    """Un valore della colonna del ciclo di vita, e il significato con cui e' stato letto."""
+
+    value: str
+    rows: int
+    phase: Phase | None
+
+
 class QualityReportResponse(BaseModel):
     rows_read: int
     rows_excluded: int
@@ -131,6 +172,7 @@ class QualityReportResponse(BaseModel):
     # Il periodo senza le date isolate; assente nei report salvati prima che si calcolasse.
     usual_start: datetime | None = None
     usual_end: datetime | None = None
+    lifecycle: list[LifecycleStateResponse] = Field(default_factory=list)
 
 
 class ActivityMatchResponse(BaseModel):

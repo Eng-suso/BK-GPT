@@ -28,10 +28,17 @@ export async function newProcess(page, app, name, process) {
   return page.url().split("?")[0];
 }
 
-/** Carica il file e restituisce cio' che DeliR ha riconosciuto; il mapping resta da confermare. */
-export async function uploadLog(page, dock, file, timeout) {
+/**
+ * Carica il file e restituisce cio' che DeliR ha riconosciuto; il mapping resta da confermare.
+ * Di un log a oggetti si sceglie qui da quale tipo di oggetto guardarlo.
+ */
+export async function uploadLog(page, dock, file, timeout, object) {
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), dock.getByRole("button", { name: "Carica event log" }).first().click()]);
   await chooser.setFiles(file);
+  if (object) {
+    await dock.getByRole("radio", { name: object, exact: true }).check({ timeout });
+    return { objects: flat(await dock.getByRole("row").filter({ has: page.getByRole("radio") }).allInnerTexts()) };
+  }
   await dock.getByRole("button", { name: "Avanti" }).waitFor({ timeout });
   const listed = async (group) => flat(await dock.getByRole("group", { name: group, exact: true }).getByRole("listitem").allInnerTexts());
   // Con inizio e fine le date sono due; con una sola colonna e' «Timestamp».
@@ -42,8 +49,11 @@ export async function uploadLog(page, dock, file, timeout) {
   };
 }
 
-export async function applyMapping(dock, results, timeout) {
-  await dock.getByRole("button", { name: "Avanti" }).click();
-  await dock.getByRole("button", { name: "Applica il mapping" }).click();
+export async function applyMapping(dock, results, timeout, object) {
+  if (object) await dock.getByRole("button", { name: "Avvia analisi" }).click();
+  else {
+    await dock.getByRole("button", { name: "Avanti" }).click();
+    await dock.getByRole("button", { name: "Applica il mapping" }).click();
+  }
   await results.waitFor({ timeout });
 }

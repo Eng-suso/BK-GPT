@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -156,6 +156,63 @@ def store_event_log(upload: NewEventLog) -> tuple[EventLogResponse, bool] | None
             if existing is None:
                 raise
             return _log_response(session, existing), False
+
+
+@dataclass(frozen=True, slots=True)
+class SharedFile:
+    byte_size: int
+    content_hash: str
+
+
+def log_of_same_project(process_id: str, event_log_id: str) -> SharedFile | None:
+    with workspace_connection() as session:
+        found = _same_project(session, process_id, event_log_id)
+        return SharedFile(found.byte_size, found.content_hash) if found is not None else None
+
+
+def share_event_log(process_id: str, event_log_id: str) -> tuple[EventLogResponse, bool] | None:
+    """Lo stesso file su un altro processo del progetto: una riga sua, da mappare con il suo punto di vista.
+
+    Il file si copia dentro Postgres, senza passare da qui: cancellare un log non lo toglie agli altri processi.
+    """
+    try:
+        with workspace_connection() as session:
+            source = _same_project(session, process_id, event_log_id)
+            if source is None:
+                return None
+            if (existing := _by_hash(session, process_id, source.content_hash)) is not None:
+                return _log_response(session, existing), False
+            row = WorkspaceEventLog(
+                id=f"elog_{uuid.uuid4().hex}", tenant_id=tenant_id(), process_id=process_id, status="uploaded", created_at=now_iso(),
+                **{name: getattr(source, name) for name in ("name", "format", "delimiter", "content_hash", "byte_size", "row_count", "columns_json")},
+            )
+            session.add(row)
+            session.flush()
+            copied = select(literal(row.id), WorkspaceEventLogPayload.tenant_id, WorkspaceEventLogPayload.payload).where(
+                WorkspaceEventLogPayload.event_log_id == source.id, WorkspaceEventLogPayload.tenant_id == tenant_id())
+            added = insert(WorkspaceEventLogPayload).from_select(["event_log_id", "tenant_id", "payload"], copied)
+            if len(session.scalars(added.returning(WorkspaceEventLogPayload.event_log_id)).all()) != 1:
+                # Un collega l'ha appena cancellato: un log senza il suo file non si aprirebbe.
+                session.rollback()
+                return None
+            return _log_response(session, row), True
+    except IntegrityError:
+        # Due colleghi insieme: ha vinto l'altro, e la sua riga e' quella giusta.
+        with workspace_connection() as session:
+            source = _same_project(session, process_id, event_log_id)
+            existing = _by_hash(session, process_id, source.content_hash) if source is not None else None
+            if existing is None:
+                raise
+            return _log_response(session, existing), False
+
+
+def _same_project(session: Session, process_id: str, event_log_id: str) -> WorkspaceEventLog | None:
+    process = tenant_row(session, WorkspaceProcess, process_id)
+    log = tenant_row(session, WorkspaceEventLog, event_log_id)
+    owner = tenant_row(session, WorkspaceProcess, log.process_id) if log is not None else None
+    if process is None or owner is None or owner.project_id != process.project_id:
+        return None
+    return log
 
 
 def list_event_logs(process_id: str) -> list[EventLogResponse] | None:
@@ -606,6 +663,7 @@ def _log_response(session: Session, row: WorkspaceEventLog) -> EventLogResponse:
         name=row.name,
         format=row.format,
         delimiter=row.delimiter,
+        content_hash=row.content_hash,
         byte_size=row.byte_size,
         row_count=row.row_count,
         columns=json.loads(row.columns_json),

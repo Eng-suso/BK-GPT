@@ -1,9 +1,9 @@
 import { HttpError } from "@/lib/http";
 
-import { applyEventLogMapping, exceededLimit, fetchEventLogPreview, fetchEventLogs, uploadEventLog } from "./eventLogApi";
+import { applyEventLogMapping, exceededLimit, fetchEventLogPreview, fetchEventLogs, isOnlyEventLog, uploadEventLog } from "./eventLogApi";
 import { draftIssues, toColumnMapping } from "./eventLogMapping";
 import { detectDateFormat, detectNumberFormat, suggestColumns } from "./eventLogSuggestions";
-import type { ColumnMapping, EventLog, EventLogAnalysis } from "./eventLogTypes";
+import { isObjectLog, type ColumnMapping, type EventLog, type EventLogAnalysis } from "./eventLogTypes";
 
 /**
  * Un event log caricato fuori dalla simulazione, per esempio dalle Fonti: si riconosce, si
@@ -18,7 +18,7 @@ const FURTHER_ROWS = 50;
 const HEAD_BYTES = 64 * 1024;
 
 export function canBeEventLog(name: string): boolean {
-  return TABLES.test(name) || /\.xes$/i.test(name);
+  return TABLES.test(name) || isOnlyEventLog(name);
 }
 
 /** Le colonne della prima riga: basta il separatore che ne trova di più. */
@@ -30,7 +30,7 @@ function headerColumns(text: string): string[] {
 
 /** Il file ha un caso, un'attività e un momento? */
 export async function looksLikeEventLog(file: File): Promise<boolean> {
-  if (/\.xes$/i.test(file.name)) return true;
+  if (isOnlyEventLog(file.name)) return true;
   if (!TABLES.test(file.name)) return false;
   return draftIssues(suggestColumns(headerColumns(await file.slice(0, HEAD_BYTES).text()))).length === 0;
 }
@@ -61,7 +61,8 @@ export async function intakeEventLog(processId: string, file: File, onProgress: 
   if (limit !== null) throw new EventLogTooLarge(limit);
   const log = await uploadEventLog(processId, file, onProgress);
   // Lo stesso file già analizzato tiene le scelte del consulente.
-  if (log.status === "mapped" || log.job) return { log, analysis: null };
+  // Di un log a oggetti l'oggetto da analizzare lo sceglie il consulente.
+  if (log.status === "mapped" || log.job || isObjectLog(log)) return { log, analysis: null };
   const sample = log.preview.sample_rows.length ? log.preview : await fetchEventLogPreview(log.id);
   let mapping = automaticMapping(sample.columns, sample.sample_rows);
   if (!mapping && draftIssues(suggestColumns(sample.columns)).length === 0) {

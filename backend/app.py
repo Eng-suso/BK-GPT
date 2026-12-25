@@ -465,7 +465,7 @@ app.add_middleware(
     message=FILE_TOO_LARGE_MESSAGE,
     exceptions=[
         BodyLimit(
-            re.compile(r"/v1/workspace/processes/[^/]+/event-logs"),
+            re.compile(r"/v1/workspace/processes/[^/]+/(event-logs|event-log-tables)"),
             MAX_EVENT_LOG_BYTES + MULTIPART_MARGIN_BYTES,
             EVENT_LOG_TOO_LARGE,
         )

@@ -5,12 +5,14 @@ import subprocess
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
+from backend.eventlog.ocel_reading import read_ocel
 from backend.security import acting_as
 from backend.workspace_storage import workspace_connection
 from tests.eventlog.test_eventlog_import import ERP_CSV
@@ -663,3 +665,81 @@ def test_object_names_that_cannot_be_read_or_stored_are_refused(client, name):
         "mapping": {**MAPPING, "objects": [{"column": "Paese", "name": name}]},
     })
     assert answer.status_code == 422
+
+
+# --------------------------------------------------------------------------- #
+# OCEL 2.0
+# --------------------------------------------------------------------------- #
+
+OCEL = (Path(__file__).parents[1] / "fixtures" / "ocel" / "running-example.json").read_bytes()
+OCEL_MAPPING = {"case_id": ["Purchase Order"], "activity": ["ocel:activity"], "timestamp": "ocel:timestamp"}
+
+
+def test_an_object_log_goes_from_the_file_to_the_database_and_back_out(client):
+    headers = _tenant()
+    process_id = _process(client, headers)
+    uploaded = _upload(client, headers, process_id, OCEL, "acquisti.json")
+    assert uploaded.status_code == 201, uploaded.text
+    log = uploaded.json()
+    assert (log["format"], log["row_count"], log["delimiter"]) == ("ocel-json", 13, None)
+
+    mapped = client.post(f"/v1/workspace/event-logs/{log['id']}/mapping", json={"mapping": OCEL_MAPPING}, headers=headers)
+    assert mapped.status_code == 200, mapped.text
+    assert (mapped.json()["quality"]["events"], mapped.json()["quality"]["cases"]) == (5, 2)
+    saved = client.get(f"/v1/workspace/event-logs/{log['id']}/analysis", headers=headers).json()
+    assert saved == mapped.json()
+    assert [(one["name"], one["objects"]) for one in saved["objects"]] == [
+        ("Purchase Order", 2), ("Invoice", 3), ("Payment", 3), ("Purchase Requisition", 1),
+    ]
+
+    for format in ("json", "xml", "sqlite"):
+        out = client.get(f"/v1/workspace/event-logs/{log['id']}/ocel", params={"format": format}, headers=headers)
+        assert out.status_code == 200, out.text
+        assert out.headers["content-disposition"] == f"attachment; filename*=UTF-8''acquisti.{format}"
+        assert read_ocel(f"a.{format}", out.content) == read_ocel("a.json", OCEL)
+    # Un altro cliente non vede il log, neanche per scaricarlo.
+    assert client.get(f"/v1/workspace/event-logs/{log['id']}/ocel", headers=_tenant()).status_code == 404
+
+
+def test_a_process_drawn_from_an_object_log_has_its_own_object_log(client):
+    headers = _tenant()
+    log = _upload(client, headers, _process(client, headers), OCEL, "acquisti.json").json()
+    address = f"/v1/workspace/event-logs/{log['id']}"
+    assert client.post(f"{address}/mapping", json={"mapping": OCEL_MAPPING}, headers=headers).status_code == 200
+    drawn = client.post(f"{address}/processes", json={"name": "Ordini"}, headers=headers)
+    assert drawn.status_code == 201, drawn.text
+    part = drawn.json()["event_log"]
+    assert (part["format"], part["name"], part["row_count"], part["status"]) == ("ocel-json", "acquisti.json", 5, "mapped")
+    assert part["columns"] == log["columns"]
+
+
+def test_a_table_leaves_as_an_object_log_only_after_its_columns_are_chosen(client):
+    headers = _tenant()
+    process_id = _process(client, headers)
+    log = _upload(client, headers, process_id).json()
+    address = f"/v1/workspace/event-logs/{log['id']}"
+    assert client.get(f"{address}/ocel", headers=headers).status_code == 409
+    assert client.post(f"{address}/mapping", json={"mapping": MAPPING}, headers=headers).status_code == 200
+    out = client.get(f"{address}/ocel", headers=headers)
+    assert out.status_code == 200
+    assert list(read_ocel("a.json", out.content).object_types) == ["Ordine · Riga"]
+
+
+@pytest.mark.parametrize(("name", "payload"), [
+    ("a.xml", b"<html/>"), ("a.sqlite", b"SQLite format 3\x00 rotto"), ("a.json", b'{"clienti": [1]}'),
+])
+def test_a_file_that_is_not_an_object_log_is_refused_with_the_reason(client, name, payload):
+    headers = _tenant()
+    refused = _upload(client, headers, _process(client, headers), payload, name)
+    assert refused.status_code == 415
+    assert "OCEL" in refused.text or "SQLite" in refused.text
+
+
+def test_an_object_log_has_no_separator_and_its_case_is_an_object(client):
+    headers = _tenant()
+    log = _upload(client, headers, _process(client, headers), OCEL, "acquisti.json").json()
+    address = f"/v1/workspace/event-logs/{log['id']}"
+    assert client.get(f"{address}/preview", params={"delimiter": ";"}, headers=headers).status_code == 422
+    wrong = client.post(f"{address}/mapping", json={"mapping": {**OCEL_MAPPING, "case_id": ["po_creator"]}}, headers=headers)
+    assert wrong.status_code == 422
+    assert "tipo di oggetto" in wrong.text

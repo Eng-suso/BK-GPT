@@ -16,7 +16,7 @@ from pathlib import PurePath
 from backend.eventlog import jobs, questions, storage, workbench
 from backend.eventlog.comparisons import GROUP_JOINER
 from backend.eventlog.drawing import draw
-from backend.eventlog.service import EventLogNotFound, clean_filename, mapped_log
+from backend.eventlog.service import MAX_EVENT_LOG_BYTES, EventLogNotFound, clean_filename, mapped_log
 from backend.eventlog.split import Detail
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
@@ -118,6 +118,9 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
     part = workbench.run(
         file, mapping, questions.cut_out, column=request.column, also=tuple(request.also), value=request.value, detail=request.detail
     )
+    if len(part.payload) > MAX_EVENT_LOG_BYTES:
+        # In OCEL gli stessi dati pesano molto piu' che in tabella: oltre il limite il log non si aprirebbe.
+        raise ValueError("I dati di questo gruppo superano il limite per i log: dividere il log per una colonna con gruppi più piccoli.")
     drawing = draw(part.sketch.block, name=request.name)
     # Sulla mappa sta dove sta il processo da cui viene.
     process = create_process(
@@ -130,8 +133,8 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
         ensure_storage_room(len(part.payload), content_hash=content_hash, log_of_process=process["id"])
         stored = storage.store_event_log(storage.NewEventLog(
             process_id=process["id"],
-            name=_file_name(log, request.value),
-            format="csv",
+            name=_file_name(log, request.value, part.format),
+            format=part.format,
             delimiter=part.delimiter,
             content_hash=content_hash,
             payload=part.payload,
@@ -183,7 +186,7 @@ def _origin(event_log_id: str, column: str | None, value: str | None) -> EventLo
     return EventLogOrigin(event_log_id=event_log_id, column=column, value=value)
 
 
-def _file_name(log: EventLogResponse, value: str | None) -> str:
+def _file_name(log: EventLogResponse, value: str | None, format: str) -> str:
     stem = PurePath(log.name).stem
     part = value.replace("/", "-").replace("\\", "-") if value else None
-    return clean_filename(f"{(f'{stem} - {part}' if part else stem)[:200]}.csv")
+    return clean_filename(f"{(f'{stem} - {part}' if part else stem)[:200]}.{'csv' if format == 'csv' else 'json'}")

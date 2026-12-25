@@ -57,15 +57,15 @@ file CSV/XES ─ readers ─► Table ─ mapping(case_id obbligatorio) ─► E
 | `kg_entity`, `kg_relation`, `kg_claim`, `catalog.py`, `entity_resolution.py` | Estendi | M4 | tipo di oggetto, cardinalità, ciclo di vita; validità nel tempo |
 | `process_understanding.py` | Estendi | M4 | `ProcessDataObject` e `multiplicity` dicono già che cosa scorre e quante volte |
 | Fonti, evidenze, RAG, confini per cliente | Riusa | M4 | prove e frasi citate |
-| `scripts/core_flat_logs.py` | Sostituisci | M2 | la proiezione vera |
+| appiattimento a mano di due OCEL | Eliminato in M2 | — | lo sostituisce la proiezione vera |
 | `backend/financial` (PR #305, non unita) | Riusa | M11 | non si scrive un secondo motore economico |
 
 ## 3. Che cosa manca davvero
 
-1. Il ciclo di vita: il mapping conosce solo inizio e fine. Su BPI 2017 esclude 598.734 righe su 1.202.267 (sospensioni, riprese, assegnazioni) e
-   altre 86.365 come inizi senza fine. Lo dice, ma i tempi di attesa e di lavoro ne risentono. È il primo lavoro di OC-M2.
-2. Il formato: nessun OCEL in entrata o in uscita.
-3. La dimensione: 200 MB per un CSV e 25 MB per un XES. BPI 2019 intero (728 MB) si misura con gli stessi motori, ma fuori dal caricamento.
+1. Il ciclo di vita: fatto in OC-M2 (`lifecycle.py`). Sospensioni, riprese, annullamenti e attività mai iniziate si leggono e si contano.
+2. Il formato: fatto in OC-M2. OCEL 2.0 in entrata e in uscita (`ocel*.py`), più tabelle collegate (`linked_tables.py`).
+3. La dimensione: 200 MB per ogni log caricato. BPI 2017 e BPI 2019 interi in OCEL (2,4 e 3,5 GB) si misurano con gli stessi motori, ma fuori dal
+   caricamento.
 4. I legami nel tempo: né il log né il grafo li datano.
 
 ## 4. Che cosa non cambia mai

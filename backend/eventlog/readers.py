@@ -3,7 +3,8 @@
 Il mapping (``mapping.py``) decide cosa significa ogni colonna; qui si legge e
 basta. CSV con codifica e separatore riconosciuti; XES appiattito in una riga
 per evento, con gli attributi del trace prefissati ``case:`` come fa la
-convenzione di pm4py, cosi' il mapping li tratta come colonne qualsiasi.
+convenzione di pm4py, cosi' il mapping li tratta come colonne qualsiasi. OCEL 2.0 in
+una riga per evento, con gli oggetti di ogni riga accanto (``linked.py``).
 """
 
 from __future__ import annotations
@@ -14,12 +15,17 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import islice
+from typing import Any
 from xml.etree.ElementTree import Element, ParseError
 
 from defusedxml import ElementTree as SafeElementTree
 from defusedxml.common import DefusedXmlException
 
+from backend.eventlog import linked_tables
+from backend.eventlog.linked import LinkedRows, linked_rows
 from backend.eventlog.model import CanonicalEvent
+from backend.eventlog.ocel import Broken, BrokenRule, Ocel, checked, from_values, to_values
+from backend.eventlog.ocel_reading import format_of, read_ocel
 from backend.workspace_services.evidence import confined
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.evidence.plaintext import text_encoding
@@ -28,6 +34,8 @@ CANDIDATE_DELIMITERS = ",;\t|"
 _SNIFFED_LINES = 20
 #: Ogni quante righe si dice a che punto e' la lettura.
 PROGRESS_ROWS = 20_000
+_ROWS_PER_VALUE = 1_000
+UNSUPPORTED = "Formato non supportato: servono CSV, XES o OCEL 2.0 (JSON, XML, SQLite)."
 #: La riga 1 del file e' l'intestazione.
 FIRST_ROW = 2
 
@@ -45,14 +53,33 @@ class Table:
     rows: tuple[tuple[str, ...], ...]
     delimiter: str | None = None
     format: str = "csv"
-
-    def row_of(self, event: CanonicalEvent) -> tuple[str, ...] | None:
-        """La riga da cui viene l'evento. Chi vuole un dato non mappato passa da qui: nessun altro conta le righe del file."""
-        return self.rows[event.source_row - FIRST_ROW] if event.source_row else None
+    #: Gli oggetti di ogni riga, se il file li dice lui (OCEL). Senza, li indica il consulente nel mapping.
+    linked: LinkedRows | None = None
 
     def cell(self, event: CanonicalEvent, position: int) -> str:
-        row = self.row_of(event)
-        return row[position].strip() if row is not None else ""
+        """Il dato del file per quell'evento. Chi vuole un dato non mappato passa da qui: nessun altro conta le righe.
+
+        Un evento che tocca due ordini sta in due casi: in ognuno la colonna dell'ordine dice il suo.
+        """
+        if not event.source_row:
+            return ""
+        index = event.source_row - FIRST_ROW
+        if self.linked is not None and (own := self.linked.own(index, position, event.case_id)) is not None:
+            return own
+        return self.rows[index][position].strip()
+
+    def codes(self, event: CanonicalEvent, position: int) -> tuple[str, ...]:
+        """Come ``cell``, ma una cella che elenca piu' oggetti li da' uno per uno."""
+        if event.source_row and self.linked is not None:
+            found = self.linked.codes(event.source_row - FIRST_ROW, position, event.case_id)
+            if found is not None:
+                return found
+        return (self.cell(event, position),)
+
+    def column(self, position: int) -> Iterable[str]:
+        """Tutti i valori di una colonna del file, un oggetto alla volta."""
+        found = self.linked.of_type(position) if self.linked is not None else None
+        return found if found is not None else (row[position] for row in self.rows)
 
     def values(self, events: Iterable[CanonicalEvent], position: int) -> set[str]:
         """I valori diversi di una colonna negli eventi, senza quelli vuoti."""
@@ -163,6 +190,8 @@ def _stream_xes(payload: bytes) -> tuple[Table, Iterator[tuple[str, ...]]]:
 
 
 def read_table(filename: str, payload: bytes, delimiter: str | None = None) -> Table:
+    if (found := _objects_in(filename)) is not None:
+        return _linked(found, *_object_log(found, filename, payload))
     return _whole(*stream_table(filename, payload, delimiter))
 
 
@@ -174,7 +203,73 @@ def stream_table(
         return _stream_xes(payload)
     if filename.lower().endswith((".csv", ".txt", ".tsv")):
         return _stream_csv(payload, delimiter)
-    raise EventLogFileError("Formato non supportato: servono CSV o XES.")
+    raise EventLogFileError(UNSUPPORTED)
+
+
+def stream_values(filename: str, payload: bytes, delimiter: str | None) -> Iterator[Any]:
+    """Il file come valori JSON, dal lettore isolato a ``read_uploaded_table``: prima che cos'e', poi il contenuto a blocchi."""
+    if (found := _objects_in(filename)) == linked_tables.FORMAT:
+        # Le tabelle com'erano: unite pesano molte volte di piu'. Le unisce chi riceve la risposta.
+        spec, files = linked_tables.unpacked(payload)
+        yield {"format": found, "choices": spec.model_dump(mode="json")}
+        for name, content in files:
+            table, rows = _stream_csv(content, None)
+            yield {"file": name, "header": table.header}
+            yield from _blocks(rows)
+        return
+    if found is not None:
+        yield {"format": found}
+        yield from to_values(*_object_log(found, filename, payload))
+        return
+    table, rows = stream_table(filename, payload, delimiter)
+    yield {"header": table.header, "delimiter": table.delimiter, "format": table.format}
+    yield from _blocks(rows)
+
+
+def _blocks(rows: Iterator[tuple[str, ...]]) -> Iterator[list[tuple[str, ...]]]:
+    """Una riga per valore costerebbe il doppio del tempo."""
+    while block := list(islice(rows, _ROWS_PER_VALUE)):
+        yield block
+
+
+def _objects_in(filename: str) -> str | None:
+    """Il formato, se il file elenca da solo gli oggetti di ogni evento."""
+    return linked_tables.FORMAT if filename.lower().endswith(linked_tables.SUFFIX) else format_of(filename)
+
+
+def _object_log(found: str, filename: str, payload: bytes) -> tuple[Ocel, dict[BrokenRule, Broken]]:
+    if found != linked_tables.FORMAT:
+        return checked(read_ocel(filename, payload))
+    spec, files = linked_tables.unpacked(payload)
+    return _joined({name: read_csv(content) for name, content in files}, spec)
+
+
+def _joined(tables: dict[str, Table], spec: linked_tables.LinkedTables) -> tuple[Ocel, dict[BrokenRule, Broken]]:
+    log, unread = linked_tables.joined(tables, spec)
+    log, broken = checked(log)
+    return log, {**broken, **unread}
+
+
+def _tables_in(answer: Iterator[Any]) -> dict[str, Table]:
+    """Le tabelle mandate da ``stream_values``: di ognuna prima l'intestazione, poi le righe."""
+    heads: dict[str, tuple[str, ...]] = {}
+    rows: dict[str, list[tuple[str, ...]]] = {}
+    file = ""
+    for value in answer:
+        if isinstance(value, dict):
+            file = value["file"]
+            heads[file], rows[file] = tuple(value["header"]), []
+        else:
+            rows[file] += [tuple(row) for row in value]
+    return {name: _whole(Table(header=header, rows=()), rows[name]) for name, header in heads.items()}
+
+
+def _linked(found: str, log: Ocel, broken: dict[BrokenRule, Broken]) -> Table:
+    try:
+        header, rows, linked = linked_rows(log, broken)
+    except SourceUnreadable as exc:
+        raise EventLogFileError(str(exc)) from exc
+    return Table(header=header, rows=rows, format=found, linked=linked)
 
 
 def read_uploaded_table(
@@ -192,6 +287,14 @@ def read_uploaded_table(
     except SourceUnreadable as exc:
         raise EventLogFileError(str(exc)) from exc
     table = next(answer)
+    if _objects_in(filename) is not None:
+        try:
+            if "choices" in table:
+                spec = linked_tables.LinkedTables.model_validate(table["choices"])
+                return _linked(table["format"], *_joined(_tables_in(answer), spec))
+            return _linked(table["format"], *from_values(answer))
+        except SourceUnreadable as exc:
+            raise EventLogFileError(str(exc)) from exc
     return _whole(
         Table(header=tuple(table["header"]), rows=(), delimiter=table["delimiter"], format=table["format"]),
         (row for rows in answer for row in rows),

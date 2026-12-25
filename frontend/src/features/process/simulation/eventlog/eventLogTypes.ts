@@ -21,6 +21,14 @@ const attributeColumnSchema = z.object({
 const objectColumnSchema = z.object({ column: z.string(), name: z.string() });
 export type ObjectColumn = z.infer<typeof objectColumnSchema>;
 
+export const LIFECYCLE_PHASES = ["schedule", "assign", "start", "suspend", "resume", "complete", "abort", "cancel", "ignore"] as const;
+export type LifecyclePhase = (typeof LIFECYCLE_PHASES)[number];
+const lifecycleValueSchema = z.object({ value: z.string(), phase: z.enum(LIFECYCLE_PHASES) });
+export type LifecycleValue = z.infer<typeof lifecycleValueSchema>;
+
+const lifecycleStateSchema = z.object({ value: z.string(), rows: z.number(), phase: z.enum(LIFECYCLE_PHASES).nullable() });
+export type LifecycleState = z.infer<typeof lifecycleStateSchema>;
+
 export const columnMappingSchema = z.object({
   case_id: z.array(z.string()).min(1),
   activity: z.array(z.string()).min(1),
@@ -29,6 +37,7 @@ export const columnMappingSchema = z.object({
   enable: z.string().nullable().optional(),
   timestamp: z.string().nullable().optional(),
   lifecycle: z.string().nullable().optional(),
+  lifecycle_values: z.array(lifecycleValueSchema).optional(),
   resource: z.string().nullable().optional(),
   role: z.string().nullable().optional(),
   cost: z.string().nullable().optional(),
@@ -64,12 +73,21 @@ const eventLogJobSchema = z.object({
 });
 export type EventLogJob = z.infer<typeof eventLogJobSchema>;
 
+const eventLogFormat = z.enum(["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]);
+
+/** Un log OCEL 2.0 elenca da solo gli oggetti di ogni evento: non ha colonne, date o separatori da interpretare. */
+export function isObjectLog(log: { format: z.infer<typeof eventLogFormat> }): boolean {
+  return log.format !== "csv" && log.format !== "xes";
+}
+
 export const eventLogSchema = z.object({
   id: z.string(),
   process_id: z.string(),
   name: z.string(),
-  format: z.enum(["csv", "xes"]),
+  format: eventLogFormat,
   delimiter: z.string().nullable(),
+  /** L'impronta del file: due log con la stessa sono lo stesso file su processi diversi. */
+  content_hash: z.string(),
   byte_size: z.number(),
   row_count: z.number(),
   columns: z.array(z.string()),
@@ -85,12 +103,17 @@ export const eventLogSchema = z.object({
 export type EventLog = z.infer<typeof eventLogSchema>;
 export const eventLogListSchema = z.array(eventLogSchema);
 
+const objectTypeChoiceSchema = z.object({ name: z.string(), objects: z.number(), events: z.number() });
+export type ObjectTypeChoice = z.infer<typeof objectTypeChoiceSchema>;
+
 export const eventLogPreviewSchema = z.object({
-  format: z.enum(["csv", "xes"]),
+  format: eventLogFormat,
   delimiter: z.string().nullable(),
   columns: z.array(z.string()),
   row_count: z.number(),
   sample_rows: z.array(z.array(z.string())),
+  // Solo per un log a oggetti: i tipi fra cui scegliere quello da analizzare.
+  object_types: z.array(objectTypeChoiceSchema).default([]),
 });
 export type EventLogPreview = z.infer<typeof eventLogPreviewSchema>;
 
@@ -122,6 +145,7 @@ export const qualityReportSchema = z.object({
   // Il periodo senza le date isolate; manca nei report salvati prima che si calcolasse.
   usual_start: z.string().nullable().optional(),
   usual_end: z.string().nullable().optional(),
+  lifecycle: z.array(lifecycleStateSchema).default([]),
 });
 export type QualityReport = z.infer<typeof qualityReportSchema>;
 
@@ -165,6 +189,8 @@ export const eventLogSummarySchema = z
     waiting: z.object({ avg: z.number() }).loose().nullable(),
     processing: z.object({ avg: z.number() }).loose().nullable(),
     timedCases: z.number().optional(),
+    // La parte dell'attesa in cui il lavoro era sospeso, se il log lo registra.
+    paused: z.object({ avg: z.number() }).optional(),
     throughputPerHour: z.number(),
     cost: z.object({ total: z.number(), perCase: z.number().nullable() }).loose().nullable(),
     timing: z.enum(["start_and_end", "complete_only", "mixed"]),
@@ -378,3 +404,27 @@ export const drawnProcessResponseSchema = z.object({ process: drawnProcessSchema
 export type ComparisonChoices = { closedBy: string[]; groupBy: string[]; first: string; then: string; step: string };
 /** Una risposta con le scelte a cui risponde: le etichette non anticipano mai i numeri. */
 export type ComparisonAnswer = Comparison & { asked: ComparisonChoices };
+
+/** Una tabella da collegare: che cosa c'e' nel file, prima di dire che cosa vuol dire. */
+const tableColumnsSchema = z.object({ file: z.string(), columns: z.array(z.string()), sample_rows: z.array(z.array(z.string())) });
+export const tableColumnsListSchema = z.array(tableColumnsSchema);
+export type TableColumns = z.infer<typeof tableColumnsSchema>;
+
+/** `LinkedTables` del backend: come piu' tabelle diventano un log solo. */
+const linkedTablesSchema = z.object({
+  tables: z.array(z.object({
+    file: z.string(),
+    type: z.string().nullable(),
+    id: z.string().nullable(),
+    links: z.array(z.object({ column: z.string(), type: z.string() })),
+    events: z.array(z.object({ column: z.string(), activity: z.string().nullable(), activity_column: z.string().nullable() })),
+    resource: z.string().nullable(),
+    attributes: z.array(attributeColumnSchema),
+    dates: z.record(z.string(), z.string().nullable()),
+  })),
+  timezone: z.string(),
+  numbers: z.object({ decimal: z.enum([".", ","]), thousands: z.enum(["", ".", ",", " ", "'"]) }),
+});
+export type LinkedTablesChoices = z.infer<typeof linkedTablesSchema>;
+export const savedLinkedTablesSchema = z.object({ tables: tableColumnsListSchema, choices: linkedTablesSchema });
+export type SavedLinkedTables = z.infer<typeof savedLinkedTablesSchema>;

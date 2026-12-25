@@ -133,7 +133,7 @@ def test_xes_with_entities_is_refused_not_expanded():
 
 
 def test_unsupported_formats_are_refused():
-    with pytest.raises(EventLogFileError, match="CSV o XES"):
+    with pytest.raises(EventLogFileError, match="CSV, XES o OCEL"):
         read_table("log.xlsx", b"x")
 
 

@@ -31,7 +31,7 @@ Disegno al livello «Equilibrato». Tempo e memoria su 4 processori con altre mi
 OC-M1 va fatto a macchina libera, prima e dopo.
 
 - **BPI 2017 perde metà delle righe.** 598.734 hanno uno stato che DeliR non conosce (sospensione, ripresa, assegnazione) e 86.365 sono inizi senza
-  fine. DeliR lo dichiara. È la prima cosa da risolvere in OC-M2.
+  fine. DeliR lo dichiara. Risolto in OC-M2 (§ 6).
 - **BPI 2019, regole pubblicate:** 16 su 16 uguali al calcolo indipendente, tenendo le righe uguali.
 - Popolazioni di BPI 2019: 183.646 conclusi, 8.593 annullati, 59.495 aperti. `CORE-ROADMAP.md` dice 183.385, 8.592 e 59.486 perché lì si escludono i
   casi fuori periodo.
@@ -110,9 +110,45 @@ rifanno gli stessi log e si usa `compare`.
 - Una prima versione superava il limite del 10%: due oggetti per riga facevano lavorare di continuo il raccoglitore di memoria. Ora sta fermo
   mentre nascono gli eventi.
 
-## 6. Limiti
+## 6. OC-M2: formati, tabelle collegate, ciclo di vita
+
+**In entrata.** Letti dal lettore del prodotto e confrontati con `ocel-reference.json`, calcolato a parte: conteggi uguali su tutti.
+
+| Log | Eventi | Oggetti | Legami evento-oggetto | Lettura | Memoria |
+| --- | --- | --- | --- | --- | --- |
+| Order Management | 21.008 | 10.840 | 147.463 | non misurata | |
+| Procure to Pay | 14.671 | 9.054 | 35.927 | non misurata | |
+| BPI 2017 | 1.202.267 | 106.162 | 2.404.534 | 59,9 s | 2,7 GB |
+| BPI 2019 | 1.595.923 | 330.685 | 5.984.602 | 87,3 s | 3,8 GB |
+
+Anche Camunda Modeler torna uguale. BPI 2017 e BPI 2019 in OCEL pesano 2,4 e 3,5 GB: oltre il limite di 200 MB, quindi non passano dallo schermo.
+
+**In uscita.** Order Management, Procure to Pay e l'esempio della specifica, scritti da DeliR nei tre formati e riletti da PM4Py 2.7.23: eventi,
+oggetti, legami evento-oggetto e legami fra oggetti uguali nei tre formati. Il validatore relazionale di PM4Py approva 24 vincoli su 24 in tutti
+e tre i SQLite. Gli schemi JSON e XSD non sono più pubblicati: su JSON e XML vale la rilettura.
+
+**Ciclo di vita di BPI 2017.** I tempi di lavoro e di sospensione delle sei attività W sono uguali a un calcolo indipendente.
+
+| Righe | Prima | Ora |
+| --- | --- | --- |
+| con uno stato sconosciuto | 598.734 | 0 |
+| inizi senza fine | 86.365 | 124 |
+| attività interrotte | non distinte | 85.224 |
+| attività annullate prima dell'avvio | non distinte | 21.844 |
+| pianificate e mai avviate | non distinte | 50 |
+
+I casi e i completamenti restano 31.509 e 475.306. Il confronto fra durata con e senza sospensione vale solo se i casi sono gli stessi: su
+BPI 2017 nessun caso ha tutti gli inizi, quindi non si mostra. La baseline di BPI 2017 è ricongelata per questo; le altre due rispondono uguale.
+
+**Riapertura (ADR-003 D3).** 150.283 eventi, 156,6 MB, dalla schermata: caricamento 15,6 s, analisi 3,1 s. Dopo il riavvio del server i risultati
+sono gli stessi e immediati, la prima domanda costa 15,7 s, la seconda 1,0 s.
+
+**Due consulenti insieme su un processo qualsiasi**, dal punto di vista di un tipo di oggetto: Order Management per ordine (135 s) e Procure to Pay
+per ordine d'acquisto (130 s), nessuna differenza e nessun doppione (`bench-oc/any-process.json`).
+
+## 7. Limiti
 
 - La baseline fissa le risposte, non dice che siano giuste. Quelle verificate con un calcolo indipendente sono in `bench-bpic2019/`,
   `bench-storico/` e `tests/eventlog/pm4py_reference.json`.
-- Lo schema ufficiale OCEL 2.0 non è stato usato in OC-M0: la rete bloccava `www.ocel-standard.org`, aperta il 2026-12-24.
-- Nessuna misura sui database o sul carico a oggetti: non c'è ancora un log a oggetti nel prodotto. Per le dimensioni in Postgres vedi ADR-003 D3.
+- 200 MB per ogni log caricato, tabelle collegate comprese. Un processo creato da un gruppo con dati oltre 200 MB si rifiuta con il motivo.
+- Tabelle collegate provate fino a 16 MB e 600.000 eventi; oltre non è misurato.

@@ -82,7 +82,7 @@ const MAPPING = {
   timestamps: { pattern: null, timezone: "Europe/Rome" }, numbers: { decimal: ".", thousands: "" },
 };
 const MAPPED_LOG = {
-  id: "elog_c", process_id: "conflicts-process", name: "sap-2025.csv", format: "csv", delimiter: ";", byte_size: 512, row_count: 9,
+  id: "elog_c", process_id: "conflicts-process", name: "sap-2025.csv", format: "csv", delimiter: ";", byte_size: 512, content_hash: "abc", row_count: 9,
   columns: ["Pratica", "Attivita", "Inizio", "Fine"], status: "mapped", mapping: MAPPING, template: null,
   created_at: "2026-10-07T10:00:00Z", mapped_at: "2026-10-07T10:01:00Z",
 };

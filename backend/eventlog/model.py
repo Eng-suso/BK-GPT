@@ -35,6 +35,12 @@ class CanonicalEvent:
     attributes: dict[str, AttributeValue] = field(default_factory=dict)
     # Riga del file da cui viene (1 = intestazione): per ritrovarla nel report.
     source_row: int | None = None
+    # Le sospensioni fra inizio e fine, se il log le registra: in quei periodi non si lavorava.
+    pauses: tuple[tuple[datetime, datetime], ...] = ()
+
+    def paused(self) -> float:
+        """I secondi di sospensione. Le sospensioni di un'esecuzione non si sovrappongono."""
+        return sum((until - since).total_seconds() for since, until in self.pauses)
 
 
 @dataclass(frozen=True, slots=True)

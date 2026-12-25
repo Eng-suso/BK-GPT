@@ -1,9 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { projectKeys } from "@/features/projects/api";
 
 import {
   applyEventLogMapping,
+  changeLinkedTables,
   createProcessFromLog,
   deleteEventLog,
   fetchEventLogAnalysis,
@@ -15,14 +16,19 @@ import {
   fetchEventLogDiagnostics,
   fetchEventLogTimings,
   fetchEventLogTemplates,
+  fetchLinkedTables,
   fetchMeasuredParameters,
+  fetchTableColumns,
   fetchProjectEventLogs,
   saveEventLogTemplate,
+  shareEventLog,
   uploadEventLog,
+  uploadLinkedTables,
 } from "./eventLogApi";
 import { intakeEventLog } from "./eventLogIntake";
+import type { LinkedSource } from "./LinkedTables";
 import { latestMappedLog } from "./realVsSimulated";
-import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, DrawingDetail, EventLog, EventLogSplit, DiagnosticChoices, TimingChoices } from "./eventLogTypes";
+import type { ApplyMappingInput, ColumnMapping, ComparisonAnswer, ComparisonChoices, Delimiter, DrawingDetail, EventLog, EventLogSplit, LinkedTablesChoices, DiagnosticChoices, TimingChoices } from "./eventLogTypes";
 
 export const eventLogKeys = {
   list: (processId: string) => ["workspace", "event-logs", processId] as const,
@@ -36,6 +42,14 @@ export const eventLogKeys = {
   measured: (processId: string, mappedAt: string | null) => ["workspace", "measured-parameters", processId, mappedAt] as const,
   templates: ["workspace", "event-log-templates"] as const,
 };
+
+/** I log del processo sono anche quelli del progetto: gli altri processi li propongono. */
+function refreshLogs(client: QueryClient, processId: string) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: eventLogKeys.list(processId) }),
+    client.invalidateQueries({ queryKey: eventLogKeys.projects }),
+  ]);
+}
 
 export function isAnalysing(log: EventLog): boolean {
   return log.job?.status === "running";
@@ -161,7 +175,36 @@ export function useUploadEventLog(processId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ file, onProgress }: { file: File; onProgress: (share: number) => void }) => uploadEventLog(processId, file, onProgress),
-    onSuccess: () => client.invalidateQueries({ queryKey: eventLogKeys.list(processId) }),
+    onSuccess: () => refreshLogs(client, processId),
+  });
+}
+
+/** Le colonne delle tabelle da collegare e, di un log già caricato, le scelte da cui ripartire. */
+export function useTableColumns(source: LinkedSource) {
+  return useQuery({
+    queryKey: ["workspace", "linked-tables", "files" in source ? source.files.map((file) => [file.name, file.size, file.lastModified]) : source.log.id],
+    queryFn: async () => ("files" in source ? { tables: await fetchTableColumns(source.files), choices: null } : fetchLinkedTables(source.log.id)),
+    // Mentre si sceglie non deve cambiare niente sotto le mani.
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+export function useLinkTables(processId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ source, choices, onProgress }: { source: LinkedSource; choices: LinkedTablesChoices; onProgress: (share: number) => void }) =>
+      "files" in source ? uploadLinkedTables(processId, source.files, choices, onProgress) : changeLinkedTables(source.log.id, choices),
+    onSuccess: () => refreshLogs(client, processId),
+  });
+}
+
+export function useShareEventLog(processId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (eventLogId: string) => shareEventLog(processId, eventLogId),
+    onSuccess: () => refreshLogs(client, processId),
   });
 }
 
@@ -171,10 +214,7 @@ export function useEventLogIntake() {
   return useMutation({
     mutationFn: ({ processId, file, onProgress }: { processId: string; file: File; onProgress: (share: number) => void }) => intakeEventLog(processId, file, onProgress),
     // Anche dopo un errore: il file può essere già arrivato, e fermarsi solo l'analisi.
-    onSettled: (_done, _error, { processId }) => Promise.all([
-      client.invalidateQueries({ queryKey: eventLogKeys.list(processId) }),
-      client.invalidateQueries({ queryKey: eventLogKeys.projects }),
-    ]),
+    onSettled: (_done, _error, { processId }) => refreshLogs(client, processId),
   });
 }
 
@@ -199,7 +239,7 @@ export function useDeleteEventLog(processId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (eventLogId: string) => deleteEventLog(eventLogId),
-    onSuccess: () => client.invalidateQueries({ queryKey: eventLogKeys.list(processId) }),
+    onSuccess: () => refreshLogs(client, processId),
   });
 }
 

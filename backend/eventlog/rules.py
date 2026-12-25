@@ -233,12 +233,12 @@ def rule_cases(
 
 def condition_columns(log: EventLog, table: Table, mapping: ColumnMapping) -> tuple[ColumnChoice, ...]:
     """Le colonne su cui si puo' mettere una condizione: non quelle di caso, passo e tempi."""
-    first_rows = [row for events in log.cases().values() if (row := table.row_of(events[0])) is not None]
+    first_events = [events[0] for events in log.cases().values()]
     choices = []
     for position, name in enumerate(table.header):
         if name in mapping.structure():
             continue
-        values = {row[position].strip() for row in first_rows} - {""}
+        values = table.values(first_events, position)
         if not values:
             continue
         numbers = [number for value in values if (number := parse_number(value, mapping.numbers)) is not None]

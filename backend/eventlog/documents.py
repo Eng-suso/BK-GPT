@@ -404,16 +404,16 @@ class _Matcher:
         for events in self._cases.values():
             by_kind: dict[str, list[CanonicalEvent]] = defaultdict(list)
             for event in events:
-                if event.activity in chosen and (row := self._table.row_of(event)) is not None:
+                if event.activity in chosen and event.source_row:
                     by_kind[event.activity].append(event)
                     for position, seen in values.items():
-                        seen.add(row[position])
+                        seen.add(self._cell(event, position))
             repeated += [group for group in by_kind.values() if len(group) > 1]
         own: list[str] = []
         flat: list[str] = []
         decimals: set[str] = set()
         for position, seen in values.items():
-            texts = {text.strip() for text in seen} - {""}
+            texts = seen - {""}
             if len(texts) < 2 or any(parse_number(text, mapping.numbers) is None for text in texts):
                 continue
             if any(mapping.numbers.decimal in text for text in texts):
