@@ -188,10 +188,10 @@ def _proof(trials: Sequence[Trial], accepts: Callable[[Trace], bool]) -> float |
 
 
 def _limits(trials: Sequence[Trial], follows: Callable[[Trace], bool]) -> tuple[float | None, float]:
-    """Quali eccezioni e quanta sorpresa accettare: la scelta che rifiuta meno casi veri fra quelle pari alla migliore.
+    """Quali eccezioni e quanta sorpresa accettare: le eccezioni della scelta migliore, e la sorpresa piu' larga fra le pari.
 
-    Pari vuol dire entro un errore standard (Breiman, 1984): su pochi casi da parte, un vantaggio piu' piccolo e' fortuna,
-    e una regola che rifiuta casi veri va pagata con un guadagno certo.
+    Pari vuol dire entro un errore standard (Breiman, 1984): su pochi casi da parte un vantaggio piu' piccolo e' fortuna,
+    e un limite alla sorpresa costa casi veri. Le regole no: sono gia' provate dalle eccezioni che ammettono.
     """
     sizes = _all(trials)
     # Per i casi veri e per gli alterati: la sorpresa piu' alta di ognuno, e con quali eccezioni rompe una regola.
@@ -216,7 +216,7 @@ def _limits(trials: Sequence[Trial], follows: Callable[[Trace], bool]) -> tuple[
             # Pochi casi veri rifiutati sono errori di registrazione: non smentiscono un'abitudine.
             kept = min(usual + _RECORDING_ERRORS * sizes[0], len(peaks[0]))
             choices.append((worth(kept / sizes[0], unseen / sizes[1]), kept, usual, unseen, exceptions, limit))
-    best, _, most_usual, most_unseen, _, _ = max(choices, key=lambda found: found[0])
+    best, _, most_usual, most_unseen, best_exceptions, _ = max(choices, key=lambda found: found[0])
     if best <= 0:
         return _EXCEPTIONS[0], inf
 
@@ -225,8 +225,8 @@ def _limits(trials: Sequence[Trial], follows: Callable[[Trace], bool]) -> tuple[
         reals, others = abs(real - most_usual) / max(most_usual, 1) ** 2, abs(altered - most_unseen) / max(sizes[1] - most_unseen, 1) ** 2
         return value >= best * (1 - sqrt(FALSE_ALARM**2 * reals + others))
 
-    chosen = max((found for found in choices if even(found[0], *found[2:4])), key=lambda found: (found[1], found[0]))
-    return chosen[4:]
+    evens = (found for found in choices if found[4] == best_exceptions and even(found[0], *found[2:4]))
+    return max(evens, key=lambda found: (found[1], found[0]))[4:]
 
 
 def _all(trials: Sequence[Trial]) -> tuple[int, int]:
