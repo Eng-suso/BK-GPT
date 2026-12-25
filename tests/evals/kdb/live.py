@@ -27,12 +27,13 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel
 
 from backend.process_understanding import ProcessUnderstanding
+from backend.settings import settings
 from scripts.kdb_pace import Pace, paced
 from tests.evals.kdb import corpus
 from tests.evals.kdb.reading import read_model
 
 TITLE = "Processo descritto"
-TIMEOUT = 1800
+TIMEOUT = 5400
 # Come il consulente che ripreme «Genera BPMN». I tentativi si registrano: il
 # primo fallimento e' un fatto del prodotto anche quando il secondo riesce.
 ATTEMPTS = 3
@@ -84,6 +85,7 @@ def run_one(instance_id: str, target: Path) -> None:
     row = {
         "instance": instance_id,
         "model": live_llm.TEST_LLM_MODEL,
+        "timeout_seconds": [settings.model_timeout_seconds, settings.model_timeout_max_seconds],
         "seconds": round(perf_counter() - started, 2),
         "waited_seconds": round(pace.waited, 2),
         "status": result.status,

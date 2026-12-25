@@ -8,7 +8,7 @@ stesso testo e con lo stesso modello: non ha un piano, solo un BPMN.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 
 from backend.process_understanding import ProcessUnderstanding
 from tests.evals.kdb import corpus
@@ -16,7 +16,7 @@ from tests.evals.kdb.corpus import Instance
 from tests.evals.kdb.engines import draw
 from tests.evals.kdb.evaluate import Outcome, Report, score
 from tests.evals.kdb.live import TITLE, file_name
-from tests.evals.kdb.scores import paired_difference
+from tests.evals.kdb.scores import paired_difference, percentile
 
 FROZEN = corpus.ROOT / "tests" / "fixtures" / "kdb"
 PUBLISHED = "S1"
@@ -53,6 +53,30 @@ def scored(datasets: list[str], engine: str) -> Iterator[tuple[Instance, Outcome
         for instance in corpus.load(dataset):
             if found := outcome(instance.id, engine):
                 yield instance, found, score(instance, found)
+
+
+def operations(instance_ids: Iterable[str]) -> dict:
+    """Quanto e' costata la corsa dal vivo: tempo, chiamate, token, tentativi andati a vuoto.
+
+    Il tempo e' al netto dell'attesa del turno. Con piu' interviste lette insieme
+    le attese si sovrappongono e il netto e' una stima per difetto.
+    """
+    rows = [row for name in instance_ids if (row := _read("live", name))]
+    columns = {
+        "seconds": [max(0.0, row["seconds"] - row["waited_seconds"]) for row in rows],
+        **{name: [float(row["usage"].get(name, 0)) for row in rows] for name in ("calls", "input_tokens", "output_tokens")},
+    }
+    return {
+        "model": sorted({row["model"] for row in rows}),
+        "timeout_seconds": sorted({tuple(row["timeout_seconds"]) for row in rows}),
+        "delivered": sum(row["plan"] is not None for row in rows),
+        "delivered_first_time": sum(row["plan"] is not None and not row["failures"] for row in rows),
+        "repairs": sum(row["repairs"] for row in rows),
+        **{
+            name: {"total": round(sum(values), 1), **{f"p{int(q * 100)}": percentile(values, q) for q in (0.5, 0.95, 0.99)}}
+            for name, values in columns.items()
+        },
+    } if rows else {}
 
 
 def headline(report: Mapping) -> dict[str, float]:

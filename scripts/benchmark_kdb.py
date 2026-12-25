@@ -16,6 +16,7 @@ import argparse
 import csv
 import json
 import statistics
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -24,7 +25,7 @@ from backend.process_understanding import ProcessUnderstanding
 from tests.evals.bef4llm import Model
 from tests.evals.graph_metrics import compare, load_golden_cases, parse_bpmn
 from tests.evals.kdb import corpus
-from tests.evals.kdb.baselines import ENGINES, compare_engines, headline, scored
+from tests.evals.kdb.baselines import ENGINES, compare_engines, headline, operations, scored
 from tests.evals.kdb.evaluate import Outcome, aggregate, score, told_order
 from tests.evals.kdb.published import rescore
 from tests.evals.kdb.quality import bpmn_quality
@@ -162,7 +163,16 @@ def baselines(args: argparse.Namespace) -> None:
             continue
         reports = [report for _, _, report in done]
         folder = f"baselines/{dataset}"
-        _write(f"{folder}/{args.engine}.json", {"engine": args.engine, "summary": aggregate(reports), "processes": [r.as_dict() for r in reports]})
+        table = {
+            "engine": args.engine,
+            "commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip(),
+            "splits": sorted({instance.split for instance, _, _ in done}),
+            "summary": aggregate(reports),
+            "processes": [report.as_dict() for report in reports],
+        }
+        if args.engine == "B0":
+            table["operations"] = operations(instance.id for instance, _, _ in done)
+        _write(f"{folder}/{args.engine}.json", table)
         with zipfile.ZipFile(RESULTS / folder / f"{args.engine}.bpmn.zip", "w", zipfile.ZIP_DEFLATED) as book:
             for instance, found, _ in done:
                 if found.xml:
