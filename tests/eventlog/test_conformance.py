@@ -120,6 +120,15 @@ def test_unmapped_activities_are_reported_and_skipped():
     assert result.unobserved_elements == ("B",)
 
 
+def test_a_case_with_only_undrawn_activities_is_told_apart_from_a_real_deviation():
+    log = _log(["A", "C"], ["A", "Telefonata", "Telefonata", "C"], ["C", "Telefonata", "A"], ["C", "A"])
+    result = check_conformance(log, PURCHASE, {"A": "A", "C": "C"})
+
+    # Il secondo caso segue i passi disegnati; il terzo no, e resta un errore anche senza la telefonata.
+    assert (result.cases, result.fitting_cases, result.only_unmodeled_cases) == (4, 1, 1)
+    assert (result.events, result.unmodeled_events) == (11, 3)
+
+
 def test_an_unfinished_case_leaves_tokens_behind():
     result = check_conformance(_log(["A"]), PURCHASE, IDENTITY)
 

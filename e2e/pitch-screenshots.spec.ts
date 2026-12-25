@@ -151,7 +151,7 @@ const sources = [
   retention: "persistent",
   scopes: [{ type: "process", id: PROCESS }],
   status: "ready",
-  byte_size: 128000,
+  byte_size: 128000, stored_size: 128000,
   content_hash: `hash-${id}`,
   mime_type: "text/plain",
 }));
@@ -634,7 +634,7 @@ async function fixture(page: Page, language: Language): Promise<void> {
           retention: "persistent",
           scopes: [{ type: "process", id: PROCESS }],
           status: "extracted",
-          byte_size: 2840,
+          byte_size: 2840, stored_size: 2840,
           content_hash: "hash-source-uploaded",
           mime_type: "text/plain",
         },

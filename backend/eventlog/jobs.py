@@ -41,7 +41,7 @@ def apply_mapping(
     log = storage.get_event_log(event_log_id)
     if log is None:
         raise service.EventLogNotFound(event_log_id)
-    if not workbench.is_large(log.byte_size):
+    if not workbench.is_large(log.name, log.byte_size):
         return service.apply_mapping(event_log_id, request)
     service.check_request(log, request)
     token = uuid.uuid4().hex

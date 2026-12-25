@@ -9,6 +9,9 @@ intestazioni devono stare anche sulle risposte in streaming della chat.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import json
 import logging
 import re
 from collections.abc import Callable, Iterable, Sequence
@@ -169,6 +172,107 @@ class AddressRateLimitMiddleware:
                     await _refuse(exc, scope, receive, send)
                 return
         await self.app(scope, receive, send)
+
+
+class LongAnswerMiddleware:
+    """Tiene aperta la connessione mentre si legge o si misura un event log grande.
+
+    Il proxy davanti all'app chiude una richiesta che tace per cento secondi: il lavoro finirebbe, ma chi aspetta
+    leggerebbe un errore. Oltre ``after`` secondi si risponde 200 e si manda uno spazio ogni ``every``: davanti a un
+    JSON non conta. L'esito, se poi e' un errore, sta nel corpo con il suo stato in ``late_status``, che
+    ``frontend/src/lib/http.ts`` legge come ogni altro errore.
+    """
+
+    def __init__(self, app: ASGIApp, *, paths: re.Pattern[str], after: float = 30.0, every: float = 15.0) -> None:
+        self.app = app
+        self.paths = paths
+        self.after = after
+        self.every = every
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not self.paths.fullmatch(scope["path"]):
+            await self.app(scope, receive, send)
+            return
+
+        # Rispondere mentre il file sta ancora arrivando interromperebbe l'invio.
+        arrived = asyncio.Event()
+        if not _header(scope, b"content-length") and not _header(scope, b"transfer-encoding"):
+            arrived.set()
+
+        async def watched_receive() -> Message:
+            message = await receive()
+            if message["type"] != "http.request" or not message.get("more_body"):
+                arrived.set()
+            return message
+
+        answer = _LateAnswer(send)
+        waiting = asyncio.create_task(self._keep_alive(arrived, answer))
+        try:
+            await self.app(scope, watched_receive, answer.send)
+        except Exception:
+            await answer.fail(scope)
+            raise
+        finally:
+            waiting.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await waiting
+
+    async def _keep_alive(self, arrived: asyncio.Event, answer: _LateAnswer) -> None:
+        await arrived.wait()
+        await asyncio.sleep(self.after)
+        while await answer.keep_alive():
+            await asyncio.sleep(self.every)
+
+
+class _LateAnswer:
+    """La risposta dell'app; se la connessione e' gia' stata aperta, solo il corpo."""
+
+    def __init__(self, send: Send) -> None:
+        self._send = send
+        self._lock = asyncio.Lock()
+        self._opened = False
+        self._status: int | None = None
+        self._error = b""
+
+    async def keep_alive(self) -> bool:
+        """Un segno di vita; falso se la risposta vera e' iniziata."""
+        async with self._lock:
+            if self._status is not None:
+                return False
+            if not self._opened:
+                self._opened = True
+                await self._send({
+                    "type": "http.response.start", "status": 200,
+                    "headers": [(b"content-type", b"application/json"), (b"x-accel-buffering", b"no")],
+                })
+            await self._send({"type": "http.response.body", "body": b" ", "more_body": True})
+            return True
+
+    async def send(self, message: Message) -> None:
+        async with self._lock:
+            if message["type"] == "http.response.start":
+                self._status = message["status"]
+                if self._opened:
+                    return
+            if not self._opened or message["type"] != "http.response.body" or (self._status or 0) < 400:
+                await self._send(message)
+                return
+            self._error += message.get("body", b"")
+            if not message.get("more_body"):
+                await self._refuse(json.loads(self._error), self._status or 500)
+
+    async def fail(self, scope: Scope) -> None:
+        """Un guasto dopo aver aperto la risposta: chi aspetta lo deve sapere."""
+        async with self._lock:
+            if self._opened and self._status is None:
+                self._status = 500
+                response = api_error_response(
+                    Request(scope), status_code=500, code="server_error", message="Errore del server. Riprova.", retryable=True
+                )
+                await self._refuse(json.loads(bytes(response.body)), 500)
+
+    async def _refuse(self, body: dict[str, object], status: int) -> None:
+        await self._send({"type": "http.response.body", "body": json.dumps({**body, "late_status": status}).encode()})
 
 
 class IdentityBeforeBodyMiddleware:

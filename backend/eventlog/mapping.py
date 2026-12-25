@@ -66,6 +66,10 @@ class LifecycleValue(Spec):
     phase: Phase
 
 
+#: Come i gestionali scrivono "nessuno". Solo parole che non possono essere un nome o una sigla: "NA" resta una persona.
+USUAL_NOBODY = frozenset({"none", "null", "n/a", "#n/a", "n.a.", "n.d.", "-", "--", "---"})
+
+
 class ColumnMapping(Spec):
     """Che cosa significa ogni colonna della tabella."""
 
@@ -91,9 +95,11 @@ class ColumnMapping(Spec):
     joiner: str = Field(default=" · ", max_length=5)
     # Gli eventi uguali per caso, attivita', momento e risorsa sono copie: lo decide il consulente.
     merge_repeated: bool = False
-    # Righe uguali in ogni colonna: copie dell'export (una sola) o eventi distinti che il file
-    # non distingue, come due righe della stessa bolla. Lo decide il consulente.
-    keep_identical: bool = False
+    # Righe uguali in ogni colonna: copie dell'export o eventi distinti che il file non distingue, come due
+    # righe della stessa bolla. Dal file non si capisce: restano tutte, finche' il consulente non dice che sono copie.
+    keep_identical: bool = True
+    # Valori scritti dove non c'e' una persona ("NONE"). Senza un elenco del consulente valgono quelli usuali.
+    nobody: tuple[str, ...] | None = Field(default=None, max_length=50)
     # Quali casi entrano nell'analisi: il periodo e i casi tagliati ai bordi li sceglie il consulente.
     period: Period | None = None
     drop_cut_cases: bool = False
@@ -126,6 +132,10 @@ class ColumnMapping(Spec):
         """Il caso visto come tipo di oggetto: ha il nome delle sue colonne."""
         return self.joiner.join(self.case_id).replace("\x00", "")
 
+    def is_nobody(self, value: str) -> bool:
+        """Se quel valore della colonna della risorsa dice che l'evento non ha una persona."""
+        return value.casefold() in USUAL_NOBODY if self.nobody is None else value in self.nobody
+
     def structure(self) -> set[str]:
         """Le colonne che dicono quale caso, quale passo e quando: non descrivono il caso."""
         times = (self.start, self.enable, self.end, self.timestamp, self.lifecycle)
@@ -152,6 +162,8 @@ IssueCode = Literal[
     "duplicate_event",
     "kept_identical",
     "possible_duplicate",
+    "nobody",
+    "nobody_kept",
     "merged_duplicate",
     "unpaired_start",
     "never_started",
@@ -189,9 +201,11 @@ _MESSAGES: dict[IssueCode, str] = {
     "missing_timestamp": "Righe senza timestamp di fine: escluse.",
     "unreadable_timestamp": "Timestamp non leggibili con il formato indicato: righe escluse.",
     "end_before_start": "Fine precedente all'inizio: righe escluse.",
-    "duplicate_event": "Righe uguali in ogni colonna: tenuta una sola.",
-    "kept_identical": "Righe uguali in ogni colonna: tenute tutte, per scelta del consulente.",
+    "duplicate_event": "Righe uguali in ogni colonna: tenuta una sola, per scelta del consulente.",
+    "kept_identical": "Righe uguali in ogni colonna: tenute tutte.",
     "possible_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa, ma altri dati diversi: tenuti tutti.",
+    "nobody": "Eventi con un valore che indica l'assenza di una persona: tenuti, senza risorsa.",
+    "nobody_kept": "Eventi con un valore che di solito indica l'assenza di una persona: contato come persona, per scelta del consulente.",
     "merged_duplicate": "Eventi con lo stesso caso, attività, momento e risorsa: tenuto uno solo, per scelta del consulente.",
     "unpaired_start": "Inizi senza completamento: esecuzioni non concluse, escluse.",
     "never_started": "Attività pianificate e mai avviate: escluse.",
@@ -392,8 +406,7 @@ def apply_mapping(
     seen: set[tuple[str, ...]] = set()
     identical: set[int] = set()
 
-    for position, row in enumerate(table.rows):
-        line = position + FIRST_ROW
+    for position, (line, row) in enumerate(zip(table.lines(), table.rows, strict=True)):
         if on_progress is not None and position % PROGRESS_ROWS == 0:
             on_progress(position / len(table.rows))
         case_id = joined(row, mapping.case_id)
@@ -460,6 +473,13 @@ def apply_mapping(
             if cost is None:
                 issues.add("unreadable_number", line)
 
+        resource = cell(row, mapping.resource) or None
+        if resource is not None and mapping.is_nobody(resource):
+            issues.add("nobody", line)
+            resource = None
+        elif resource is not None and resource.casefold() in USUAL_NOBODY:
+            issues.add("nobody_kept", line)
+
         attributes = _attributes(row, mapping.event_attributes, cell, mapping, zone, issues, line)
         if linked is not None:
             concerned = linked.events[position]
@@ -494,13 +514,14 @@ def apply_mapping(
             objects=concerned,
             start=start,
             enabled=enabled,
-            resource=cell(row, mapping.resource) or None,
+            resource=resource,
             role=cell(row, mapping.role) or None,
             cost=cost,
             attributes=attributes,
         ))
         steps.append(phase)
 
+    seen.clear()
     happened = executions(raw, steps, issues.add, by_case=linked is None) if mapping.lifecycle else raw
     outside: set[int] = set()
     if linked is not None:
@@ -607,7 +628,7 @@ def _repeated_events(
 ) -> list[ObjectEvent]:
     """Gli eventi che si distinguono solo per gli altri dati della riga: segnalati, o uniti se ``merge``.
 
-    ``identical`` sono le righe uguali in tutto che il consulente ha tenuto: sono gia' segnalate. ``outside`` quelle
+    ``identical`` sono le righe uguali in tutto: sono gia' segnalate. ``outside`` quelle
     che non riguardano il caso scelto: l'analisi non le usa.
     """
     seen: set[tuple] = set()
@@ -628,7 +649,13 @@ def _repeated_events(
     return kept
 
 
+#: Uno solo per tutti gli eventi senza attributi, che nessuno scrive: su milioni di eventi sono centinaia di MB.
+_NO_ATTRIBUTES: dict[str, AttributeValue] = {}
+
+
 def _attributes(row, columns, cell, mapping: ColumnMapping, zone: ZoneInfo, issues: _Issues, line: int) -> dict[str, AttributeValue]:
+    if not columns:
+        return _NO_ATTRIBUTES
     values: dict[str, AttributeValue] = {}
     for attribute in columns:
         raw = cell(row, attribute.column)

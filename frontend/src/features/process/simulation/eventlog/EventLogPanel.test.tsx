@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -38,7 +39,7 @@ const LOG = {
   format: "csv",
   delimiter: ";",
   content_hash: "aa",
-  byte_size: 120,
+  byte_size: 120, stored_size: 120,
   row_count: 3,
   columns: COLUMNS,
   status: "uploaded",
@@ -120,6 +121,9 @@ const MODEL = {
   gateways: [],
 };
 
+const MB = 1024 * 1024;
+const LIMITS = { table: 200 * MB, xlsx: 25 * MB, xlsx_rows: 300_000, xes: 200 * MB, ocel: 200 * MB, linked: 200 * MB, events: 1_600_000 };
+
 function routes(overrides: Record<string, unknown> = {}) {
   http.mockImplementation(async (path: string, options?: { method?: string }) => {
     const method = options?.method ?? "GET";
@@ -138,6 +142,7 @@ function routes(overrides: Record<string, unknown> = {}) {
       };
       case "GET /v1/workspace/projects/p2p/event-logs": return [LOG];
       case "GET /v1/workspace/event-log-templates": return [];
+      case "GET /v1/workspace/event-log-limits": return LIMITS;
       case "POST /v1/workspace/bpmn-models/acquisti-bpmn/simulation-template": return MODEL;
       case "POST /v1/workspace/event-logs/elog_1/mapping": return ANALYSIS;
       default: throw new Error(`unexpected ${key}`);
@@ -280,9 +285,9 @@ describe("EventLogPanel", () => {
     expect(sent()).toEqual([MAPPING, { ...MAPPING, merge_repeated: true }, MAPPING]);
   });
 
-  it("lets the consultant keep identical rows, and exclude them again", async () => {
+  it("keeps identical rows until the consultant says they are copies", async () => {
     const withIssue = (code: string) => ({ ...ANALYSIS, quality: { ...ANALYSIS.quality, issues: [{ code, message: "", count: 2, rows: [3], excludes_rows: code === "duplicate_event" }] } });
-    const overrides: Record<string, unknown> = { "POST /v1/workspace/event-logs/elog_1/mapping": withIssue("duplicate_event") };
+    const overrides: Record<string, unknown> = { "POST /v1/workspace/event-logs/elog_1/mapping": withIssue("kept_identical") };
     routes(overrides);
     const user = userEvent.setup();
     renderPanel();
@@ -291,12 +296,31 @@ describe("EventLogPanel", () => {
     await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
 
     const sent = () => calls("POST", "/v1/workspace/event-logs/elog_1/mapping").map(([, o]) => (o as { body: { mapping: unknown } }).body.mapping);
-    overrides["POST /v1/workspace/event-logs/elog_1/mapping"] = withIssue("kept_identical");
-    await user.click(await screen.findByRole("button", { name: "Mantieni tutte le righe" }));
+    overrides["POST /v1/workspace/event-logs/elog_1/mapping"] = withIssue("duplicate_event");
     await user.click(await screen.findByRole("button", { name: "Escludi le copie" }));
+    await user.click(await screen.findByRole("button", { name: "Mantieni tutte le righe" }));
 
     await waitFor(() => expect(sent()).toHaveLength(3));
-    expect(sent()).toEqual([MAPPING, { ...MAPPING, keep_identical: true }, MAPPING]);
+    expect(sent()).toEqual([MAPPING, { ...MAPPING, keep_identical: false }, MAPPING]);
+  });
+
+  it("lets the consultant count a value such as NONE as a person, and take it back", async () => {
+    const withIssue = (code: string) => ({ ...ANALYSIS, quality: { ...ANALYSIS.quality, issues: [{ code, message: "", count: 2, rows: [3], excludes_rows: false }] } });
+    const overrides: Record<string, unknown> = { "POST /v1/workspace/event-logs/elog_1/mapping": withIssue("nobody") };
+    routes(overrides);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    await user.click(await screen.findByRole("button", { name: "Avanti" }));
+    await user.click(screen.getByRole("button", { name: "Applica il mapping" }));
+
+    overrides["POST /v1/workspace/event-logs/elog_1/mapping"] = withIssue("nobody_kept");
+    await user.click(await screen.findByRole("button", { name: "Conta il valore come persona" }));
+    await user.click(await screen.findByRole("button", { name: "Escludi il valore dalle persone" }));
+
+    const sent = () => calls("POST", "/v1/workspace/event-logs/elog_1/mapping").map(([, o]) => (o as { body: { mapping: unknown } }).body.mapping);
+    await waitFor(() => expect(sent()).toHaveLength(3));
+    expect(sent()).toEqual([MAPPING, { ...MAPPING, nobody: [] }, MAPPING]);
   });
 
   it("lets the consultant choose the period and leave out the cases cut at the edges", async () => {
@@ -605,11 +629,11 @@ describe("EventLogPanel", () => {
     const user = userEvent.setup();
     renderPanel();
     const file = new File(["<log/>"], "erp.xes");
-    Object.defineProperty(file, "size", { value: 26 * 1024 * 1024 });
+    Object.defineProperty(file, "size", { value: 201 * MB });
+    await waitFor(() => expect(calls("GET", "/v1/workspace/event-log-limits")).toHaveLength(1));
     await user.upload(await screen.findByLabelText("File dell'event log"), file);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("supera il limite di 25 MB");
-    expect(screen.getByRole("alert")).toHaveTextContent("CSV");
+    expect(await screen.findByRole("alert")).toHaveTextContent("supera il limite di 200 MB");
     expect(calls("POST", "/v1/workspace/processes/acquisti/event-logs")).toHaveLength(0);
   });
 
@@ -706,8 +730,8 @@ describe("EventLogPanel", () => {
       expect(sent.body.getAll("files")).toHaveLength(2);
       expect(JSON.parse(sent.body.get("choices") as string)).toEqual({
         tables: [
-          { file: "ordini.csv", type: "Ordine", id: "numero", links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } },
-          { file: "fatture.csv", type: null, id: null, links: [{ column: "ordine", type: "Ordine" }], events: [{ column: "emessa", activity: "Emetti fattura", activity_column: null }], resource: null, attributes: [], dates: { emessa: "%d/%m/%Y" } },
+          { file: "ordini.csv", sheet: null, type: "Ordine", id: "numero", links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } },
+          { file: "fatture.csv", sheet: null, type: null, id: null, links: [{ column: "ordine", type: "Ordine" }], events: [{ column: "emessa", activity: "Emetti fattura", activity_column: null }], resource: null, attributes: [], dates: { emessa: "%d/%m/%Y" } },
         ],
         timezone: "Europe/Rome",
         numbers: { decimal: ".", thousands: "" },
@@ -716,7 +740,7 @@ describe("EventLogPanel", () => {
 
     it("riparte dai collegamenti salvati e non rispedisce i file", async () => {
       const choices = {
-        tables: [{ file: "ordini.csv", type: "Ordine", id: "numero", links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } }],
+        tables: [{ file: "ordini.csv", sheet: null, type: "Ordine", id: "numero", links: [], events: [{ column: "creato", activity: "Crea ordine", activity_column: null }], resource: null, attributes: [], dates: { creato: "%d/%m/%Y" } }],
         timezone: "UTC", numbers: { decimal: ",", thousands: "." },
       };
       routes({
@@ -739,9 +763,107 @@ describe("EventLogPanel", () => {
       routes();
       renderPanel();
       await userEvent.setup().upload(await screen.findByLabelText("File dell'event log"), [file("ordini.csv"), file("log.xes")]);
-      expect(await screen.findByText(/servono solo tabelle CSV/)).toBeInTheDocument();
+      expect(await screen.findByText(/servono solo tabelle CSV o Excel/)).toBeInTheDocument();
       expect(calls("POST", "/v1/workspace/event-log-tables/columns")).toHaveLength(0);
     });
+  });
+
+  describe("un Excel", () => {
+    const excel = (name = "erp.xlsx") => new File(["PK"], name);
+    const SHEETS = [
+      { file: "erp.xlsx", sheet: "Ordini", columns: ["Ordine", "Creato"], sample_rows: [["O1", "2026-01-05"]] },
+      { file: "erp.xlsx", sheet: "Note", columns: ["Voce", "Testo"], sample_rows: [["a", "b"]] },
+    ];
+    const SAVED = { ...LOG, id: "elog_4", name: "erp.xlsx", format: "xlsx", delimiter: null, sheet: "Ordini", byte_size: 5 * MB, stored_size: 5 * MB };
+    const post = "POST /v1/workspace/processes/acquisti/event-logs";
+    const saved = { [post]: { ...SAVED, created: true, preview: PREVIEW }, "GET /v1/workspace/processes/acquisti/event-logs": [SAVED], "GET /v1/workspace/event-logs/elog_4/preview": { ...PREVIEW, format: "xlsx", delimiter: null } };
+
+    it("con un foglio solo si carica come un CSV", async () => {
+      routes({ ...saved, "POST /v1/workspace/event-log-tables/columns": [{ ...SHEETS[0], sheet: null }] });
+      renderPanel();
+      await userEvent.setup().upload(await screen.findByLabelText("File dell'event log"), excel());
+      expect(await screen.findByRole("heading", { name: "Colonne" })).toBeInTheDocument();
+      const { body } = calls("POST", "/v1/workspace/processes/acquisti/event-logs")[0][1] as { body: FormData };
+      expect(body.get("sheet")).toBeNull();
+      expect(screen.getByText("File di 5 MB.")).toBeInTheDocument();
+      expect(screen.queryByText(/Separatore/)).not.toBeInTheDocument();
+    });
+
+    it("con più fogli il consulente sceglie quello con gli eventi", async () => {
+      routes({ ...saved, "POST /v1/workspace/event-log-tables/columns": SHEETS });
+      const user = userEvent.setup();
+      renderPanel();
+      await user.upload(await screen.findByLabelText("File dell'event log"), excel());
+      expect(await screen.findByText("2 fogli con dati")).toBeInTheDocument();
+      expect(calls("POST", "/v1/workspace/processes/acquisti/event-logs")).toHaveLength(0);
+      await user.click(screen.getByRole("button", { name: "Analizza il foglio Ordini" }));
+      await waitFor(() => expect(calls("POST", "/v1/workspace/processes/acquisti/event-logs")).toHaveLength(1));
+      expect((calls("POST", "/v1/workspace/processes/acquisti/event-logs")[0][1] as { body: FormData }).body.get("sheet")).toBe("Ordini");
+    });
+
+    it("oppure collega i fogli, lasciando fuori quelli che non servono", async () => {
+      routes({
+        "POST /v1/workspace/event-log-tables/columns": SHEETS,
+        "POST /v1/workspace/processes/acquisti/event-log-tables": { ...SAVED, format: "linked-tables", created: true, preview: PREVIEW },
+      });
+      const user = userEvent.setup();
+      renderPanel();
+      await user.upload(await screen.findByLabelText("File dell'event log"), excel());
+      await user.click(await screen.findByRole("button", { name: "Collega i fogli" }));
+      const card = (await screen.findByText("erp.xlsx · Ordini", { selector: "strong" })).closest("details")!;
+      await user.type(within(card).getByLabelText("Oggetto descritto da ogni riga"), "Ordine");
+      await user.selectOptions(within(card).getByLabelText("Codice dell'oggetto"), "Ordine");
+      await user.selectOptions(within(card).getByLabelText("Aggiungi una data"), "Creato");
+      await user.type(within(card).getByLabelText("Attività"), "Crea ordine");
+      expect(screen.getByRole("button", { name: "Collega e continua" })).toBeDisabled();
+      const notes = screen.getByText("erp.xlsx · Note", { selector: "strong" });
+      await user.click(notes);
+      await user.click(within(notes.closest("details")!).getByLabelText("Includi nel log"));
+      await user.click(screen.getByRole("button", { name: "Collega e continua" }));
+      await waitFor(() => expect(calls("POST", "/v1/workspace/processes/acquisti/event-log-tables")).toHaveLength(1));
+      const { body } = calls("POST", "/v1/workspace/processes/acquisti/event-log-tables")[0][1] as { body: FormData };
+      expect(body.getAll("files")).toHaveLength(1);
+      expect(JSON.parse(body.get("choices") as string).tables).toMatchObject([{ file: "erp.xlsx", sheet: "Ordini" }]);
+    });
+
+    it("un file scelto dopo non lascia a schermo i fogli di quello prima", async () => {
+      routes({ ...saved, "POST /v1/workspace/event-log-tables/columns": SHEETS });
+      const user = userEvent.setup();
+      renderPanel();
+      const input = await screen.findByLabelText("File dell'event log");
+      await user.upload(input, excel());
+      expect(await screen.findByText("2 fogli con dati")).toBeInTheDocument();
+      routes({ "POST /v1/workspace/event-log-tables/columns": [{ ...SHEETS[0], file: "altro.xlsx", sheet: null }] });
+      await user.upload(input, excel("altro.xlsx"));
+      expect(await screen.findByText("Il file non è stato caricato")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Analizza il foglio/ })).not.toBeInTheDocument();
+    });
+
+    it("compresso si apre per sceglierne il foglio", async () => {
+      const bytes = new Uint8Array(gzipSync("PK"));
+      // jsdom non ha `File.stream`.
+      const packed = Object.assign(new File([bytes], "erp.xlsx.gz"), { stream: () => new Response(bytes).body });
+      routes({ ...saved, "POST /v1/workspace/event-log-tables/columns": SHEETS });
+      renderPanel();
+      await userEvent.setup().upload(await screen.findByLabelText("File dell'event log"), packed);
+      expect(await screen.findByText("2 fogli con dati")).toBeInTheDocument();
+      const sent = (calls("POST", "/v1/workspace/event-log-tables/columns")[0][1] as { body: FormData }).body.get("files") as File;
+      expect([sent.name, sent.size]).toEqual(["erp.xlsx", 2]);
+    });
+
+    it("due fogli dello stesso file si distinguono nell'elenco", async () => {
+      routes({ "GET /v1/workspace/processes/acquisti/event-logs": [SAVED, { ...SAVED, id: "elog_9", sheet: "2025" }] });
+      renderPanel();
+      expect(await screen.findByRole("button", { name: "Elimina erp.xlsx · Ordini" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Elimina erp.xlsx · 2025" })).toBeInTheDocument();
+    });
+  });
+
+  it("dice quanto pesa il file e quanto occupa conservato", async () => {
+    routes({ "GET /v1/workspace/processes/acquisti/event-logs": [{ ...LOG, byte_size: 729 * MB, stored_size: 14.4 * MB }] });
+    renderPanel();
+    await userEvent.setup().click(await screen.findByRole("button", { name: /^erp\.csv/ }));
+    expect(await screen.findByText("File di 729 MB, conservato in 14,4 MB. Il contenuto è identico all'originale.")).toBeInTheDocument();
   });
 
   it("usa in questo processo il log di un altro processo del progetto", async () => {

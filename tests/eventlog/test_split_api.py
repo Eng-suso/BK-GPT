@@ -217,8 +217,9 @@ def test_a_full_account_gets_told_and_no_half_process(client, monkeypatch):
     project_id = client.get("/v1/workspace/projects", headers=headers).json()[0]["id"]
     processes = f"/v1/workspace/projects/{project_id}/processes"
     before = client.get(processes, headers=headers).json()
+    stored = client.get(f"/v1/workspace/event-logs/{log_id}", headers=headers).json()["stored_size"]
 
-    monkeypatch.setattr(settings, "account_storage_max_bytes", len(_csv()) + 10)
+    monkeypatch.setattr(settings, "account_storage_max_bytes", stored + 10)
     refused = _create(client, headers, log_id, name="Merci", column="Tipo", value="Merci")
     assert refused.status_code == 413 and "spazio" in refused.text
     assert client.get(processes, headers=headers).json() == before

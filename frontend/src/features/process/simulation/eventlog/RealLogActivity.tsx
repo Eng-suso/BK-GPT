@@ -9,6 +9,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { formatDuration, MISSING_VALUE } from "../simulationResults";
 import type { SimulationRun, SimulationSummary } from "../simulationTypes";
 import { useSimulationSection } from "../useSimulationSection";
+import { logName } from "./eventLogTypes";
 import { compareRealToSimulated, latestMappedLog, signedPercent } from "./realVsSimulated";
 import { useEventLogAnalysis, useEventLogs } from "./useEventLogImport";
 import "./eventLog.css";
@@ -55,7 +56,7 @@ export function RealLogActivity({ run, elementId }: { run: SimulationRun; elemen
     : undefined;
   return (
     <section className="sim-real-activity" aria-label={title}>
-      <h4>{title}<small>{log.name}</small></h4>
+      <h4>{title}<small>{logName(log)}</small></h4>
       {!row ? (
         <p className="sim-help">{t("simulation.eventLog.inspector.notInLog")}</p>
       ) : (

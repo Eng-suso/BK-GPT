@@ -37,8 +37,9 @@ OC-M1 va fatto a macchina libera, prima e dopo.
   casi fuori periodo.
 - **Che cosa ha cambiato la PR #302:** solo il disegno e i gruppi; gli altri otto motori danno le stesse impronte sui tre log. Il disegno segue meno
   casi per intero ed è più preciso: su BPI 2017 da 29.363 a 15.611 casi, con la precision da 0,472 a 0,835. È la scelta del livello «Equilibrato».
-- I due XES superano i 25 MB ammessi dal caricamento: qui si misurano gli stessi motori, senza passare dallo schermo. Il percorso dallo schermo
-  resta quello di `bench-core/`.
+- Dal 2026-12-25 i log interi passano dalla strada di un caricamento (compressi, letti a scorrimento) e la memoria scende: BPI 2019 da 7,6 a 1,6 GB,
+  BPI 2017 da 5,6 a 1,2 GB. Le risposte sono le stesse; cambiano solo il conto delle persone (627, «NONE» non è una persona) e i campi nuovi della
+  conformità, che dicono quanti eventi il disegno non mostra. Sulla demo restano anche le 10 righe uguali, che non si tolgono più da sole.
 
 Rifarlo (serve `eval "$(scripts/vpt_stack.sh env)"`):
 
@@ -150,5 +151,6 @@ per ordine d'acquisto (130 s), nessuna differenza e nessun doppione (`bench-oc/a
 
 - La baseline fissa le risposte, non dice che siano giuste. Quelle verificate con un calcolo indipendente sono in `bench-bpic2019/`,
   `bench-storico/` e `tests/eventlog/pm4py_reference.json`.
-- 200 MB per ogni log caricato, tabelle collegate comprese. Un processo creato da un gruppo con dati oltre 200 MB si rifiuta con il motivo.
-- Tabelle collegate provate fino a 16 MB e 600.000 eventi; oltre non è misurato.
+- I limiti di ogni formato, su 16 e 32 GB, stanno in [`benchmark-file-grandi.md`](../launch/benchmark-file-grandi.md). Un processo creato da un gruppo
+  con dati oltre il limite si rifiuta con il motivo.
+- Tabelle collegate provate fino a 203 MB e 760.000 eventi; oltre non è misurato.

@@ -23,19 +23,15 @@ from starlette.concurrency import run_in_threadpool
 from backend.private_logs import keep_customer_text_out
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.evidence.confined import (
-    ANSWER_BYTES,
-    LARGE_FILE_BYTES,
     OPTIONS_HEADER,
     REFUSED_STATUS,
-    WALL_SECONDS,
     ReaderInterrupted,
     Task,
+    lane_of,
+    payload_limit,
     read_here,
+    wall_seconds,
 )
-
-# Il piu' grande degli ingressi usuali: un file caricato (25 MB) o la risposta di docling.
-# Un event log grande ha un limite suo (`LARGE_FILE_BYTES`).
-MAX_PAYLOAD_BYTES = ANSWER_BYTES
 
 
 @asynccontextmanager
@@ -46,8 +42,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(lifespan=_lifespan, title="DeliR, lettore dei file", docs_url=None, redoc_url=None, openapi_url=None)
 # Il turno si prende prima di ricevere il file: chi aspetta non occupa memoria qui.
-_READING = asyncio.Semaphore(1)
-_CHECKING = asyncio.Semaphore(1)
+_TURNS = {lane: asyncio.Semaphore(1) for lane in ("read", "check", "large")}
 
 
 @app.get("/health")
@@ -57,13 +52,13 @@ async def health() -> dict[str, str]:
 
 @app.post("/read/{task}")
 async def read_file(task: Task, request: Request) -> Response:
-    turn = _CHECKING if task == "check" else _READING
+    turn = _TURNS[lane_of(task)]
     try:
-        await asyncio.wait_for(turn.acquire(), timeout=WALL_SECONDS)
+        await asyncio.wait_for(turn.acquire(), timeout=wall_seconds(task))
     except TimeoutError:
         return Response(status_code=503)
     try:
-        payload = await _received(request, LARGE_FILE_BYTES if task == "large_event_log" else MAX_PAYLOAD_BYTES)
+        payload = await _received(request, payload_limit(task))
         if payload is None:
             return Response(status_code=413)
         options = json.loads(request.headers.get(OPTIONS_HEADER, "{}"))

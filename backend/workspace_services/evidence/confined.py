@@ -35,8 +35,10 @@ from backend.workspace_services.evidence.canonical import SourceUnreadable
 
 logger = logging.getLogger(__name__)
 
-Task = Literal["check", "needs_ocr", "source", "document", "event_log", "large_event_log"]
+Task = Literal["check", "needs_ocr", "source", "document", "event_log", "large_event_log", "workbook", "large_workbook"]
 
+_LARGE: frozenset[Task] = frozenset({"large_event_log", "large_workbook"})
+_LARGE_MEMORY = int(os.environ.get("DELIR_READER_LARGE_MB") or 768) * 1024 * 1024
 # Le misure che lo giustificano stanno in docs/deployment-and-tenancy.md, "File caricati".
 MEMORY_BYTES: dict[Task, int] = {
     "check": 384 * 1024 * 1024,
@@ -45,23 +47,27 @@ MEMORY_BYTES: dict[Task, int] = {
     "event_log": 384 * 1024 * 1024,
     # docling-core tiene circa 8 KB per ogni cella di tabella.
     "document": 768 * 1024 * 1024,
-    # Fino a 200 MB di CSV: i byte del file piu' le copie di chi ne riconosce la codifica.
-    "large_event_log": 640 * 1024 * 1024,
+    # Un CSV o un XES si scorre compresso e ne usa 70 a ogni misura; questo e' per gli altri formati, che
+    # stanno interi in memoria. Una macchina piu' grande lo alza (`DELIR_READER_LARGE_MB`).
+    "large_event_log": _LARGE_MEMORY,
+    "workbook": 384 * 1024 * 1024,
+    "large_workbook": _LARGE_MEMORY,
 }
 CPU_SECONDS = 45
 WALL_SECONDS = 90
+#: Un file da 1 GB si legge in 30-100 secondi: il tetto ne lascia il triplo.
+LARGE_CPU_SECONDS = 300
+LARGE_WALL_SECONDS = 420
 ANSWER_BYTES = 64 * 1024 * 1024
 #: Oltre, un event log ha limiti suoi: la sua risposta e' il file stesso, riscritto in JSON.
 USUAL_FILE_BYTES = 25 * 1024 * 1024
-LARGE_FILE_BYTES = 200 * 1024 * 1024
-LARGE_ANSWER_BYTES = 512 * 1024 * 1024
+LARGE_FILE_BYTES = 256 * 1024 * 1024
+LARGE_ANSWER_BYTES = 2560 * 1024 * 1024
 _ANSWER_LINES_PER_NOTICE = 20
 
 # Come si parlano l'app e il container dei file (`backend/reader_service.py`).
 OPTIONS_HEADER = "x-delir-options"
 REFUSED_STATUS = 422
-# Il turno in fila, la lettura, e un margine per mandare il file e la risposta.
-SERVICE_SECONDS = 2 * WALL_SECONDS + 30
 
 TOO_COMPLEX = "Il file è troppo grande o complesso da leggere. Dividilo in più file e ricaricali."
 INTERRUPTED = "La lettura del file si è interrotta. Riprova tra poco."
@@ -77,8 +83,8 @@ _CHILD = "backend.workspace_services.evidence.confined_child"
 # Una lettura alla volta: la memoria del container ne prevede una
 # (ops/docker-compose.prod.yml). I controlli brevi del caricamento hanno la loro
 # fila, cosi' chi carica un file non aspetta la lettura di un altro.
-_READING = threading.BoundedSemaphore(1)
-_CHECKING = threading.BoundedSemaphore(1)
+# Anche un event log grande ha la sua: la sua lettura dura minuti.
+_SLOTS: dict[str, threading.BoundedSemaphore] = {lane: threading.BoundedSemaphore(1) for lane in ("read", "check", "large")}
 
 
 class ReaderInterrupted(RuntimeError):
@@ -86,7 +92,30 @@ class ReaderInterrupted(RuntimeError):
 
 
 def answer_limit(task: Task) -> int:
-    return LARGE_ANSWER_BYTES if task == "large_event_log" else ANSWER_BYTES
+    return LARGE_ANSWER_BYTES if task in _LARGE else ANSWER_BYTES
+
+
+def payload_limit(task: Task) -> int:
+    """Quanto puo' pesare il file mandato al lettore. Il piu' grande dei consueti e' la risposta di docling."""
+    return LARGE_FILE_BYTES if task in _LARGE else ANSWER_BYTES
+
+
+def cpu_seconds(task: Task) -> int:
+    return LARGE_CPU_SECONDS if task in _LARGE else CPU_SECONDS
+
+
+def wall_seconds(task: Task) -> int:
+    return LARGE_WALL_SECONDS if task in _LARGE else WALL_SECONDS
+
+
+def service_seconds(task: Task) -> int:
+    """Il turno in fila, la lettura, e un margine per mandare il file e la risposta."""
+    return 2 * wall_seconds(task) + 30
+
+
+def lane_of(task: Task) -> str:
+    """La fila in cui una lettura aspetta il suo turno: una alla volta in ognuna."""
+    return "check" if task == "check" else "large" if task in _LARGE else "read"
 
 
 def read(
@@ -112,8 +141,8 @@ def read(
 
 def read_here(task: Task, payload: bytes, options: dict[str, str | None]) -> IO[bytes]:
     """La lettura in un figlio di questo processo: la risposta ancora da interpretare, da chiudere."""
-    slots = _CHECKING if task == "check" else _READING
-    if not slots.acquire(timeout=WALL_SECONDS):
+    slots = _SLOTS[lane_of(task)]
+    if not slots.acquire(timeout=wall_seconds(task)):
         raise ReaderInterrupted(INTERRUPTED)
     try:
         return _run(task, payload, options)
@@ -142,7 +171,7 @@ def _ask_service(
     answer = tempfile.TemporaryFile()  # noqa: SIM115 - lo chiude `_values`, o qui sotto
     try:
         with (
-            httpx.Client(timeout=SERVICE_SECONDS, trust_env=False, transport=transport) as client,
+            httpx.Client(timeout=service_seconds(task), trust_env=False, transport=transport) as client,
             client.stream(
                 "POST", f"{base.rstrip('/')}/read/{task}", content=payload,
                 headers={OPTIONS_HEADER: json.dumps(options)},
@@ -200,7 +229,7 @@ def _launch(task: Task, payload: bytes, options: dict[str, str | None], answer: 
             stderr=reason,
             cwd=_ROOT,
             env=_environment(),
-            timeout=WALL_SECONDS,
+            timeout=wall_seconds(task),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -234,7 +263,7 @@ def _last_word(reason: IO[bytes]) -> str:
 
 def _environment() -> dict[str, str]:
     """Solo cio' che serve a far partire Python: nessuna password arriva al figlio."""
-    keep = ("PATH", "SYSTEMROOT", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL")
+    keep = ("DELIR_READER_LARGE_MB", "PATH", "SYSTEMROOT", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL")
     return {
         **{name: os.environ[name] for name in keep if name in os.environ},
         "PYTHONDONTWRITEBYTECODE": "1",

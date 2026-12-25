@@ -356,3 +356,17 @@ def test_a_table_becomes_an_object_log_with_only_what_the_consultant_said():
     for format in FORMATS:
         again, quality = apply_mapping(read_table(f"a.{format}", write(found, format).content), _mapping("ordine"))
         assert (quality.events, len(again.cases())) == (len(log.events), 2)
+
+
+def test_a_link_and_an_attribute_with_the_same_texts_stay_apart():
+    log = {
+        "objectTypes": [{"name": "Ordine", "attributes": []}],
+        "eventTypes": [{"name": "Crea", "attributes": [{"name": "PO1", "type": "string"}]}],
+        "objects": [{"id": "PO1", "type": "Ordine"}],
+        "events": [{
+            "id": "e1", "type": "Crea", "time": "2026-01-05T09:00:00Z",
+            "attributes": [{"name": "PO1", "value": "x"}], "relationships": [{"objectId": "PO1", "qualifier": "x"}],
+        }],
+    }
+    [event] = read_ocel("a.json", json.dumps(log).encode()).events
+    assert event.links[0].target == "PO1" and dict(event.values) == {"PO1": "x"}

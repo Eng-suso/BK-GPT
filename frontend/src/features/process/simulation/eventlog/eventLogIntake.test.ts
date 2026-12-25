@@ -5,7 +5,7 @@ import { automaticMapping, intakeEventLog, looksLikeEventLog } from "./eventLogI
 
 const file = (name: string, text: string) => new File([text], name);
 
-vi.mock("./eventLogApi", async (original) => ({ ...await original<typeof api>(), uploadEventLog: vi.fn(), fetchEventLogPreview: vi.fn(), applyEventLogMapping: vi.fn() }));
+vi.mock("./eventLogApi", async (original) => ({ ...await original<typeof api>(), uploadEventLog: vi.fn(), fetchEventLogLimits: vi.fn(async () => undefined), fetchEventLogPreview: vi.fn(), applyEventLogMapping: vi.fn() }));
 
 afterEach(() => vi.resetAllMocks());
 

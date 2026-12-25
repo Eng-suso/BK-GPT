@@ -1,0 +1,54 @@
+name: BPI 2019
+
+# Il log pubblico piu' grande che analizziamo, intero: 1.595.923 eventi di acquisti veri. Ogni settimana, e a
+# richiesta prima di un cambio ai motori, si controlla che le risposte non cambino, che il contenuto letto sia
+# quello pubblicato e che memoria e tempi restino entro quelli scritti in docs/vpt/bench-oc/bpic2019.json.
+# Non a ogni push: scarica 729 MB e gira per dieci minuti.
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: bpi2019
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bpi2019:
+    name: BPI 2019 intero
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      UV_CACHE_DIR: .uv-cache
+      # I motori leggono le impostazioni all'avvio; nessun database viene aperto.
+      WORKSPACE_DATABASE_URL: postgresql+psycopg://nessuno:nessuno@127.0.0.1:1/nessuno
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Il token non resta nel workspace mentre girano test e client esterni.
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: Install Python dependencies
+        run: uv sync --locked
+
+      - name: Log pubblico
+        run: uv run python scripts/fetch_datasets.py fetch bpic2019
+
+      - name: Risposte, integrita', memoria e tempi
+        run: uv run python -m scripts.case_baseline check docs/vpt/bench-oc/bpic2019.json

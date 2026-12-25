@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 const COLUMNS = ["case_id", "activity", "start", "end", "user"];
 const LOG = {
-  id: "elog_1", process_id: "proc-1", name: "fatture-2026.csv", format: "csv", delimiter: ";", byte_size: 200, content_hash: "abc", row_count: 3600, columns: COLUMNS,
+  id: "elog_1", process_id: "proc-1", name: "fatture-2026.csv", format: "csv", delimiter: ";", byte_size: 200, stored_size: 200, content_hash: "abc", row_count: 3600, columns: COLUMNS,
   status: "uploaded", mapping: null, template: null, created_at: "2026-12-24T08:00:00Z", mapped_at: null,
 };
 const csv = (date: string) => `${COLUMNS.join(";")}\n1;Verifica fattura;${date} 09:00;${date} 09:20;anna\n`;
@@ -23,6 +23,7 @@ async function fixture(page: Page, date: string) {
       next_step: "", milestones: [], open_issues: [], deliverables: [],
       process_items: [["proc-1", "Fatture fornitori"], ["proc-2", "Ordini"]].map(([id, name]) => ({ id, project_id: "proj-1", bpmn_model_id: `${id}-model`, name, stage: "AS-IS", status: "Da validare", owner: "Acquisti", readiness: 80 })),
     };
+    else if (path === "/v1/workspace/event-log-limits") data = { table: 209715200, xlsx: 15728640, xlsx_rows: 300000, xes: 419430400, ocel: 209715200, linked: 78643200, events: 1600000 };
     else if (path === "/v1/workspace/projects/proj-1/event-logs") data = state.logs;
     else if (path === "/v1/workspace/processes/proc-1/event-logs" && request.method() === "POST") {
       state.uploads += 1;

@@ -16,6 +16,8 @@ from __future__ import annotations
 import codecs
 import csv
 import io
+from collections.abc import Callable, Iterator
+from typing import BinaryIO
 
 from backend.workspace_services.evidence.canonical import (
     Anchor,
@@ -49,41 +51,86 @@ def text_encoding(payload: bytes) -> str:
     Raises:
         SourceUnreadable: Il contenuto e' di un altro formato o in una codifica non supportata.
     """
-    if payload.startswith(_OTHER_FORMATS):
+    return encoding_of(lambda: io.BytesIO(payload))
+
+
+def encoding_of(open_file: Callable[[], BinaryIO]) -> str:
+    """Come ``text_encoding``, per un file che si scorre un pezzo alla volta.
+
+    Raises:
+        SourceUnreadable: Il contenuto e' di un altro formato o in una codifica non supportata.
+    """
+    with open_file() as file:
+        start = file.read(max(map(len, _OTHER_FORMATS)))
+    if start.startswith(_OTHER_FORMATS):
         raise SourceUnreadable(NOT_TEXT)
-    utf16 = _utf16(payload)
+    if start.startswith(_UTF16_BOMS):
+        utf16: str | None = "utf-16"
+    else:
+        size, controls, zeros = _counted(open_file)
+        utf16 = _utf16(size, *zeros)
+        if utf16 is None:
+            _refuse_binary(controls, size)
     if utf16 is not None:
-        try:
-            text = payload.decode(utf16)
-        except UnicodeDecodeError as exc:
-            raise SourceUnreadable(NOT_TEXT) from exc
-        _refuse_binary(text.encode("utf-8", "replace"))
+        if (controls_and_size := _decoded(open_file, utf16)) is None:
+            raise SourceUnreadable(NOT_TEXT)
+        _refuse_binary(*controls_and_size)
         return utf16
-    _refuse_binary(payload)
     for encoding in ("utf-8-sig", "cp1252"):
-        if _decodes(payload, encoding):
+        if _decoded(open_file, encoding) is not None:
             return encoding
     raise SourceUnreadable("Il testo non usa una codifica supportata.")
 
 
-def _decodes(payload: bytes, encoding: str) -> bool:
+def _chunks(open_file: Callable[[], BinaryIO]) -> Iterator[bytes]:
+    with open_file() as file:
+        # Pezzi di lunghezza pari, tranne l'ultimo: in UTF-16 un carattere occupa due byte.
+        while chunk := _full(file):
+            yield chunk
+
+
+def _full(file: BinaryIO) -> bytes:
+    """Un pezzo intero anche da un file compresso, che ne restituisce quanti ne ha pronti."""
+    parts: list[bytes] = []
+    wanted = _DECODE_CHUNK_BYTES
+    while wanted and (part := file.read(wanted)):
+        parts.append(part)
+        wanted -= len(part)
+    return b"".join(parts)
+
+
+def _counted(open_file: Callable[[], BinaryIO]) -> tuple[int, int, tuple[int, int]]:
+    """Byte del file, caratteri di controllo, e quanti zeri stanno in posizione pari e dispari."""
+    size = controls = even = odd = 0
+    for chunk in _chunks(open_file):
+        size += len(chunk)
+        controls += _controls(chunk)
+        if b"\x00" in chunk:
+            even += chunk[::2].count(0)
+            odd += chunk[1::2].count(0)
+    return size, controls, (even, odd)
+
+
+def _decoded(open_file: Callable[[], BinaryIO], encoding: str) -> tuple[int, int] | None:
+    """Caratteri di controllo e byte in UTF-8 del testo; ``None`` se la codifica non lo legge."""
     decoder = codecs.getincrementaldecoder(encoding)()
-    view = memoryview(payload)
+    size = controls = 0
     try:
-        for start in range(0, len(view), _DECODE_CHUNK_BYTES):
-            decoder.decode(view[start:start + _DECODE_CHUNK_BYTES])
+        for chunk in _chunks(open_file):
+            text = decoder.decode(chunk)
+            if encoding.startswith("utf-16"):
+                again = text.encode("utf-8", "replace")
+                size += len(again)
+                controls += _controls(again)
         decoder.decode(b"", final=True)
     except UnicodeDecodeError:
-        return False
-    return True
+        return None
+    return controls, size
 
 
-def _utf16(payload: bytes) -> str | None:
-    """La variante di UTF-16, dal BOM o, se manca, da dove stanno gli zeri: uno ogni due byte."""
-    if payload.startswith(_UTF16_BOMS):
-        return "utf-16"
-    half = len(payload) // 2
-    even, odd = payload[::2].count(0), payload[1::2].count(0)
+def _utf16(size: int, even: int, odd: int) -> str | None:
+    """La variante di UTF-16 senza BOM, da dove stanno gli zeri: uno ogni due byte."""
+    half = size // 2
     if odd > half * 0.8 and even <= half * _MAX_CONTROL_SHARE:
         return "utf-16-le"
     if even > half * 0.8 and odd <= half * _MAX_CONTROL_SHARE:
@@ -91,9 +138,12 @@ def _utf16(payload: bytes) -> str | None:
     return None
 
 
-def _refuse_binary(payload: bytes) -> None:
-    controls = len(payload) - len(payload.translate(None, _CONTROL))
-    if controls > max(_ALWAYS_TOLERATED, len(payload) * _MAX_CONTROL_SHARE):
+def _controls(chunk: bytes) -> int:
+    return len(chunk) - len(chunk.translate(None, _CONTROL))
+
+
+def _refuse_binary(controls: int, size: int) -> None:
+    if controls > max(_ALWAYS_TOLERATED, size * _MAX_CONTROL_SHARE):
         raise SourceUnreadable(NOT_TEXT)
 
 

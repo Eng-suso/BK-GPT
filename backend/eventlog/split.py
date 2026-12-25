@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import csv
 import io
+import tempfile
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from hashlib import sha256
 from typing import Literal
 
+from backend.eventlog.compact import Compact, compacted
 from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.balance import discover_balanced, only
 from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownChoice, case_columns, combined
@@ -81,7 +83,7 @@ class Split:
 class Part:
     """Un gruppo pronto per diventare un processo."""
 
-    payload: bytes
+    payload: Compact
     format: str
     delimiter: str | None
     rows: int
@@ -142,22 +144,24 @@ def cut_out(
             raise UnknownChoice(f"Nelle colonne scelte non c'è il gruppo «{value}».")
     if table.linked is not None:
         part = _only(table.linked.source, mapping.case_type(), cases)
-        return Part(write(part, "json").content, "ocel-json", None, len(part.events), _sketch(log, cases, detail))
+        return Part(compacted(write(part, "json").content), "ocel-json", None, len(part.events), _sketch(log, cases, detail))
     delimiter = table.delimiter or ","
-    out = io.BytesIO()
-    # Direttamente in byte: un testo intero in memoria ne occuperebbe quattro volte tanti.
-    text = io.TextIOWrapper(out, encoding="utf-8", newline="", write_through=True)
-    writer = csv.writer(text, delimiter=delimiter, lineterminator="\n")
-    writer.writerow(table.header)
     positions = [table.header.index(name) for name in mapping.case_id]
     rows = 0
-    for row in table.rows:
-        # Lo stesso identificativo che ``apply_mapping`` da' al caso.
-        if mapping.joiner.join(row[position].strip() for position in positions) in cases:
-            writer.writerow(row)
-            rows += 1
-    text.flush()
-    return Part(out.getvalue(), "csv", delimiter, rows, _sketch(log, cases, detail))
+    # Su disco: in memoria un gruppo grande peserebbe quanto il file del consulente.
+    with tempfile.TemporaryFile() as out:
+        text = io.TextIOWrapper(out, encoding="utf-8", newline="")
+        writer = csv.writer(text, delimiter=delimiter, lineterminator="\n")
+        writer.writerow(table.header)
+        for row in table.rows:
+            # Lo stesso identificativo che ``apply_mapping`` da' al caso.
+            if mapping.joiner.join(row[position].strip() for position in positions) in cases:
+                writer.writerow(row)
+                rows += 1
+        text.flush()
+        out.seek(0)
+        rewritten = compacted(out)
+    return Part(rewritten, "csv", delimiter, rows, _sketch(log, cases, detail))
 
 
 def _only(log: Ocel, case_type: str, cases: set[str]) -> Ocel:

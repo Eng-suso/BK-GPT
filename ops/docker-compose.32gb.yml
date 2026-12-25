@@ -1,0 +1,24 @@
+# La stessa produzione su una macchina da 32 GB (`r7g.xlarge`, ops/aws.md): si aggiunge in fondo agli altri.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.32gb.yml up -d
+#
+# Senza questo file valgono i limiti per 16 GB. La memoria in piu' va dove si misura il bisogno: gli event log
+# grandi (docs/launch/benchmark-file-grandi.md). Somma e coerenza le controlla tests/server/test_prod_compose.py.
+services:
+  postgres:
+    deploy: { resources: { limits: { memory: 3g } } }
+
+  neo4j:
+    deploy: { resources: { limits: { memory: 3g } } }
+
+  file-reader:
+    environment:
+      # Un foglio Excel pieno, 1.048.575 righe per 21 colonne, ne chiede 1,7 GB.
+      DELIR_READER_LARGE_MB: "3072"
+    deploy: { resources: { limits: { memory: 3584m } } }
+
+  app:
+    environment:
+      # Decide quanto possono essere grandi gli event log (backend/eventlog/limits.py).
+      MACHINE_MEMORY_GB: "32"
+    deploy: { resources: { limits: { memory: 10g } } }

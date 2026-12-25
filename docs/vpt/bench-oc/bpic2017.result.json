@@ -2109,7 +2109,7 @@
    }
   },
   "drawing": {
-   "sha256": "c3ea4585c7a5de8752c1ff2e7d3edbe626e2730371ec2db95baabfe40383c79b",
+   "sha256": "786c8574f629810811db733ff5ccda39cd043dc3d108cdebeb1970ccdfe33045",
    "values": {
     "block": {
      "kind": "sequence",
@@ -2445,6 +2445,9 @@
      },
      "cases": 31509,
      "fitting_cases": 12827,
+     "only_unmodeled_cases": 2252,
+     "events": 475306,
+     "unmodeled_events": 8936,
      "variants": [
       {
        "activities": [
@@ -2890,9 +2893,7 @@
       }
      ],
      "unobserved_elements": [],
-     "excluded_variants": 0,
-     "excluded_cases": 0,
-     "warnings": []
+     "…": 3
     },
     "corrections": {
      "exact": true,
@@ -3074,28 +3075,41 @@
    }
   }
  },
+ "file": {
+  "bytes": 578941403,
+  "sha256": "d653a36d36fac668638d65c90b803670bab6e599aa23e3f7dd4f0d5d0b216b1c",
+  "stored_bytes": 34675493
+ },
+ "content": {
+  "rows": 1202267,
+  "events": 475306,
+  "cases": 31509,
+  "activities": 24,
+  "resources": 144
+ },
  "run": {
-  "commit": "d4d3e125d2d1ad9d5ebddb1861462060daeda95a",
-  "engine_changes": false,
-  "ran_at": "2026-12-25T08:12:37+00:00",
+  "commit": "154cfe59b73d273cdc8de5fc614c262d9a9e209c",
+  "engine_changes": true,
+  "ran_at": "2026-12-25T09:58:59+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 5644,
+  "peak_mb": 1212,
   "seconds": {
-   "read": 55.08,
-   "map": 20.79,
+   "compress": 2.91,
+   "read": 16.37,
+   "map": 14.31,
    "mapping": 0.0,
-   "kpi": 6.78,
-   "comparisons": 4.45,
-   "timings": 1.3,
-   "diagnostics": 11.46,
-   "documents": 3.14,
-   "rules": 2.89,
-   "codes": 3.84,
-   "groups": 10.38,
-   "drawing": 29.36
+   "kpi": 5.34,
+   "comparisons": 3.26,
+   "timings": 0.99,
+   "diagnostics": 7.85,
+   "documents": 2.93,
+   "rules": 2.72,
+   "codes": 1.19,
+   "groups": 9.0,
+   "drawing": 24.35
   }
  }
 }
