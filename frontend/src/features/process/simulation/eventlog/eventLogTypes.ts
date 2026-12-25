@@ -44,6 +44,7 @@ export const columnMappingSchema = z.object({
   case_attributes: z.array(attributeColumnSchema).default([]),
   event_attributes: z.array(attributeColumnSchema).default([]),
   objects: z.array(objectColumnSchema).optional(),
+  separate: z.string().nullable().optional(),
   timestamps: z.object({ pattern: z.string().nullable().optional(), timezone: z.string() }),
   numbers: z.object({ decimal: z.enum([".", ","]), thousands: z.enum(["", ".", ",", " ", "'"]) }),
   joiner: z.string().optional(),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -16,7 +17,7 @@ from backend.schemas.eventlog import EventLogOrigin
 from backend.services import thread_lock
 from backend.settings import settings
 from backend.workspace_database import tenant_id
-from tests.eventlog.test_eventlog_api import _process, _tenant, _upload
+from tests.eventlog.test_eventlog_api import BPMN, _process, _tenant, _upload
 
 HEADER = ["Ordine", "Passo", "Quando", "Tipo", "Nota"]
 MAPPING = {
@@ -256,3 +257,15 @@ def test_a_file_with_other_names_for_the_same_steps_is_not_unusual(client, monke
     assert len(goods) == 80 and {(case["corrections"], case["unusual"]) for case in goods} == {(0, False)}
     # Le abitudini si imparano una volta, non a ogni pagina.
     assert learned == [1]
+
+
+def test_a_drawing_emptied_by_hand_says_why_it_cannot_be_compared(client):
+    headers = _tenant()
+    _, log_id = _mapped(client, headers)
+    made = _create(client, headers, log_id, name="Acquisti", column="Tipo", value="Merci").json()
+    model = client.get(f"/v1/workspace/processes/{made['process']['id']}", headers=headers).json()["bpmn_model_id"]
+    empty = re.sub(r"<bpmn:process.*</bpmn:process>", '<bpmn:process id="P"><bpmn:startEvent id="S"/></bpmn:process>', BPMN, flags=re.S)
+    empty = re.sub(r"<bpmndi:BPMNDiagram.*</bpmndi:BPMNDiagram>", "", empty, flags=re.S)
+    assert client.put(f"/v1/workspace/bpmn-models/{model}", json={"xml": empty}, headers=headers).status_code == 200
+    answer = client.get(f"/v1/workspace/event-logs/{made['event_log']['id']}/conformance/cases", headers=headers)
+    assert answer.status_code == 409 and "model_not_replayable" in answer.text

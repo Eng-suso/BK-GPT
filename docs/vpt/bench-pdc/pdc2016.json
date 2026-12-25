@@ -2,7 +2,7 @@
  "dataset": "pdc2016",
  "detail": "detailed",
  "logs": 10,
- "server_peak_mb": 528,
+ "server_peak_mb": 556,
  "failed": {},
  "scores": [
   {
@@ -10,90 +10,100 @@
    "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 8.35,
+   "seconds": 2.18,
    "steps_drawn": 18,
-   "steps_left_out": 0
+   "steps_left_out": 0,
+   "estimated": false
   },
   {
    "log": "pdc_2016_10",
-   "positive": 0.6,
+   "positive": 0.8,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 5.42,
+   "seconds": 2.17,
    "steps_drawn": 16,
-   "steps_left_out": 4
+   "steps_left_out": 4,
+   "estimated": false
   },
   {
    "log": "pdc_2016_2",
    "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 5.47,
+   "seconds": 2.54,
    "steps_drawn": 20,
-   "steps_left_out": 0
+   "steps_left_out": 0,
+   "estimated": false
   },
   {
    "log": "pdc_2016_3",
-   "positive": 0.8,
+   "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 7.47,
+   "seconds": 2.88,
    "steps_drawn": 18,
-   "steps_left_out": 4
+   "steps_left_out": 4,
+   "estimated": false
   },
   {
    "log": "pdc_2016_4",
    "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 6.86,
+   "seconds": 1.75,
    "steps_drawn": 22,
-   "steps_left_out": 0
+   "steps_left_out": 0,
+   "estimated": false
   },
   {
    "log": "pdc_2016_5",
-   "positive": 1.0,
+   "positive": 0.9,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 14.47,
+   "seconds": 4.77,
    "steps_drawn": 28,
-   "steps_left_out": 0
+   "steps_left_out": 0,
+   "estimated": false
   },
   {
    "log": "pdc_2016_6",
-   "positive": 0.7,
+   "positive": 0.9,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 6.61,
+   "seconds": 3.67,
    "steps_drawn": 18,
-   "steps_left_out": 0
+   "steps_left_out": 0,
+   "estimated": false
   },
   {
    "log": "pdc_2016_7",
    "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 11.48,
+   "seconds": 4.17,
    "steps_drawn": 28,
-   "steps_left_out": 0
+   "steps_left_out": 0,
+   "estimated": false
   },
   {
    "log": "pdc_2016_8",
-   "positive": 0.9,
+   "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 5.82,
+   "seconds": 2.3,
    "steps_drawn": 18,
-   "steps_left_out": 0
+   "steps_left_out": 0,
+   "estimated": false
   },
   {
    "log": "pdc_2016_9",
    "positive": 1.0,
    "negative": 1.0,
    "ties": 0.0,
-   "seconds": 7.63,
+   "seconds": 2.09,
    "steps_drawn": 20,
-   "steps_left_out": 0
+   "steps_left_out": 0,
+   "estimated": false
   }
  ]
 }

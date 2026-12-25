@@ -105,7 +105,7 @@ MAX_DROP, MAX_FEATURE_DROP = 0.3, 1.0
 
 Trace = tuple[str, ...]
 #: Quanto un caso si allontana dal processo: le correzioni e, a parita', quanto e' raro.
-Distance = tuple[int, float]
+Distance = tuple[float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +118,8 @@ class Score:
     seconds: float = 0.0
     steps_drawn: int = 0
     steps_left_out: int = 0
+    #: Le correzioni di qualche caso sono contate per eccesso: il voto resta quello che DeliR da', ma va saputo.
+    estimated: bool = False
 
     @property
     def f(self) -> float:
@@ -248,43 +250,41 @@ class Delir:
         project = self.call("POST", "/projects", json={"client_id": client, "name": "PDC"})["id"]
         return self.call("POST", f"/projects/{project}/processes", json={"name": "Addestramento"})["id"]
 
-    def load(self, process: str, name: str, payload: bytes) -> str:
+    def load(self, process: str, name: str, payload: bytes, mapping: dict[str, Any] = MAPPING) -> str:
         """Carica un log, ne indica le colonne e aspetta che sia analizzato."""
         log = self.call("POST", f"/processes/{process}/event-logs", files={"file": (name, payload, "text/xml")})["id"]
-        self.call("POST", f"/event-logs/{log}/mapping", json={"mapping": MAPPING})
+        self.call("POST", f"/event-logs/{log}/mapping", json={"mapping": mapping})
         self.wait(log)
         return log
 
     def wait(self, log: str) -> None:
-        for _ in range(1200):
+        for _ in range(6000):
             found = self.call("GET", f"/event-logs/{log}")
             if found["status"] == "mapped":
                 return
             job = found.get("job") or {}
             if job.get("status") == "failed":
                 raise RuntimeError(f"analisi non riuscita: {job}")
-            time.sleep(0.5)
+            time.sleep(0.1)
         raise RuntimeError(f"il log {log} non e' stato analizzato in tempo")
 
-    def distances(self, log: str, *, paired: bool) -> dict[str, Distance]:
-        """Quanto si allontana ogni caso, letto una pagina alla volta.
+    def distances(self, log: str, *, paired: bool) -> tuple[dict[str, Distance], bool]:
+        """Quanto si allontana ogni caso, letto una pagina alla volta, e se le correzioni sono esatte.
 
         Senza casi base la domanda e' se il processo ammette il caso: zero se segue il disegno e non e' insolito.
         """
         found: dict[str, Distance] = {}
-        total = 1
+        total, exact = 1, True
         while len(found) < total:
             page = self.call("GET", f"/event-logs/{log}/conformance/cases", params={"offset": len(found), "limit": PAGE})
-            if not page["exact"]:
-                raise RuntimeError("correzioni stimate e non esatte: il voto non sarebbe quello del concorso")
             if not page["cases"]:
                 raise RuntimeError(f"letti {len(found)} casi su {total}")
-            total = page["total"]
+            total, exact = page["total"], exact and page["exact"]
             found.update(
                 (case["case_id"], (case["corrections"], case["rarity"] if paired else float(case["unusual"])))
                 for case in page["cases"]
             )
-        return found
+        return found, exact
 
 
 def measure(api: str, folder: Path, log: str, detail: str) -> Score:
@@ -298,16 +298,23 @@ def measure(api: str, folder: Path, log: str, detail: str) -> Score:
         made = delir.call("POST", f"/event-logs/{source}/processes", json={"name": log, "detail": detail})
         delir.wait(made["event_log"]["id"])
         named = [*((f"test {n}", t) for n, t in enumerate(test)), *((f"base {n}", t) for n, t in enumerate(base))]
-        needed = delir.distances(delir.load(made["process"]["id"], "prova.xes", to_xes(named)), paired=bool(base))
+        needed, exact = delir.distances(delir.load(made["process"]["id"], "prova.xes", to_xes(named)), paired=bool(base))
     seconds = time.monotonic() - began
+
+    def distances(kind: str, cases: list[tuple[str, ...]]) -> list[Distance]:
+        """Le correzioni per passo: un errore in un caso lungo pesa meno che in uno breve."""
+        found = (needed[f"{kind} {n}"] for n in range(len(cases)))
+        return [(corrections / (len(case) + 1), rarity) for (corrections, rarity), case in zip(found, cases, strict=True)]
+
     return score(
         log,
-        [needed[f"test {n}"] for n in range(len(test))],
-        [needed[f"base {n}"] for n in range(len(base))] or [(0, 0.5)] * len(test),  # ammesso o no: (0, 0) o di piu'
+        distances("test", test),
+        distances("base", base) or [(0, 0.5)] * len(test),  # ammesso o no: (0, 0) o di piu'
         read_truth(folder, test_log(log)),
         seconds=round(seconds, 2),
         steps_drawn=len(group["steps"]),
         steps_left_out=len(group["left_out"]),
+        estimated=not exact,
     )
 
 

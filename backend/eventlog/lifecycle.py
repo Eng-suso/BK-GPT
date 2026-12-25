@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-from backend.eventlog.objects import ObjectEvent
+from backend.eventlog.objects import ObjectEvent, ObjectRef
 
 Phase = Literal["schedule", "assign", "start", "suspend", "resume", "complete", "abort", "cancel", "ignore"]
 Problem = Literal["unpaired_start", "never_started", "interrupted", "cancelled", "out_of_sequence"]
@@ -49,6 +49,8 @@ def phase_of(value: str, chosen: Mapping[str, Phase]) -> Phase | None:
 class _Run:
     """Un'esecuzione aperta: pianificata, avviata o tutte e due."""
 
+    #: Gli oggetti di cui e', quando i loro percorsi si distinguono; vuoto finche' nessuna riga li dice.
+    apart: tuple[ObjectRef, ...] = ()
     scheduled: ObjectEvent | None = None
     start: ObjectEvent | None = None
     paused_at: datetime | None = None
@@ -84,33 +86,39 @@ def _joined(event: ObjectEvent, earlier: ObjectEvent) -> ObjectEvent:
 
 
 def executions(
-    rows: Sequence[ObjectEvent], phases: Sequence[Phase], problem: Callable[[Problem, int], None], *, by_case: bool
+    rows: Sequence[ObjectEvent], phases: Sequence[Phase], problem: Callable[[Problem, int], None], *, by_case: bool,
+    separate: str | None = None,
 ) -> list[ObjectEvent]:
     """Le esecuzioni completate, per caso e attivita' nell'ordine del tempo.
 
     Fra piu' esecuzioni aperte insieme si chiude la piu' vecchia: il log non dice quale. Senza ``by_case`` il file
-    elenca lui gli oggetti di ogni evento: le righe di un'esecuzione devono riguardare gli stessi.
+    elenca lui gli oggetti di ogni evento: le righe di un'esecuzione devono riguardare gli stessi. Con ``separate``
+    nemmeno due oggetti diversi di quel tipo hanno la stessa esecuzione; una riga che non dice quale va con ognuno.
     """
     opened: dict[tuple, list[_Run]] = defaultdict(list)
     announced: set[tuple] = set()
     found: list[ObjectEvent] = []
     for event, phase in sorted(zip(rows, phases, strict=True), key=lambda item: (item[0].end, item[0].source_row)):
         # Il caso e' sempre il primo; gli altri oggetti possono comparire solo alla fine.
+        apart = tuple([one.object for one in event.objects if one.object.type == separate]) if separate else ()
         key = (event.objects[0] if by_case else event.objects, event.activity)
         runs = opened[key]
+        if apart:
+            # Prima quelle che dicono proprio questo oggetto.
+            runs = sorted((run for run in runs if run.apart in ((), apart)), key=lambda run: not run.apart)
         waiting = next((run for run in runs if run.start is None), None)
         started = next((run for run in runs if run.start is not None), None)
         if phase == "schedule":
             announced.add(key)
-            runs.append(_Run(scheduled=event))
+            opened[key].append(_Run(apart, scheduled=event))
         elif phase == "start":
             if waiting is not None:
-                waiting.start = event
+                waiting.start, waiting.apart = event, waiting.apart or apart
             elif started is not None and key in announced:
                 # Ogni esecuzione e' stata annunciata: un altro inizio riprende quella in corso.
                 started.resume(event.end)
             else:
-                runs.append(_Run(start=event))
+                opened[key].append(_Run(apart, start=event))
         elif phase == "suspend":
             running = next((run for run in runs if run.start is not None and run.paused_at is None), None)
             if running is not None:
@@ -126,7 +134,7 @@ def executions(
         elif phase in ("complete", "abort", "cancel"):
             run = (waiting or started) if phase == "cancel" else (started or waiting)
             if run is not None:
-                runs.remove(run)
+                opened[key].remove(run)
             if phase == "complete":
                 found.append(run.completed_by(event) if run else event)
             elif run is not None and run.start is not None:

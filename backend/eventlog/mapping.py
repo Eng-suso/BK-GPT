@@ -14,11 +14,8 @@ Con solo ``end`` (o solo transizioni complete) l'inizio resta ignoto.
 
 from __future__ import annotations
 
-import gc
-import threading
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
@@ -27,6 +24,7 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, model_validator
 
 from backend.eventlog.coverage import cut_cases, outside_dates, outside_usual, usual_period
+from backend.eventlog.cycles import without_cycle_collector
 from backend.eventlog.formats import AttributeColumn, NumberFormat, Spec, TimestampFormat, parse_number, parse_time
 from backend.eventlog.lifecycle import LifecycleState, Phase, executions, phase_of
 from backend.eventlog.linked import LinkedRows
@@ -104,6 +102,9 @@ class ColumnMapping(Spec):
     period: Period | None = None
     drop_cut_cases: bool = False
 
+    # Il tipo di oggetto di cui ogni caso ha percorsi distinti: ogni fattura di un ordine si verifica da sola.
+    separate: str | None = None
+
     @model_validator(mode="after")
     def _one_time_shape(self):
         by_interval = self.end is not None
@@ -126,6 +127,8 @@ class ColumnMapping(Spec):
             raise ValueError(f"oggetti con lo stesso nome: {', '.join(repeated)}")
         if self.case_id in {(item.column,) for item in self.objects}:
             raise ValueError("la colonna del caso è già un oggetto: non serve aggiungerla")
+        if self.separate == self.case_type():
+            raise ValueError("i percorsi si distinguono per un oggetto diverso dal caso")
         return self
 
     def case_type(self) -> str:
@@ -313,36 +316,7 @@ def check_columns(mapping: ColumnMapping, columns: Iterable[str]) -> None:
         raise MappingError(f"Colonne non presenti nel file: {', '.join(missing)}.")
 
 
-_pauses = 0
-_pause = threading.Lock()
-
-
-@contextmanager
-def _without_cycle_collector() -> Iterator[None]:
-    """Il raccoglitore di cicli fermo mentre nascono gli eventi.
-
-    Sono milioni, restano tutti e non formano cicli: lui li ripassa di continuo senza liberare niente, ed era
-    meta' del tempo. Vale per tutto il processo, quindi con piu' log insieme riparte quando finisce l'ultimo.
-    """
-    global _pauses
-    with _pause:
-        if _pauses == 0 and not gc.isenabled():
-            paused = False  # lo ha fermato qualcun altro: non tocca a noi riaccenderlo
-        else:
-            paused = True
-            _pauses += 1
-            gc.disable()
-    try:
-        yield
-    finally:
-        if paused:
-            with _pause:
-                _pauses -= 1
-                if _pauses == 0:
-                    gc.enable()
-
-
-@_without_cycle_collector()
+@without_cycle_collector()
 def apply_mapping(
     table: Table,
     mapping: ColumnMapping,
@@ -354,6 +328,7 @@ def apply_mapping(
     linked = table.linked
     if linked is not None:
         _check_viewpoint(mapping, linked)
+    _check_separate(mapping, linked)
     index = {name: position for position, name in enumerate(table.header)}
     zone = ZoneInfo(mapping.timestamps.timezone)
     issues = _Issues()
@@ -522,14 +497,14 @@ def apply_mapping(
         steps.append(phase)
 
     seen.clear()
-    happened = executions(raw, steps, issues.add, by_case=linked is None) if mapping.lifecycle else raw
+    happened = executions(raw, steps, issues.add, by_case=linked is None, separate=mapping.separate) if mapping.lifecycle else raw
     outside: set[int] = set()
     if linked is not None:
         outside = {event.source_row for event in happened if all(one.object.type != case_type for one in event.objects)}
     happened = _repeated_events(happened, issues, merge=mapping.merge_repeated, identical=identical, outside=outside)
     if objects:
         whole = object_log("real", happened, objects, source_name=source_name)
-        seen_by_case = project(whole, case_type).log
+        seen_by_case = project(whole, case_type, separate=mapping.separate).log
     else:
         whole = object_log("real", (), {}, source_name=source_name)
         seen_by_case = EventLog("real", (), source_name=source_name)
@@ -565,6 +540,13 @@ def _check_viewpoint(mapping: ColumnMapping, linked: LinkedRows) -> None:
     repeated = [item.name for item in mapping.objects if item.name in types or item.column in types]
     if repeated:
         raise MappingError(f"Oggetti già presenti nel file: {', '.join(repeated)}.")
+
+
+def _check_separate(mapping: ColumnMapping, linked: LinkedRows | None) -> None:
+    """Raises: MappingError se i percorsi si distinguono per un oggetto che non c'e'."""
+    known = {item.name for item in mapping.objects}.union(linked.types() if linked else ())
+    if mapping.separate and mapping.separate not in known:
+        raise MappingError(f"I percorsi si distinguono per un oggetto collegato: «{mapping.separate}» non lo è.")
 
 
 def _object_types(

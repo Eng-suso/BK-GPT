@@ -184,25 +184,25 @@ class _Miner:
 # --------------------------------------------------------------------------- #
 
 
-class Groups:
-    """Passi che stanno insieme (union-find)."""
+class Groups[T: (str, int)]:
+    """Passi, o altre cose, che stanno insieme (union-find)."""
 
-    def __init__(self, steps: Iterable[str]) -> None:
-        self._leader = {step: step for step in steps}
+    def __init__(self, members: Iterable[T]) -> None:
+        self._leader: dict[T, T] = {one: one for one in members}
 
-    def find(self, step: str) -> str:
-        while self._leader[step] != step:
-            self._leader[step] = self._leader[self._leader[step]]
-            step = self._leader[step]
-        return step
+    def find(self, one: T) -> T:
+        while self._leader[one] != one:
+            self._leader[one] = self._leader[self._leader[one]]
+            one = self._leader[one]
+        return one
 
-    def join(self, one: str, other: str) -> None:
+    def join(self, one: T, other: T) -> None:
         self._leader[self.find(one)] = self.find(other)
 
-    def parts(self) -> list[frozenset[str]]:
-        members: dict[str, set[str]] = defaultdict(set)
-        for step in self._leader:
-            members[self.find(step)].add(step)
+    def parts(self) -> list[frozenset[T]]:
+        members: dict[T, set[T]] = defaultdict(set)
+        for one in self._leader:
+            members[self.find(one)].add(one)
         return sorted(map(frozenset, members.values()), key=min)
 
 
@@ -335,6 +335,14 @@ def split_order(log: Counter[Trace], parts: list[frozenset[str]]) -> list[Counte
     part_of = {step: index for index, part in enumerate(parts) for step in part}
     split: list[Counter[Trace]] = [Counter() for _ in parts]
     for trace, times in log.items():
+        order = [part_of[step] for step in trace]
+        if order == sorted(order):  # Quasi tutti: niente da scegliere.
+            begin = 0
+            for index in range(len(parts)):
+                end = begin + order.count(index)
+                split[index][trace[begin:end]] += times
+                begin = end
+            continue
         # best[k]: passi tenuti finora se si e' arrivati alla parte k; chosen: da quale parte si veniva.
         best = [0] * len(parts)
         chosen: list[list[int]] = []

@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -49,7 +50,12 @@ def normalize(name: str) -> str:
     return re.sub(r"[\W_]+", " ", text).strip()
 
 
-def suggest_matches(activity_counts: Counter[str], elements: list[ModelElement]) -> MatchReport:
+def suggest_matches(activity_counts: Counter[str], elements: list[ModelElement], *, repeated: bool = False) -> MatchReport:
+    """L'elemento con lo stesso nome, per ogni attivita' del log.
+
+    ``repeated``: piu' elementi con lo stesso nome sono la stessa attivita' in piu' punti del processo. Basta
+    abbinarne uno, gli altri li trova ``same_steps``. Senza, a scegliere e' il consulente.
+    """
     by_name: dict[str, list[ModelElement]] = {}
     for element in elements:
         by_name.setdefault(normalize(element.name or element.element_id), []).append(element)
@@ -57,7 +63,7 @@ def suggest_matches(activity_counts: Counter[str], elements: list[ModelElement])
     matches: list[ActivityMatch] = []
     for activity, count in sorted(activity_counts.items(), key=lambda item: (-item[1], item[0])):
         candidates = by_name.get(normalize(activity), [])
-        if len(candidates) == 1:
+        if len(candidates) == 1 or (repeated and candidates):
             matches.append(ActivityMatch(activity, count, candidates[0].element_id, "same_name"))
         else:
             matches.append(ActivityMatch(activity, count, None, "ambiguous" if candidates else "none"))
@@ -81,8 +87,25 @@ def apply_confirmed(
     return report_for(matches, elements)
 
 
+def same_steps(names: Mapping[str, str], matched: Collection[str]) -> dict[str, str]:
+    """I riquadri non abbinati che ripetono il nome di uno abbinato, e quello di cui sono la stessa attivita'.
+
+    ``names``: elemento -> nome. Se piu' abbinati hanno lo stesso nome, il consulente li ha distinti: restano da soli.
+    """
+    owners: dict[str, list[str]] = {}
+    for element_id in names.keys() & set(matched):
+        owners.setdefault(normalize(names[element_id]), []).append(element_id)
+    found = {}
+    for element_id, name in names.items():
+        named = owners.get(normalize(name), [])
+        if normalize(name) and element_id not in matched and len(named) == 1:
+            found[element_id] = named[0]
+    return found
+
+
 def report_for(matches: list[ActivityMatch], elements: list[ModelElement]) -> MatchReport:
     observed = {m.element_id for m in matches if m.element_id}
+    observed |= same_steps({e.element_id: e.name for e in elements}, observed).keys()
     return MatchReport(
         matches=tuple(matches),
         unmatched_activities=tuple(m.activity for m in matches if m.element_id is None),

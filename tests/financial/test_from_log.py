@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import os
 import secrets
@@ -29,7 +30,7 @@ def _find(rows: list[tuple[str, str, datetime, int]], mapping: ColumnMapping = M
     writer.writerow(("pratica", "passo", "inizio", "fine"))
     writer.writerows((case, step, at.isoformat(), (at + timedelta(minutes=lasts)).isoformat()) for case, step, at, lasts in rows)
     payload = out.getvalue().encode()
-    file = LogFile("log.csv", "hash", len(payload), None, load=lambda: payload)
+    file = LogFile("log.csv", hashlib.sha256(payload).hexdigest(), len(payload), None, load=lambda: payload)
     return run(file, mapping, from_log.find, windows=OFFICE, **choices)
 
 

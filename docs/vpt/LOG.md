@@ -18,6 +18,21 @@ Modello:
 
 ---
 
+## 2026-12-25 — BENCH-PDC: percorsi distinti, rarità per ramo, tempi — in corso
+
+- Branch `claude/amazing-cerf-r1fvwc`. Obiettivo 98 su tutte le edizioni **non raggiunto**: 2016 97,8, 2017 96,1, 2019 97,1, 2022 97,1; raggiunto su
+  2020, 2021 e 2025 intero (98,6 su 288 log). Tabella in `HANDOFF.md`.
+- Nuovo: **percorsi distinti per oggetto** (`ColumnMapping.separate`, azione «Distingui i percorsi»), per i casi con più fatture o consegne; rarità di un
+  caso letta ramo per ramo; combinazioni di passi che non capitano mai; ritocchi al disegno finito; pratiche interrotte escluse dalle abitudini.
+- Tempo: 2025 da 9,4 a 4,2 s per log. I file piccoli già letti restano pronti (`workbench`, sei al massimo).
+- Riferimenti di `bench-oc/` ricongelati: cambiano `drawing` e `groups` perché cambia il disegno dai dati, `documents` e simili no.
+- Unione di `main` (#311): aderenza con i percorsi distinti insieme ai conteggi nuovi sulle attività fuori disegno, contati sugli eventi e non sui percorsi.
+- Review: `code-review`, 9 rilievi, tutti corretti con una prova. Il più serio: su un log che finisce ovunque nessun caso restava e il disegno falliva.
+  `simplify` e sicurezza a mano (lettura diretta solo dei file scritti da DeliR, chiave sull'impronta del contenuto): nessun rilievo. Regole ast-grep pulite.
+- `test_from_log.py` dava la stessa impronta a file diversi: corretto il test, l'impronta identifica il file anche nel percorso dei file grandi.
+- Skill: frontend-dev-guidelines, react-ui-patterns, code-review, simplify. Schermate: `ux/percorsi-distinti/`, `ux/BENCH-PDC/`.
+- Prossimo: programma di ricerca chiesto da Sohayb il 2026-12-25 (registro dei dataset, divisioni immutabili, generatore più largo, confronto con altri miner).
+
 ## 2026-12-25 — File grandi, Excel e macchina da 32 GB (prima di OC-M3) — fatto
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Richiesta di Sohayb: Excel come ogni altra tabella, file più leggeri senza cambiarne il contenuto, fino a 1 GB,

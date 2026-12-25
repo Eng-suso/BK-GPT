@@ -22,6 +22,7 @@ import {
   toColumnMapping,
   toTemplateMapping,
   usedColumns,
+  withCase,
   type DraftIssue,
   type MappingDraft,
 } from "./eventLogMapping";
@@ -451,7 +452,7 @@ function EventLogWizard({ log, onRelink, onClose, onDecorations }: {
                   <Button size="sm" variant="outline" disabled={busy} onClick={onRelink}>{t("simulation.eventLog.linked.relink")}</Button>
                 </div>
               )}
-              {objectLog && sample.data && <AnalysedObject types={sample.data.object_types} value={draft.caseId[0] ?? ""} onChange={(name) => update({ caseId: [name] })} />}
+              {objectLog && sample.data && <AnalysedObject types={sample.data.object_types} value={draft.caseId[0] ?? ""} onChange={(name) => update({ caseId: [name], separate: draft.separate === name ? "" : draft.separate })} />}
               <FileWeight log={log} />
               <TemplatePicker templates={templates.data ?? []} columns={columns} disabled={busy} onApply={applyTemplate} />
               {log.format === "csv" && <p className="sim-eventlog-hint">{t("simulation.eventLog.detectedSeparator", { separator: t(`simulation.eventLog.delimiterName.${delimiterKey(delimiter ?? log.delimiter ?? ",")}`) })}</p>}
@@ -703,7 +704,7 @@ function ColumnsForm({ draft, columns, onChange }: {
     <div className="sim-eventlog-form">
       <p className="sim-eventlog-hint">{t("simulation.eventLog.mappingHelp")}</p>
       <h3 className="sim-eventlog-title">{t("simulation.eventLog.requiredColumns")}</h3>
-      <MultiColumn label={t("simulation.eventLog.field.caseId")} values={draft.caseId} columns={columns} onChange={(caseId) => onChange({ caseId })} />
+      <MultiColumn label={t("simulation.eventLog.field.caseId")} values={draft.caseId} columns={columns} onChange={(caseId) => onChange(withCase(draft, caseId))} />
       <p className="sim-eventlog-hint">{t("simulation.eventLog.caseHelp")}</p>
       <MultiColumn label={t("simulation.eventLog.field.activity")} values={draft.activity} columns={columns} onChange={(activity) => onChange({ activity })} />
       <p className="sim-eventlog-hint">{t("simulation.eventLog.activityHelp")}</p>
@@ -760,7 +761,7 @@ function OptionalColumns({ draft, columns, objectTypes, onChange }: {
         <ColumnSelect label={t("simulation.eventLog.field.cost")} value={draft.cost} columns={columns} optional onChange={(cost) => onChange({ cost })} />
         <AttributeList level="case" items={draft.caseAttributes} columns={columns} onChange={(caseAttributes) => onChange({ caseAttributes })} />
         <AttributeList level="event" items={draft.eventAttributes} columns={columns} onChange={(eventAttributes) => onChange({ eventAttributes })} />
-        <ObjectColumns items={draft.objects} columns={columns.filter((column) => !used.has(column))} onChange={(objects) => onChange({ objects })} />
+        <ObjectColumns items={draft.objects} columns={columns.filter((column) => !used.has(column))} onChange={(objects) => onChange({ objects, separate: [...(objectTypes ?? []), ...objects.map((one) => one.name)].includes(draft.separate) ? draft.separate : "" })} />
       </details>
   );
 }
@@ -862,7 +863,7 @@ function ResultsStep({ analysis, draft, templateId, columns, pending, onChoice, 
       {quality.lifecycle.length > 0 && (
         <LifecycleStates key={`lifecycle-${analysis.event_log.mapped_at}`} states={quality.lifecycle} chosen={draft.lifecycleValues} pending={pending} onApply={(lifecycleValues) => onChoice({ lifecycleValues })} />
       )}
-      <LogObjects objects={analysis.objects} />
+      <LogObjects objects={analysis.objects} separate={draft.separate} pending={pending} onSeparate={(separate) => onChoice({ separate })} />
       {quality.issues.length > 0 ? (
         <ul className="sim-eventlog-issues" aria-label={t("simulation.eventLog.issues")}>
           {quality.issues.map((issue) => (

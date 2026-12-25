@@ -8,8 +8,9 @@ Chi chiama tiene il ritocco solo se la sua misura migliora.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import replace
+from itertools import chain, pairwise
 
 from backend.eventlog.discovery import Block, Trace, project, split_choice, split_order, split_together
 
@@ -18,13 +19,35 @@ _NOTHING = Block("nothing", 0)
 
 def touch_ups(block: Block) -> Iterator[Block]:
     """Ogni disegno a un ritocco da questo. I passaggi vanno ricontati (``recounted``)."""
-    kind, children = block.kind, block.children
-    if kind != "nothing":
+    return anywhere(block, lambda piece: chain(_removed(piece), loosened(piece), reshaped(piece)))
+
+
+def anywhere(block: Block, changes: Callable[[Block], Iterable[Block]]) -> Iterator[Block]:
+    """Il disegno con un pezzo cambiato, il blocco intero o uno dentro."""
+    yield from changes(block)
+    for at, child in enumerate(block.children):
+        for touched in anywhere(child, changes):
+            if touched.kind == "nothing" and block.kind in ("flow", "loop"):
+                continue  # Un nodo vuoto in un percorso: si toglie il percorso, non si svuota.
+            yield replace(block, children=(*block.children[:at], touched, *block.children[at + 1:]))
+
+
+def _removed(block: Block) -> Iterator[Block]:
+    if block.kind != "nothing":
         yield _NOTHING
-        if kind != "choice":
-            yield Block("choice", block.times, children=(block, _NOTHING))
-    if kind == "step":
+
+
+def loosened(block: Block) -> Iterator[Block]:
+    """Lo stesso pezzo facoltativo o ripetibile: permette tutto quello che permetteva prima, e altro."""
+    if block.kind not in ("nothing", "choice"):
+        yield Block("choice", block.times, children=(block, _NOTHING))
+    if block.kind == "step":
         yield Block("loop", block.times, children=(block, _NOTHING))
+
+
+def reshaped(block: Block) -> Iterator[Block]:
+    """Un ciclo fatto una volta sola, due pezzi in un altro ordine o insieme, un passaggio in meno."""
+    kind, children = block.kind, block.children
     if kind == "loop":
         yield children[0]
     if kind == "sequence":
@@ -40,11 +63,23 @@ def touch_ups(block: Block) -> Iterator[Block]:
             links = block.links[:at] + block.links[at + 1:]
             if _joined(links, len(children)):
                 yield replace(block, links=links)
-    for at, child in enumerate(children):
-        for touched in touch_ups(child):
-            if touched.kind == "nothing" and kind in ("flow", "loop"):
-                continue  # Un nodo vuoto in un percorso: si toglie il percorso, non si svuota.
-            yield replace(block, children=(*children[:at], touched, *children[at + 1:]))
+
+
+def tightened(block: Block) -> Iterator[Block]:
+    """Una scelta che non si puo' piu' saltare; un pezzo in fila a un parallelo che entra in uno dei suoi rami."""
+    children = block.children
+    if block.kind == "choice" and any(child.kind == "nothing" for child in children):
+        yield replace(block, children=tuple(child for child in children if child.kind != "nothing"))
+    if block.kind != "sequence":
+        return
+    for at, (one, other) in enumerate(pairwise(children)):
+        for wide, moved in ((one, other), (other, one)):
+            if wide.kind != "parallel":
+                continue
+            for place, branch in enumerate(wide.children):
+                inside = replace(block, children=(branch, moved) if wide is one else (moved, branch))
+                joined = replace(wide, children=(*wide.children[:place], inside, *wide.children[place + 1:]))
+                yield replace(block, children=(*children[:at], joined, *children[at + 2:]))
 
 
 def _joined(links: Sequence[tuple[int | None, int | None, int]], nodes: int) -> bool:

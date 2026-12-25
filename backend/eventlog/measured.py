@@ -25,14 +25,14 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 from statistics import median
 from typing import Literal
 from zoneinfo import ZoneInfo
 
 from backend.eventlog.bpmn_match import normalize
-from backend.eventlog.conformance import ConformanceModelError, branch_choices
+from backend.eventlog.conformance import ConformanceModelError, branch_choices, repeated_steps
 from backend.eventlog.model import EventLog
 
 MeasuredKind = Literal["arrival", "duration", "headcount", "branch"]
@@ -124,9 +124,13 @@ def measure(
     def local(moment: datetime) -> datetime:
         return moment.astimezone(zone).replace(tzinfo=None)
 
+    durations = {item.target_id: item for item in activity_durations(log, matches, calendar, local)}
+    # Il log non dice in quale dei suoi riquadri sta un'esecuzione: la durata vale per tutti.
+    repeated = repeated_steps(bpmn_xml, {element for element in matches.values() if element})
     return [
         *_arrival(log, calendar, local, since, until),
-        *activity_durations(log, matches, calendar, local),
+        *durations.values(),
+        *(replace(durations[owner], target_id=element) for element, owner in repeated.items() if owner in durations),
         *_people(log, matches, roles, local),
         *_branches(log, bpmn_xml, matches),
     ]
