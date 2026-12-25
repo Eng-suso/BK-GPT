@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from backend.eventlog.kpi import summarize
 from backend.eventlog.mapping import ColumnMapping, LifecycleValue, apply_mapping
+from backend.eventlog.ocel_writing import from_table
 from backend.eventlog.readers import Table
 
 START = datetime(2026, 1, 5, 8, tzinfo=timezone.utc)
@@ -111,3 +112,13 @@ def test_a_row_without_a_value_is_something_that_happened():
 def test_the_meanings_need_their_column():
     with pytest.raises(ValidationError, match="ciclo di vita"):
         ColumnMapping(case_id=("c",), activity=("a",), timestamp="t", lifecycle_values=(LifecycleValue(value="x", phase="start"),))
+
+
+def test_the_time_on_hold_leaves_with_the_export():
+    rows = (("C1", "Verifica", "start", "2026-01-05T08:00:00Z"), ("C1", "Verifica", "suspend", "2026-01-05T09:00:00Z"),
+            ("C1", "Verifica", "resume", "2026-01-05T12:00:00Z"), ("C1", "Verifica", "complete", "2026-01-05T13:00:00Z"))
+    table = Table(("caso", "passo", "fase", "quando"), rows, "csv")
+    mapping = ColumnMapping(case_id=("caso",), activity=("passo",), timestamp="quando", lifecycle="fase")
+    exported = from_table(apply_mapping(table, mapping)[0], table, mapping)
+    assert dict(exported.events[0].values)["suspended"] == "10800.0"
+    assert exported.event_types["Verifica"]["suspended"] == "float"
