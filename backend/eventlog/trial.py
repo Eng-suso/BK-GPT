@@ -79,15 +79,18 @@ def worth(real: float, altered: float) -> float:
     return real**_FALSE_ALARM * (1 - altered)
 
 
-def held_out(log: Counter[Trace]) -> Trial | None:
+def held_out(log: Counter[Trace], *, turn: int = 0) -> Trial | None:
     """Una parte dei casi per imparare e gli altri per giudicare; ``None`` se sono troppo pochi.
 
-    Lo stesso log da' sempre la stessa divisione.
+    Lo stesso log da' sempre la stessa divisione. ``turn``: un altro gruppo di casi da parte, mai due volte lo stesso caso.
     """
     draw = random.Random(0)  # noqa: S311 - un campione ripetibile, non un segreto
     cases = [trace for trace in sorted(log) if trace for _ in range(log[trace])]
     draw.shuffle(cases)
     cases = cases[:_TRIED_CASES]
+    # Il gruppo da tenere da parte va davanti.
+    skipped = turn * min(_HELD_OUT, len(cases) // 3)
+    cases = cases[skipped:] + cases[:skipped]
     # Casi lunghi si confrontano piu' lentamente: se ne tengono meno, a parita' di eventi.
     events = list(accumulate(map(len, cases[:min(_HELD_OUT, len(cases) // 3)])))
     held = cases[:max(sum(total <= _HELD_OUT_EVENTS for total in events), min(1, len(events)))]
