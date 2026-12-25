@@ -34,11 +34,9 @@ class Paths:
         self._id(("all", ()))  # _DONE: niente da fare.
         self._start = frozenset({self._of(block)})
 
-    def precision(self, log: Counter[Trace], *, starts: Starts | None = None, rare: float = 0.0) -> float:
+    def precision(self, log: Counter[Trace], *, starts: Starts | None = None) -> float:
         """Quanto di cio' che il disegno permette succede davvero, sui passi che il disegno ha. 0 se non permette niente.
 
-        ``rare``: una strada presa meno di questa parte di cio' che le toccherebbe se fossero tutte uguali conta come
-        mai presa. Senza, dieci inversioni su cinquemila casi basterebbero a dire che due passi non hanno un ordine.
         ``starts``: gli inizi di tutti i casi, se ci sono gia': valgono quando il disegno ha tutti i passi.
         """
         if starts is None or not self.steps >= starts.steps:
@@ -49,12 +47,10 @@ class Paths:
             prefix, state = pending.pop()
             if not prefix.then:
                 continue
-            open_steps = self._open_steps(state)
-            allowed += prefix.continuing * open_steps
+            allowed += prefix.continuing * self._open_steps(state)
             for step, following in prefix.then.items():
                 if after := self._step(state, step):
-                    if following.cases * open_steps >= rare * prefix.continuing:
-                        used += prefix.continuing
+                    used += prefix.continuing
                     pending.append((following, after))
         return used / allowed if allowed else 0.0
 
@@ -296,10 +292,9 @@ def entered_from(at: int | None, links: tuple, may_be_empty: Callable[[int], boo
 class Starts:
     """Un inizio comune a piu' casi: quanti vanno avanti, e con quale passo."""
 
-    __slots__ = ("cases", "continuing", "steps", "then")
+    __slots__ = ("continuing", "steps", "then")
 
     def __init__(self) -> None:
-        self.cases = 0
         self.continuing = 0
         self.then: dict[str, Starts] = {}
         #: I passi che ci sono, scritti solo sull'inizio da cui si parte.
@@ -315,6 +310,5 @@ class Starts:
                 if steps is None or step in steps:
                     node.continuing += times
                     node = node.then.setdefault(step, cls())
-                    node.cases += times
         root.steps = frozenset(step for trace in log for step in trace if steps is None or step in steps)
         return root
