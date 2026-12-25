@@ -130,18 +130,13 @@ class LinkedTablesError(SourceUnreadable):
 def packed(files: Sequence[tuple[str, bytes]], choices: LinkedTables) -> bytes:
     """I file com'erano e le scelte, in un pacchetto uguale a parita' di contenuto."""
     out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-        # Senza data: lo stesso contenuto da' gli stessi byte, e ricaricarlo ritrova il suo log.
-        archive.writestr(_entry(_CHOICES), choices.model_dump_json())
+    # Non compresso: dal peso del log dipende dove e con quali limiti si legge.
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as archive:
+        # `ZipInfo` senza data: lo stesso contenuto da' gli stessi byte, e ricaricarlo ritrova il suo log.
+        archive.writestr(zipfile.ZipInfo(_CHOICES), choices.model_dump_json())
         for position, (_, content) in enumerate(files):
-            archive.writestr(_entry(f"{position}.csv"), content)
+            archive.writestr(zipfile.ZipInfo(f"{position}.csv"), content)
     return out.getvalue()
-
-
-def _entry(name: str) -> zipfile.ZipInfo:
-    entry = zipfile.ZipInfo(name)
-    entry.compress_type = zipfile.ZIP_DEFLATED
-    return entry
 
 
 def unpacked(payload: bytes) -> tuple[LinkedTables, list[tuple[str, bytes]]]:

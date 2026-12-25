@@ -208,13 +208,26 @@ def stream_table(
 
 def stream_values(filename: str, payload: bytes, delimiter: str | None) -> Iterator[Any]:
     """Il file come valori JSON, dal lettore isolato a ``read_uploaded_table``: prima che cos'e', poi il contenuto a blocchi."""
-    if (found := _objects_in(filename)) is not None:
+    if (found := _objects_in(filename)) == linked_tables.FORMAT:
+        # Le tabelle com'erano: unite pesano molte volte di piu'. Le unisce chi riceve la risposta.
+        spec, files = linked_tables.unpacked(payload)
+        yield {"format": found, "choices": spec.model_dump(mode="json")}
+        for name, content in files:
+            table, rows = _stream_csv(content, None)
+            yield {"file": name, "header": table.header}
+            yield from _blocks(rows)
+        return
+    if found is not None:
         yield {"format": found}
         yield from to_values(*_object_log(found, filename, payload))
         return
     table, rows = stream_table(filename, payload, delimiter)
     yield {"header": table.header, "delimiter": table.delimiter, "format": table.format}
-    # Una riga per valore costerebbe il doppio del tempo.
+    yield from _blocks(rows)
+
+
+def _blocks(rows: Iterator[tuple[str, ...]]) -> Iterator[list[tuple[str, ...]]]:
+    """Una riga per valore costerebbe il doppio del tempo."""
     while block := list(islice(rows, _ROWS_PER_VALUE)):
         yield block
 
@@ -228,9 +241,27 @@ def _object_log(found: str, filename: str, payload: bytes) -> tuple[Ocel, dict[B
     if found != linked_tables.FORMAT:
         return checked(read_ocel(filename, payload))
     spec, files = linked_tables.unpacked(payload)
-    log, unread = linked_tables.joined({name: read_csv(content) for name, content in files}, spec)
+    return _joined({name: read_csv(content) for name, content in files}, spec)
+
+
+def _joined(tables: dict[str, Table], spec: linked_tables.LinkedTables) -> tuple[Ocel, dict[BrokenRule, Broken]]:
+    log, unread = linked_tables.joined(tables, spec)
     log, broken = checked(log)
     return log, {**broken, **unread}
+
+
+def _tables_in(answer: Iterator[Any]) -> dict[str, Table]:
+    """Le tabelle mandate da ``stream_values``: di ognuna prima l'intestazione, poi le righe."""
+    heads: dict[str, tuple[str, ...]] = {}
+    rows: dict[str, list[tuple[str, ...]]] = {}
+    file = ""
+    for value in answer:
+        if isinstance(value, dict):
+            file = value["file"]
+            heads[file], rows[file] = tuple(value["header"]), []
+        else:
+            rows[file] += [tuple(row) for row in value]
+    return {name: _whole(Table(header=header, rows=()), rows[name]) for name, header in heads.items()}
 
 
 def _linked(found: str, log: Ocel, broken: dict[BrokenRule, Broken]) -> Table:
@@ -257,7 +288,13 @@ def read_uploaded_table(
         raise EventLogFileError(str(exc)) from exc
     table = next(answer)
     if _objects_in(filename) is not None:
-        return _linked(table["format"], *from_values(answer))
+        try:
+            if "choices" in table:
+                spec = linked_tables.LinkedTables.model_validate(table["choices"])
+                return _linked(table["format"], *_joined(_tables_in(answer), spec))
+            return _linked(table["format"], *from_values(answer))
+        except SourceUnreadable as exc:
+            raise EventLogFileError(str(exc)) from exc
     return _whole(
         Table(header=tuple(table["header"]), rows=(), delimiter=table["delimiter"], format=table["format"]),
         (row for rows in answer for row in rows),

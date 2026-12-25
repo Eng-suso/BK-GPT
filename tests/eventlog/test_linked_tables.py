@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from backend.eventlog.linked_tables import LinkedTables, LinkedTablesError, packed, unpacked
 from backend.eventlog.mapping import ColumnMapping, apply_mapping
-from backend.eventlog.readers import read_table, read_uploaded_table
+from backend.eventlog.readers import read_table, read_uploaded_table, stream_values
 
 ORDERS = b"numero;cliente;creato;importo\nO1;ACME;05/01/2026;1.000,50\nO2;BETA;06/01/2026;200\n;ACME;07/01/2026;1\n"
 INVOICES = (
@@ -69,6 +69,17 @@ def test_numbers_and_dates_leave_the_format_of_the_file_and_every_event_says_its
 def test_the_isolated_reader_gives_the_same_table():
     package = packed(FILES, _choices())
     assert read_uploaded_table("ordini.zip", package).rows == read_table("ordini.zip", package).rows
+
+
+def test_the_reader_answers_with_the_tables_not_with_the_joined_log():
+    rows = [f"{n:07},C1,2026-01-05,1" for n in range(5_000)]
+    package = packed([("ordini.csv", "\n".join(["numero,cliente,creato,importo", *rows]).encode()), FILES[1]], _choices())
+    assert sum(len(json.dumps(value)) for value in stream_values("ordini.zip", package, None)) < 2 * len(package)
+
+
+def test_the_weight_of_the_package_is_the_weight_of_its_tables():
+    table = b"a,b\n" + b"1,2\n" * 10_000
+    assert len(packed([("t.csv", table)], _choices())) > len(table)
 
 
 def test_a_table_of_steps_names_them_in_a_column():

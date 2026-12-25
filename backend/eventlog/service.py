@@ -73,6 +73,7 @@ EVENT_LOG_TOO_LARGE = f"Il file supera il limite di {MAX_EVENT_LOG_BYTES // _MB}
 _NO_DELIMITER = "Solo un file CSV ha un separatore."
 #: Quante righe di una tabella bastano a riconoscerne le colonne.
 _SAMPLE_ROWS = 5
+_HEAD_BYTES = 64 * 1024
 SUPPORTED_SUFFIXES = (".csv", ".tsv", ".txt", ".xes", *OCEL_SUFFIXES)
 
 
@@ -148,15 +149,24 @@ def table_columns(files: Sequence[tuple[str, bytes]]) -> list[TableColumnsRespon
         EventLogFileError: una tabella non si legge; il messaggio dice quale.
     """
     found = []
-    for name, head in files:
+    for name, content in files:
         try:
-            table = read_uploaded_table(_only_tables(name), head)
+            table = read_uploaded_table(_only_tables(name), _head(content))
         except EventLogFileError as exc:
             raise EventLogFileError(f"{name}: {exc}") from exc
         found.append(TableColumnsResponse(
             file=name, columns=list(table.header), sample_rows=[list(row) for row in table.rows[:_SAMPLE_ROWS]]
         ))
     return found
+
+
+def _head(content: bytes) -> bytes:
+    """L'inizio del file, fino a una fine riga: un carattere tagliato a meta' farebbe sbagliare la codifica."""
+    if len(content) <= _HEAD_BYTES:
+        return content
+    # In UTF-16 la fine riga occupa due byte: si tiene un numero pari di byte.
+    end = -1 if content.startswith((b"\xff\xfe", b"\xfe\xff")) else content.rfind(b"\n", 0, _HEAD_BYTES)
+    return content[:end + 1 or _HEAD_BYTES]
 
 
 def upload_linked_tables(
@@ -170,14 +180,15 @@ def upload_linked_tables(
     """
     if [name for name, _ in files] != [table.file for table in choices.tables]:
         raise ValueError("I file caricati non sono quelli delle tabelle indicate.")
-    if sum(len(content) for _, content in files) > MAX_EVENT_LOG_BYTES:
-        raise EventLogTooLarge(EVENT_LOG_TOO_LARGE)
     for name, _ in files:
         _only_tables(name)
+    payload = linked_tables.packed(files, choices)
+    if len(payload) > MAX_EVENT_LOG_BYTES:
+        raise EventLogTooLarge(EVENT_LOG_TOO_LARGE)
     others = len(files) - 1
     stem = PurePath(files[0][0]).stem[:200]
     name = stem if not others else f"{stem} e un'altra tabella" if others == 1 else f"{stem} e altre {others} tabelle"
-    return _store(process_id, f"{name}{linked_tables.SUFFIX}", linked_tables.packed(files, choices))
+    return _store(process_id, f"{name}{linked_tables.SUFFIX}", payload)
 
 
 def linked_tables_of(event_log_id: str) -> LinkedTablesResponse:

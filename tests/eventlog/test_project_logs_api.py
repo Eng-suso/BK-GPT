@@ -5,7 +5,11 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from sqlalchemy import delete
 
+from backend.eventlog import drawn_processes
+from backend.security import reset_current_tenant_id, set_current_tenant_id
+from backend.workspace_storage import WorkspaceEventLogPayload, workspace_connection
 from tests.eventlog.test_eventlog_api import OCEL, OCEL_MAPPING, _process, _tenant, _upload, client  # noqa: F401
 from tests.eventlog.test_linked_tables import CHOICES, FILES
 
@@ -141,3 +145,38 @@ def test_the_links_are_changed_without_sending_the_files_again(client):  # noqa:
         assert call.status_code == 404
     plain = _upload(client, headers, process).json()["id"]
     assert client.get(f"/v1/workspace/event-logs/{plain}/tables", headers=headers).status_code == 422
+
+
+def test_tables_have_the_room_of_a_log_not_of_a_document(client):  # noqa: F811
+    headers = _tenant()
+    wide = b"numero,nota\n" + b"1," + b"x" * (28 * 1024 * 1024)
+    # Rifiutate per le scelte, non per il peso: il limite e' quello dei log.
+    assert _tables(client, headers, _process(client, headers), [("ordini.csv", wide)], "non json").status_code == 422
+
+
+def test_a_log_deleted_while_it_is_shared_leaves_nothing_behind(client):  # noqa: F811
+    headers = _tenant()
+    orders = _process(client, headers)
+    invoices = _sibling(client, headers, orders)
+    log = _upload(client, headers, orders, OCEL, "a.json").json()
+    token = set_current_tenant_id(headers["X-DeliR-Tenant-ID"])
+    try:
+        with workspace_connection() as session:
+            session.execute(delete(WorkspaceEventLogPayload).where(WorkspaceEventLogPayload.event_log_id == log["id"]))
+    finally:
+        reset_current_tenant_id(token)
+    assert _share(client, headers, invoices, log["id"]).status_code == 404
+    assert client.get(f"/v1/workspace/processes/{invoices}/event-logs", headers=headers).json() == []
+
+
+def test_a_group_too_heavy_to_reopen_does_not_become_a_process(client, monkeypatch):  # noqa: F811
+    headers = _tenant()
+    process = _process(client, headers)
+    log = _tables(client, headers, process).json()
+    client.post(f"/v1/workspace/event-logs/{log['id']}/mapping", json={"mapping": MAPPING}, headers=headers)
+    path = f"/v1/workspace/event-logs/{log['id']}/processes"
+    monkeypatch.setattr(drawn_processes, "MAX_EVENT_LOG_BYTES", 100)
+    refused = client.post(path, json={"name": "Tutti"}, headers=headers)
+    assert refused.status_code == 409 and "superano il limite" in refused.text
+    monkeypatch.undo()
+    assert client.post(path, json={"name": "Tutti"}, headers=headers).status_code == 201
