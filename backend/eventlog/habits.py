@@ -151,7 +151,9 @@ def learn(variants: Counter[Trace], *, drawing: Block | None = None) -> Habits:
         habits = replace(habits, branches=tuple(_Branch.learned(own, others, cases) for own, others in _side_by_side(drawing)))
     # Le combinazioni costano di piu' da imparare: si aggiungono solo se servono oltre a tutto il resto.
     proof = _proof(trial, lambda case: accepted(case) and not habits.unusual(case))
-    return habits if proof is None else replace(habits, combinations=Combinations.of(cases), proof=proof)
+    if proof is None:
+        return habits
+    return replace(habits, combinations=Combinations.of(Counter(dict(cases.most_common(_MAX_VARIANTS)))), proof=proof)
 
 
 def _proof(trial: Trial, accepts: Callable[[Trace], bool]) -> float | None:
