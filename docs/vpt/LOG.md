@@ -18,6 +18,31 @@ Modello:
 
 ---
 
+## 2026-12-25 — OC-M2 importazione a oggetti — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Il consulente carica un log OCEL 2.0 o più tabelle collegate, sceglie da quale oggetto guardare, usa lo
+  stesso log in più processi del progetto e lo esporta in OCEL 2.0. Gli stati di un'attività (sospesa, ripresa, annullata) si leggono e si correggono.
+- Meta: conteggi uguali al riferimento → sì su Order Management, Procure to Pay, BPI 2017, BPI 2019 e Camunda Modeler. Standard in uscita → 24 vincoli
+  su 24 e rilettura con PM4Py. BPI 2017: righe con stato sconosciuto da 598.734 a 0. Numeri in `CORE-OC-BENCHMARK.md` § 6.
+- Prove di chiusura:
+  1. unità: `test_ocel.py`, `test_linked_tables.py`, `test_lifecycle.py`;
+  2. integrazione con Postgres: tutta la suite, 6.364 prove passate; frontend 1.222;
+  3. sicurezza: ogni rotta nuova senza accesso e con l'id di un'altra azienda; XML con entità, SQLite manomesso o rovinato, migliaia di tipi, celle ostili;
+  4. end-to-end: tutte le prove full-stack, con `object-log`, `linked-tables` e `lifecycle` nuove;
+  5. frontend e backend: le stesse prove usano le rotte vere, errori compresi;
+  6. persistenza: risultati identici dopo il riavvio del server; un log cancellato in un processo resta negli altri;
+  7. più consulenti: lo stesso log condiviso da molti insieme resta uno; due che cambiano le stesse scelte, il secondo è avvisato; due persone su due
+     processi interi senza differenze.
+- Review: `code-review`, 7 rilievi corretti, ognuno con la sua causa. I principali: tabelle collegate oltre 10 MB rifiutate (la risposta del lettore era
+  sette volte il file: ora si uniscono dopo la lettura, provato fino a 16 MB); limite di 27 MB invece di 200; log condiviso senza il suo file se un
+  collega lo cancellava in quel momento; elenco dei log del progetto non aggiornato.
+- La prova «ogni rotta fra due aziende» ha segnalato due rotte nuove senza una richiesta valida: aggiunte.
+- `simplify` e `security-review` a mano, senza rilievi; regole ast-grep pulite.
+- Gli schemi JSON e XSD non sono più sul sito dello standard: come si è provato è scritto in `CORE-OC-ROADMAP.md`.
+- Gate UX: `ux/OC-M2/`, desktop e mobile, aperte e lette.
+- Skill: react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review, simplify.
+- Prossimo: OC-M3, entità e legami.
+
 ## 2026-12-24 — Unione delle pull request aperte (#274, #302, #305, #306, #307)
 
 - Chieste da Sohayb insieme; una sola CI sul ramo della #306. I rami delle altre sessioni non sono stati toccati.

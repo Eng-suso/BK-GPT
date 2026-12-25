@@ -1,19 +1,19 @@
 # Dove siamo adesso
 
-## Log a oggetti: OC-M1 fatta, prossima OC-M2 (2026-12-24)
+## Log a oggetti: OC-M2 fatta, prossima OC-M3 (2026-12-25)
 
-Branch `claude/blissful-ptolemy-pnwde4`. CSV e XES passano da un log a oggetti; le schermate rispondono come prima.
+Branch `claude/blissful-ptolemy-pnwde4`. Entrano OCEL 2.0 (JSON, XML, SQLite), più tabelle collegate e il ciclo di vita intero; esce OCEL 2.0.
 
-- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, prove di chiusura), [`CORE-OC-MIGRATION.md`](./CORE-OC-MIGRATION.md) (passi),
-  [ADR-003](../architecture/adr-003-object-centric-log.md) (decisioni, con le precisazioni di OC-M1).
-- **Codice**: `backend/eventlog/objects.py` (modello, integrità, `project`, perdita, cardinalità), `mapping.py` (`ColumnMapping.objects`),
-  `readers.py` (`Table.cell`: nessun motore conta più le righe del file), migrazione workspace `0061_event_log_objects`.
-- **Schermate**: `eventlog/LogObjects.tsx`. «Oggetti collegati» si scelgono in Colonne e si leggono in Qualità e KPI. Schermate: `ux/OC-M1/`.
-- **Più consulenti**: chi salva le colonne manda `seen_mapped_at`; se un collega ha salvato prima, riceve 409 e «Ricarica il log».
-- **Primo passo di OC-M2**: OCEL 2.0 in entrata (JSON, XML, SQLite) verso `object_log`, validato con gli schemi di `www.ocel-standard.org` (accesso
-  aperto). Misurare per prima la riapertura di un log grande (ADR-003 D3) e il ciclo di vita completo di BPI 2017.
-- **Trappole**: BPI 2019 vuole 7,6 GB: una misura alla volta e a macchina ferma, altrimenti i tempi non dicono niente. In `mapping.py` ogni oggetto in
-  più creato per riga si paga: metà di quel tempo è la pulizia della memoria.
+- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, prove di chiusura), [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6 (numeri),
+  [ADR-003](../architecture/adr-003-object-centric-log.md) (decisioni, con le precisazioni di OC-M1 e OC-M2).
+- **Codice** (`backend/eventlog/`): `ocel.py` (contenuto e regole), `ocel_reading.py`, `ocel_writing.py`, `linked.py` (log a oggetti come tabella),
+  `linked_tables.py` (più tabelle), `lifecycle.py` (stati), `formats.py`. Nessuna migrazione nuova.
+- **Schermate** (`simulation/eventlog/`): `LinkedTables.tsx`, `ProjectLogs.tsx`, `ObjectLog.tsx`, `LifecycleStates.tsx`. Schermate: `ux/OC-M2/`.
+- **Primo passo di OC-M3**: scoprire i legami fra tabelle e misurarli su Order Management e Procure to Pay, dove la verità è scritta nel file e si
+  nasconde al motore. Poi la tabella dei legami confermati (`CORE-OC-MIGRATION.md`, passo 7). Oggi i legami li indica solo il consulente.
+- **Limiti aperti**: 200 MB per log; un processo creato da un gruppo può pesare circa 12 volte le tabelle da cui viene, e oltre 200 MB si rifiuta.
+- **Trappole**: BPI 2019 vuole 7,6 GB, una misura alla volta. Gli e2e full-stack vogliono un database con i soli dati di `npm run seed:e2e`:
+  sul database usato per altre prove `every-screen` e `chat-turn` falliscono.
 - **Chi cambia il disegno dai dati** cambia `drawing` e `groups`: li ricongela nella stessa PR. Kubernetes BPI 2027 è holdout: non scaricarlo.
 
 ## CORE-M10 impatto economico (in corso dal 2026-12-24)
