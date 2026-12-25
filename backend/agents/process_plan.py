@@ -108,6 +108,10 @@ def _by_edge(entry: dict) -> str:
     )
 
 
+def _by_relation(entry: dict) -> str:
+    return f"{_by_edge(entry)}|{_normalized(entry.get('kind'))}"
+
+
 def _by_actor(entry: dict) -> str:
     return _normalized(entry.get("actor_id"))
 
@@ -139,6 +143,7 @@ _LIST_KEYS: dict[str, Callable[[dict], str]] = {
     "loops": _by_id,
     "consultant_findings": _by_id,
     "flow_edges": _by_edge,
+    "relations": _by_relation,
     "unknowns": _by_question,
     "actor_relationships": _by_actor,
     "input_outputs": _by_step,

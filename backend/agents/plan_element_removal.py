@@ -203,6 +203,11 @@ def remove_plan_element(
         loop.repeated_steps = _without(loop.repeated_steps, element_id)
     plan.loops = [loop for loop in plan.loops if loop.repeated_steps]
 
+    plan.relations = [item for item in plan.relations if element_id not in (item.source_id, item.target_id)]
+    for step in plan.steps:
+        if step.compensates_step_id == element_id:
+            step.compensates_step_id = None
+
     plan.input_outputs = [item for item in plan.input_outputs if item.step != element_id]
     plan.bpmn_modeling_hints = [
         item for item in plan.bpmn_modeling_hints if item.element != element_id
