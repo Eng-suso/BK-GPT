@@ -18,6 +18,19 @@ Modello:
 
 ---
 
+## 2026-12-25 — KD-M4, prove di comportamento nel piano — in corso, si rilegge con i numeri di KD-M3
+
+- Branch `claude/pensive-noether-ofn1bn`, PR #318.
+- Meta: esprimere le prove di comportamento senza event log, senza una seconda fonte e senza inventare numeri. Misura: 56 piani del gruppo A letti; ogni
+  relazione porta al passaggio della fonte o risulta dedotta; 0 frequenze inventate; schema mostrato al modello identico a quello di KD-M3.
+- Cosa è cambiato: `relations`, `presence`, `frequency` nel piano; `backend/behaviour/` (dal piano, dal log, dagli oggetti); il rimborso raccontato sul percorso
+  resta sul percorso.
+- Scartato: disegnare sul percorso ogni compensazione, perché nei piani incompleti faceva sparire altri passi.
+- Revisione: 8 problemi trovati e corretti (compensazione di sé stessi, relazioni perse o rimaste appese, falsi contrasti, legami dati per confermati).
+- Gate UX: `ux/KD-M4/`, desktop e mobile, aperte e lette.
+- Skill: ui-visual-validator (criteri), code-review, simplify. Sicurezza: nessuna rotta, nessun accesso ai dati nuovo; gli adattatori leggono e basta.
+- Prossimo passo: chiudere KD-M3, poi rileggere KD-M4.
+
 ## 2026-12-25 — Il lavoro che passa fra due pool si disegna — fatto
 
 - Branch `claude/pensive-noether-ofn1bn`, PR #316. Difetto trovato dalla corsa dal vivo di KD-M3: 24 piani su 53 non si disegnavano.

@@ -381,6 +381,23 @@ def rewrite_references(
         edges.append(edge)
     out["flow_edges"] = edges
 
+    relations: dict[tuple, dict] = {}
+    for relation in out.get("relations") or []:
+        relation["source_id"] = _remap(relation.get("source_id"), n)
+        relation["target_id"] = _remap(relation.get("target_id"), n)
+        if relation["source_id"] == relation["target_id"]:
+            continue
+        said = (relation["source_id"], relation["target_id"], relation.get("kind"), (relation.get("condition") or "").strip().casefold())
+        kept = relations.setdefault(said, relation)
+        kept["source_evidence"] = _dedupe([*(kept.get("source_evidence") or []), *(relation.get("source_evidence") or [])])
+    if relations or out.get("relations"):
+        out["relations"] = list(relations.values())
+    for step in out.get("steps") or []:
+        if step.get("compensates_step_id"):
+            undone = _remap(step["compensates_step_id"], n)
+            # Unito al passaggio che annulla, e' un passaggio solo: nessuno annulla se stesso.
+            step["compensates_step_id"] = undone if undone != _remap(step.get("id"), n) else None
+
     # Passaggi, eventi e decisioni dicono chi li fa: tutti si riscrivono.
     for key in ("steps", "events", "decisions"):
         for item in out.get(key) or []:

@@ -7,7 +7,8 @@ entrava entra nel suo inizio, e si esce quando tutto cio' che e' partito dentro
 ha finito (`SYNTHETIC`: un join inclusivo che non e' nel disegno e non si conta).
 
 Limiti: le ripetizioni segnate sul nodo (loop, istanze multiple) non diventano
-cicli; un sottoprocesso vuoto resta un'attivita'.
+cicli; un sottoprocesso senza lavoro dentro (vuoto, o con il solo evento che lo
+avvia) resta un'attivita': aprirlo farebbe sparire il passo che rappresenta.
 """
 
 from __future__ import annotations
@@ -33,8 +34,11 @@ def _inside(element: etree._Element) -> list[etree._Element]:
 
 
 def _containers(root: etree._Element) -> list[etree._Element]:
-    """I sottoprocessi con qualcosa dentro, dal piu' interno."""
-    found = [element for name in _CONTAINERS for element in root.iter(_bpmn(name)) if _inside(element)]
+    """I sottoprocessi con del lavoro dentro, dal piu' interno."""
+    found = [
+        element for name in _CONTAINERS for element in root.iter(_bpmn(name))
+        if any(etree.QName(child).localname in ACTIVITY_TAGS for child in _inside(element))
+    ]
     return sorted(found, key=lambda element: -sum(1 for _ in element.iterancestors()))
 
 

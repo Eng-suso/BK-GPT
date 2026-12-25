@@ -70,7 +70,7 @@ def _successors(data: Mapping[str, Any]) -> dict[str, set[str]]:
     return successors
 
 
-def _reachable(successors: Mapping[str, set[str]], start: str, *, without: str | None = None) -> set[str]:
+def reachable(successors: Mapping[str, set[str]], start: str, *, without: str | None = None) -> set[str]:
     """Cio' che si raggiunge da `start`, senza passare da `without`."""
     seen = {start}
     frontier = [start]
@@ -405,7 +405,7 @@ def _one_way_out(data: PlanData, decision_id: str, names: set[str], voices: Mapp
     dropped: set[str] = set()
     if targets:
         successors = _successors(data)
-        reach = {target: _reachable(successors, target, without=decision_id) for target in targets}
+        reach = {target: reachable(successors, target, without=decision_id) for target in targets}
         ends = _events_of(data, "end")
         chosen = targets[0] if set(targets) <= ends else next((t for t in targets if set(targets) <= reach[t]), None)
         if chosen is None and len(targets) == 2:
@@ -458,7 +458,7 @@ def _told_by_the_other(
 
     successors = _successors(data)
     events = {event["id"] for event in data["events"]}
-    upstream = {node for node in successors if decision_id in _reachable(successors, node)}
+    upstream = {node for node in successors if decision_id in reachable(successors, node)}
     for one, other in (targets, targets[::-1]):
         after = successors.get(one, set())
         if one in events and after and after <= reach[other]:
@@ -816,12 +816,12 @@ def _loose_pieces(data: Mapping[str, Any], start_id: str) -> list[LoosePiece]:
     order = list(_node_labels(data))
     starts, ends = _events_of(data, "start"), _events_of(data, "end")
     steps = {step["id"] for step in data.get("steps") or []}
-    seen = _reachable(neighbours, start_id)
+    seen = reachable(neighbours, start_id)
     pieces: list[LoosePiece] = []
     for node in order:
         if node in seen:
             continue
-        nodes = _reachable(neighbours, node)
+        nodes = reachable(neighbours, node)
         seen |= nodes
         told = [item for item in order if item in nodes]
         if steps & nodes:
@@ -964,7 +964,7 @@ def _joints(data: Mapping[str, Any], start_id: str) -> tuple[list[str], str | No
     offrire il primo passaggio si offre quello.
     """
     successors = _successors(data)
-    known = _reachable(successors, start_id)
+    known = reachable(successors, start_id)
     # Dopo "richiesta respinta" il lavoro non prosegue: non e' un posto da offrire.
     failed = [str(name) for name in (data.get("boundaries") or {}).get("failure_ends") or []]
 
@@ -986,7 +986,7 @@ def _joints(data: Mapping[str, Any], start_id: str) -> tuple[list[str], str | No
         and not fails(event)
     ]
     starts, order = _events_of(data, "start") - {start_id}, _node_labels(data)
-    waiting = next((node for node in order if node in starts and _reachable(successors, node) & known), None)
+    waiting = next((node for node in order if node in starts and reachable(successors, node) & known), None)
     if waiting:
         return ends, waiting
     steps = {step["id"] for step in data.get("steps") or []}
@@ -1171,12 +1171,12 @@ def other_triggers_are_paths(data: PlanData, start_id: str | None) -> PlanData:
     if not start_id or not plan_is_a_graph(ProcessUnderstanding.model_validate(data)):
         return data
     successors, labels = _successors(data), _node_labels(data)
-    main = _reachable(successors, start_id)
+    main = reachable(successors, start_id)
     steps = {step["id"] for step in data["steps"]}
     paths = list(data.get("alternative_paths") or [])
     moved: set[str] = set()
     for trigger in [event["id"] for event in data["events"] if event["type"] == "start" and event["id"] not in main]:
-        reached = _reachable(successors, trigger)
+        reached = reachable(successors, trigger)
         own = reached - main
         rejoins = next((t for node in labels if node in own for t in sorted(successors.get(node, ())) if t in main), None)
         if rejoins is None:
