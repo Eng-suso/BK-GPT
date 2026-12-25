@@ -468,7 +468,13 @@ app.add_middleware(
             re.compile(r"/v1/workspace/processes/[^/]+/(event-logs|event-log-tables)"),
             event_log_limits.current().largest() + MULTIPART_MARGIN_BYTES,
             "Il file supera il limite per gli event log.",
-        )
+        ),
+        # Di un Excel si leggono i fogli prima di sceglierne uno: arriva intero.
+        BodyLimit(
+            re.compile(r"/v1/workspace/event-log-tables/columns"),
+            event_log_limits.current().workbook + MULTIPART_MARGIN_BYTES,
+            "Il file supera il limite per gli event log.",
+        ),
     ],
 )
 app.add_middleware(AddressRateLimitMiddleware)

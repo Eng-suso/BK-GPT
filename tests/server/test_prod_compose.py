@@ -1,6 +1,6 @@
 """Le regole del deploy di produzione, controllate a ogni modifica del compose.
 
-La macchina e' una sola (EC2 da 16 GB, ops/aws.md): un limite di memoria
+La macchina e' una sola (EC2 da 16 o 32 GB, ops/aws.md): un limite di memoria
 alzato per sbaglio, o una porta pubblicata su 0.0.0.0, non si vedono finche'
 la macchina non va in OOM o qualcuno non entra. Qui si vedono prima del merge.
 """
@@ -16,8 +16,10 @@ BASE = ROOT / "ops" / "docker-compose.yml"
 PROD = ROOT / "ops" / "docker-compose.prod.yml"
 BACKUP = ROOT / "ops" / "docker-compose.backup.yml"
 
-#: Su 16 GB ne restano quasi 3 a sistema, cloudflared e cache.
-MEMORY_BUDGET_BYTES = int(13.25 * 1024**3)
+LARGER = ROOT / "ops" / "docker-compose.32gb.yml"
+
+#: Quanto possono chiedere insieme i servizi: il resto e' di sistema, cloudflared e cache.
+MEMORY_BUDGET_BYTES = {16: int(13.25 * 1024**3), 32: 26 * 1024**3}
 
 _UNITS = {"k": 1024, "m": 1024**2, "g": 1024**3}
 
@@ -28,9 +30,10 @@ def _bytes(value: str) -> int:
     return int(match.group(1)) * _UNITS[match.group(2)]
 
 
-def _merged_services() -> dict[str, dict]:
+def _merged_services(machine: int = 16) -> dict[str, dict]:
     """La produzione intera: dati, app e backup notturno."""
-    files = [yaml.safe_load(f.read_text(encoding="utf-8"))["services"] for f in (BASE, PROD, BACKUP)]
+    chosen = (BASE, PROD, BACKUP) if machine == 16 else (BASE, PROD, BACKUP, LARGER)
+    files = [yaml.safe_load(f.read_text(encoding="utf-8"))["services"] for f in chosen]
     names = set().union(*(f.keys() for f in files))
     return {name: {k: v for f in files for k, v in f.get(name, {}).items()} for name in names}
 
@@ -45,13 +48,14 @@ def test_every_service_has_a_memory_limit():
     assert missing == []
 
 
-def test_the_whole_stack_fits_in_the_vm():
-    services = _merged_services()
+@pytest.mark.parametrize("machine", MEMORY_BUDGET_BYTES)
+def test_the_whole_stack_fits_in_the_vm(machine: int):
+    services = _merged_services(machine)
     # `migrate` esce prima che partano app e worker: usa la memoria che sara' loro.
     migrate = _bytes(_memory_limit(services.pop("migrate")))
     assert migrate <= _bytes(_memory_limit(services["app"]))
     total = sum(_bytes(_memory_limit(service)) for service in services.values())
-    assert total <= MEMORY_BUDGET_BYTES, f"{total / 1024**3:.1f} GB su {MEMORY_BUDGET_BYTES / 1024**3:.0f}"
+    assert total <= MEMORY_BUDGET_BYTES[machine], f"{total / 1024**3:.1f} GB su {machine}"
 
 
 @pytest.mark.parametrize("name", ["postgres", "neo4j", "docling", "prosimos", "migrate", "worker", "egress", "file-reader", "app"])
@@ -134,11 +138,32 @@ def test_the_file_reader_takes_the_largest_event_log():
     assert LARGE_FILE_BYTES >= max(limits.workbook for limits in _BY_MACHINE.values())
 
 
-def test_the_file_reader_has_room_for_one_reading():
+@pytest.mark.parametrize("machine", MEMORY_BUDGET_BYTES)
+def test_the_file_reader_has_room_for_one_reading(machine: int):
     from backend.workspace_services.evidence.confined import MEMORY_BYTES
 
     service_and_file = 160 * 1024**2
-    assert _bytes(_memory_limit(_merged_services()["file-reader"])) >= service_and_file + max(MEMORY_BYTES.values())
+    reader = _merged_services(machine)["file-reader"]
+    large = int(reader.get("environment", {}).get("DELIR_READER_LARGE_MB", 0)) * 1024**2
+    assert _bytes(_memory_limit(reader)) >= service_and_file + max(large, *MEMORY_BYTES.values())
+
+
+def test_the_larger_machine_only_adds_memory():
+    """Chi passa a 32 GB non cambia altro: stessi servizi, reti, privilegi e segreti."""
+    larger = yaml.safe_load(LARGER.read_text(encoding="utf-8"))
+    assert set(larger) == {"services"}
+    for name, service in larger["services"].items():
+        assert set(service) <= {"environment", "deploy"}, name
+    assert {key for service in larger["services"].values() for key in service.get("environment", {})} == {
+        "DELIR_READER_LARGE_MB", "MACHINE_MEMORY_GB"
+    }
+
+
+def test_the_app_knows_its_machine():
+    from backend.settings import Settings
+
+    assert Settings.model_validate({"machine_memory_gb": "32"}).machine_memory_gb == 32
+    assert Settings.model_fields["machine_memory_gb"].default == 16
 
 
 @pytest.mark.parametrize("name", sorted(_merged_services()))

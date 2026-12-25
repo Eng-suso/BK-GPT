@@ -25,6 +25,7 @@ FORMAT = "xlsx"
 #: Il contenuto di un foglio pesa dieci volte il file: e' XML compresso.
 MAX_OPENED_BYTES = 2 * 1024 * 1024 * 1024
 NO_TABLE = "Il file Excel non ha fogli con una tabella: servono un'intestazione, almeno due colonne e una riga di dati."
+TOO_MANY_CELLS = "Il file Excel ha troppe celle da leggere: salva il foglio in CSV e caricalo così, oppure togli le colonne che non servono."
 _BROKEN = "Il file Excel non può essere letto: aprilo in Excel e salvalo di nuovo come .xlsx."
 _LETTERS = 26
 

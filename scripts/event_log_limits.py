@@ -151,8 +151,8 @@ def write_xlsx(out: io.BufferedWriter, header: list[str], rows: Iterable[Row], s
             sheet.write(b"</sheetData></worksheet>")
         with book.open("xl/sharedStrings.xml", "w", force_zip64=True) as shared:
             shared.write(f"<sst {main}>".encode())
-            for block in itertools.batched(texts, 10_000):
-                shared.write("".join([f"<si><t>{escape(text)}</t></si>" for text in block]).encode())
+            for many in itertools.batched(texts, 10_000):
+                shared.write("".join([f"<si><t>{escape(text)}</t></si>" for text in many]).encode())
             shared.write(b"</sst>")
 
 

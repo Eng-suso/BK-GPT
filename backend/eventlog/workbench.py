@@ -1,4 +1,4 @@
-"""Dove si leggono e si calcolano gli event log grandi: un processo a parte, uno solo.
+"""Dove si leggono e si calcolano gli event log grandi: un processo a parte.
 
 Un export da un milione di righe occupa oltre un gigabyte e una decina di secondi di
 calcolo. Dentro il server terrebbe fermi tutti gli altri, e la memoria non tornerebbe
@@ -8,6 +8,7 @@ piu' indietro. Qui invece:
 - il figlio tiene pronto **l'ultimo** log letto: la domanda successiva sullo stesso
   file non lo rilegge;
 - se il figlio muore (memoria finita) il server resta in piedi e lo dice;
+- i log aperti insieme sono uno su 16 GB e due su 32 (``limits.LogLimits.open_logs``);
 - dopo ``IDLE_SECONDS`` senza domande il figlio si chiude e la memoria si libera.
 
 I file sotto ``INLINE_BYTES`` si leggono sul posto: accendere un processo costerebbe
@@ -27,6 +28,7 @@ import itertools
 import multiprocessing
 import os
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
@@ -113,7 +115,6 @@ class _Workbench:
         self._lock = threading.Lock()
         self._pool: ProcessPoolExecutor | None = None
         self._progress: SynchronizedArray | None = None
-        self._tickets = itertools.count(1)
         self._running = 0
         self._closing: threading.Timer | None = None
 
@@ -137,18 +138,14 @@ class _Workbench:
                 self._leave()
         raise AssertionError("l'ultimo tentativo risponde o solleva")
 
-    def ticket(self) -> int:
-        return next(self._tickets)
-
-    def progress(self, ticket: int) -> Progress:
+    def progress(self, ticket: int) -> Progress | None:
+        """``None`` se questo processo sta lavorando ad altro."""
         state = self._progress
         if state is None:
-            return Progress("waiting", 0.0)
+            return None
         with state.get_lock():
             current, stage, share = state[0], int(state[1]), state[2]
-        if current != ticket:
-            return Progress("waiting", 0.0)
-        return Progress(_STAGES[stage][0], share)
+        return Progress(_STAGES[stage][0], share) if current == ticket else None
 
     def close(self) -> None:
         with self._lock:
@@ -193,21 +190,51 @@ class _Workbench:
         pool.shutdown(wait=False, cancel_futures=True)
 
 
-_workbench = _Workbench()
+class _Benches:
+    """I processi dei log grandi. Un log torna sempre nel processo che lo ha gia' letto.
+
+    Con un processo solo due consulenti su due log grandi se lo toglierebbero a ogni schermata, e ognuno
+    aspetterebbe la rilettura del suo.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._benches = [_Workbench() for _ in range(limits.current().open_logs)]
+        #: Per ogni processo il log che gli e' stato dato per ultimo, dal processo usato meno di recente.
+        self._logs: OrderedDict[int, tuple[str, str, str | None] | None] = OrderedDict.fromkeys(range(len(self._benches)))
+
+    def of(self, file: LogFile) -> _Workbench:
+        wanted = (file.name, file.content_hash, file.sheet)
+        with self._lock:
+            position = next((at for at, held in self._logs.items() if held == wanted), next(iter(self._logs)))
+            self._logs[position] = wanted
+            self._logs.move_to_end(position)
+        return self._benches[position]
+
+    def progress(self, ticket: int) -> Progress:
+        return next((found for bench in self._benches if (found := bench.progress(ticket))), Progress("waiting", 0.0))
+
+    def close(self) -> None:
+        for bench in self._benches:
+            bench.close()
+
+
+_benches = _Benches()
+_tickets = itertools.count(1)
 
 
 def ticket() -> int:
     """Il numero con cui seguire l'avanzamento di un lavoro (``run`` e ``progress``)."""
-    return _workbench.ticket()
+    return next(_tickets)
 
 
 def progress(number: int) -> Progress:
-    return _workbench.progress(number)
+    return _benches.progress(number)
 
 
 def close() -> None:
-    """Chiude il processo dei log grandi, se c'e'."""
-    _workbench.close()
+    """Chiude i processi dei log grandi, se ci sono."""
+    _benches.close()
 
 
 def run[T](
@@ -225,7 +252,7 @@ def run[T](
     """
     if not is_large(file.name, file.byte_size):
         return work(_prepare(file, mapping), **kwargs)
-    return _workbench.run(file, mapping, work, kwargs, follow or ticket())
+    return _benches.of(file).run(file, mapping, work, kwargs, follow or ticket())
 
 
 def _prepare(file: LogFile, mapping: ColumnMapping | None) -> Prepared:

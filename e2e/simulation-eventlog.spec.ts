@@ -39,7 +39,7 @@ const MAPPING = {
   timestamps: { pattern: null, timezone: "Europe/Rome" }, numbers: { decimal: ".", thousands: "" },
 };
 const LOG = {
-  id: "elog_e2e", process_id: "eventlog-process", name: "sap-export.csv", format: "csv", delimiter: ";", byte_size: 512, content_hash: "abc", row_count: 9,
+  id: "elog_e2e", process_id: "eventlog-process", name: "sap-export.csv", format: "csv", delimiter: ";", byte_size: 512, stored_size: 512, content_hash: "abc", row_count: 9,
   columns: COLUMNS, status: "uploaded", mapping: null, template: null, created_at: "2026-10-07T10:00:00Z", mapped_at: null,
 };
 const ANALYSIS = {

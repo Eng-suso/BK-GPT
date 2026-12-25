@@ -26,6 +26,8 @@ class LogLimits:
     objects: int
     linked: int
     events: int
+    #: Quanti log grandi restano aperti insieme, ognuno nel suo processo.
+    open_logs: int
 
     def of(self, filename: str) -> int:
         name = filename.lower()
@@ -43,8 +45,8 @@ class LogLimits:
 
 #: Per memoria della macchina, in GB (``settings.machine_memory_gb``).
 _BY_MACHINE: dict[int, LogLimits] = {
-    16: LogLimits(table=200 * MB, xes=200 * MB, workbook=25 * MB, objects=200 * MB, linked=200 * MB, events=1_600_000),
-    32: LogLimits(table=1024 * MB, xes=1024 * MB, workbook=100 * MB, objects=200 * MB, linked=200 * MB, events=4_000_000),
+    16: LogLimits(table=200 * MB, xes=200 * MB, workbook=25 * MB, objects=200 * MB, linked=200 * MB, events=1_600_000, open_logs=1),
+    32: LogLimits(table=1024 * MB, xes=1024 * MB, workbook=100 * MB, objects=200 * MB, linked=200 * MB, events=4_000_000, open_logs=2),
 }
 
 

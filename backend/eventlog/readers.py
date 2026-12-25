@@ -333,7 +333,9 @@ def read_uploaded_table(
             filename=filename, delimiter=delimiter, sheet=sheet, compact="zstd" if isinstance(content, Compact) else None,
         )
     except SourceUnreadable as exc:
-        raise EventLogFileError(str(exc)) from exc
+        # Un foglio si apre intero, un CSV si scorre: lo stesso contenuto passa.
+        too_many = workbook.is_workbook(filename) and str(exc) == confined.TOO_COMPLEX
+        raise EventLogFileError(workbook.TOO_MANY_CELLS if too_many else str(exc)) from exc
     about = next(answer)
     if _objects_in(filename) is None:
         header: list[str] = []
@@ -376,5 +378,5 @@ def uploaded_sheets(content: bytes, rows: int) -> list[SheetHead]:
     try:
         found = list(confined.read(task, content, rows=str(rows)))
     except SourceUnreadable as exc:
-        raise EventLogFileError(str(exc)) from exc
+        raise EventLogFileError(workbook.TOO_MANY_CELLS if str(exc) == confined.TOO_COMPLEX else str(exc)) from exc
     return [SheetHead(one["sheet"], tuple(one["header"]), tuple(map(tuple, one["rows"]))) for one in found]

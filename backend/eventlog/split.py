@@ -160,8 +160,8 @@ def cut_out(
                 rows += 1
         text.flush()
         out.seek(0)
-        part = compacted(out)
-    return Part(part, "csv", delimiter, rows, _sketch(log, cases, detail))
+        rewritten = compacted(out)
+    return Part(rewritten, "csv", delimiter, rows, _sketch(log, cases, detail))
 
 
 def _only(log: Ocel, case_type: str, cases: set[str]) -> Ocel:

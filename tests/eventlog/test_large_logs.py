@@ -147,6 +147,24 @@ def test_one_analysis_at_a_time_and_a_silent_one_can_be_restarted(client, large,
     assert client.post(url, json={"mapping": MAPPING}, headers=headers).status_code == 202
 
 
+def test_two_consultants_on_two_large_logs_do_not_reread_them(large, monkeypatch):
+    monkeypatch.setitem(limits._BY_MACHINE, 16, replace(limits.current(), open_logs=2))
+    benches = workbench._Benches()
+    monkeypatch.setattr(workbench, "_benches", benches)
+    reads: dict[str, list[int]] = {"a": [], "b": [], "c": []}
+    files = {name: replace(_file(CSV * (n + 1), reads[name]), delimiter=";") for n, name in enumerate(reads)}
+    try:
+        for name in "abab":
+            workbench.run(files[name], None, questions.preview)
+        assert {name: len(found) for name, found in reads.items()} == {"a": 1, "b": 1, "c": 0}
+        # Il terzo prende il posto di quello usato meno di recente, e l'altro resta aperto.
+        for name in "cbc":
+            workbench.run(files[name], None, questions.preview)
+        assert {name: len(found) for name, found in reads.items()} == {"a": 1, "b": 1, "c": 1}
+    finally:
+        benches.close()
+
+
 def test_an_analysis_given_up_never_overwrites_the_one_that_replaced_it(client, large, monkeypatch):
     headers = _tenant()
     log_id = _upload(client, headers, _process(client, headers)).json()["id"]

@@ -8,8 +8,10 @@ della risposta intera e i suoi valori leggibili. Una milestone che promette la s
     uv run python -m scripts.case_baseline check docs/vpt/bench-oc/bpic2017.json     # esce con 1 se cambia qualcosa
 
 Il file del log si cerca nella cache dei dataset (`scripts/fetch_datasets.py`) e se ne controlla l'MD5.
-Tempi e memoria sono di quella macchina e non si confrontano; con ``--workers`` maggiore di 1 i motori
-girano insieme e i tempi di ognuno sono piu' alti.
+La configurazione puo' dire anche che cosa contiene (``expected``, dalla scheda pubblicata del dataset) e
+quanta memoria e quanti secondi si possono usare (``budget``): ``check`` esce con 1 anche se non tornano. I tempi
+esatti sono di quella macchina e non si confrontano; con ``--workers`` maggiore di 1 i motori girano insieme e i
+tempi di ognuno sono piu' alti.
 """
 
 from __future__ import annotations
@@ -32,15 +34,16 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import fields, is_dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO, cast
 
 from backend.eventlog import questions
 from backend.eventlog.amounts import Tolerance
+from backend.eventlog.compact import compacted
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.documents import DocumentKind
 from backend.eventlog.drawing import draw
 from backend.eventlog.mapping import ColumnMapping, apply_mapping
-from backend.eventlog.readers import read_table
+from backend.eventlog.readers import stream_table
 from backend.eventlog.rules import Rule
 from backend.eventlog.workbench import Prepared
 from backend.simulation.parameter_proposals import week_windows
@@ -196,12 +199,15 @@ def log_file(config: Config) -> Path:
 def measure(config: Config, *, workers: int = 1) -> dict[str, Any]:
     global _prepared, _config
     path = log_file(config)
-    payload = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
     seconds: dict[str, float] = {}
     began = time.perf_counter()
-    table = read_table(path.name.removesuffix(".gz"), payload)
+    # Come un caricamento: compresso senza perdere niente, e letto da li'.
+    with gzip.open(path) if path.suffix == ".gz" else path.open("rb") as source:
+        kept = compacted(cast(BinaryIO, source))
+    seconds["compress"] = round(time.perf_counter() - began, 2)
+    began = time.perf_counter()
+    table = stream_table(path.name.removesuffix(".gz"), kept).table()
     seconds["read"] = round(time.perf_counter() - began, 2)
-    del payload
     began = time.perf_counter()
     mapping = ColumnMapping.model_validate(config["mapping"])
     log, quality = apply_mapping(table, mapping, source_name=path.name)
@@ -220,8 +226,27 @@ def measure(config: Config, *, workers: int = 1) -> dict[str, Any]:
             found = list(pool.map(_answer, names))
     return {
         "answers": {name: answer for name, answer, _ in found},
+        "file": {"bytes": kept.byte_size, "sha256": kept.content_hash, "stored_bytes": len(kept.data)},
+        "content": {
+            "rows": quality.rows_read, "events": quality.events, "cases": quality.cases,
+            "activities": quality.activities, "resources": quality.resources,
+        },
         "run": _about(workers) | {"seconds": seconds | {name: took for name, _, took in found}},
     }
+
+
+def outside(config: Config, now: dict[str, Any]) -> list[str]:
+    """Che cosa non torna con il contenuto pubblicato del dataset, o supera memoria e tempi ammessi."""
+    budget, seconds = config.get("budget", {}), now["run"]["seconds"]
+    found = [
+        f"{name}: {now['content'][name]} invece di {wanted}"
+        for name, wanted in config.get("expected", {}).items() if now["content"][name] != wanted
+    ]
+    if (peak := now["run"]["peak_mb"]) > budget.get("peak_mb", peak):
+        found.append(f"memoria: {peak} MB, ammessi {budget['peak_mb']}")
+    if (total := round(sum(seconds.values()))) > budget.get("seconds", total):
+        found.append(f"tempo: {total} s, ammessi {budget['seconds']}")
+    return found
 
 
 def _about(workers: int) -> dict[str, Any]:
@@ -267,12 +292,19 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args()
     result = args.config.with_suffix(".result.json")
-    now = measure(json.loads(args.config.read_text(encoding="utf-8")), workers=args.workers)
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    now = measure(config, workers=args.workers)
     print(json.dumps(now["run"], ensure_ascii=False))
+    wrong = outside(config, now)
     if args.command == "freeze":
+        if wrong:
+            raise SystemExit("\n".join(wrong))
         result.write_text(json.dumps(now, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         return 0
-    changed = differences(json.loads(result.read_text(encoding="utf-8"))["answers"], now["answers"])
+    before = json.loads(result.read_text(encoding="utf-8"))
+    changed = differences(before["answers"], now["answers"]) + wrong
+    if before["file"] | {"stored_bytes": 0} != now["file"] | {"stored_bytes": 0}:
+        changed.append("file: il contenuto letto non e' lo stesso")
     print("\n".join(changed) or f"{len(now['answers'])} motori: stesse risposte")
     return int(bool(changed))
 

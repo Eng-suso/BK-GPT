@@ -6,6 +6,7 @@
   "format": "csv",
   "delimiter": ";",
   "byte_size": 382675,
+  "stored_size": 41264,
   "content_hash": "abc",
   "row_count": 3861,
   "columns": [
@@ -125,6 +126,7 @@
    "format": "csv",
    "delimiter": ";",
    "byte_size": 382675,
+   "stored_size": 41264,
    "content_hash": "abc",
    "row_count": 3861,
    "columns": [

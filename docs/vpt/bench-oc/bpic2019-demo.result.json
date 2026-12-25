@@ -3579,28 +3579,41 @@
    }
   }
  },
+ "file": {
+  "bytes": 2346164,
+  "sha256": "c18f607821412947384427f662123831a6c0cf40f00f94eb963d79359869904a",
+  "stored_bytes": 166609
+ },
+ "content": {
+  "rows": 19476,
+  "events": 19476,
+  "cases": 3427,
+  "activities": 20,
+  "resources": 83
+ },
  "run": {
-  "commit": "ae33cf6648033579571f2b68115315a589fae58c",
+  "commit": "cd00faa32a06141ed8c5135223b44dd20ad82342",
   "engine_changes": true,
-  "ran_at": "2026-12-25T08:59:32+00:00",
+  "ran_at": "2026-12-25T09:25:39+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
-  "workers": 4,
-  "peak_mb": 220,
+  "workers": 1,
+  "peak_mb": 227,
   "seconds": {
+   "compress": 0.01,
    "read": 0.05,
-   "map": 0.21,
+   "map": 0.17,
    "mapping": 0.0,
-   "kpi": 0.09,
-   "comparisons": 0.08,
-   "timings": 0.04,
-   "diagnostics": 0.13,
-   "documents": 0.11,
-   "rules": 0.12,
+   "kpi": 0.08,
+   "comparisons": 0.06,
+   "timings": 0.03,
+   "diagnostics": 0.12,
+   "documents": 0.3,
+   "rules": 0.11,
    "codes": 0.04,
-   "groups": 0.6,
-   "drawing": 0.78
+   "groups": 0.96,
+   "drawing": 0.77
   }
  }
 }
