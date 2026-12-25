@@ -94,3 +94,30 @@ event log ─ seen_objects.py ─► comparison.py ◄── model.py (ricompost
 - **I dati si contano, non si interpretano.** Un legame conta se il file lo scrive, o se due codici soli stanno nella stessa riga. «Più di uno» mai visto
   si dice, ma non è una contraddizione.
 - I nomi del cliente restano in Postgres: a Neo4j non arrivano né i fatti né le scelte tolte.
+
+## 6. Un ciclo di vita per tipo di oggetto (OC-M5)
+
+```
+log a oggetti ─► seen_from (il mapping con quel tipo come caso) ─► apply_mapping ─► sketch, draw ─► BPMN del tipo
+                                                                       └─► eventi, oggetti per evento, percorsi distinti ─► attività condivise
+```
+
+**Che cosa si è confrontato.**
+
+| Approccio | Che cosa dà | Che cosa manca | Uso in DeliR |
+| --- | --- | --- | --- |
+| [Object-Centric Directly-Follows Graph](https://arxiv.org/abs/2010.02047) | per tipo: attività, passaggi, inizi e fini | non dice che cosa è scelta e che cosa è parallelo | i conteggi: sono uguali a quelli di PM4Py |
+| [Object-Centric Petri Net](https://arxiv.org/abs/2010.02047) | una rete per tipo, unite sulle attività con lo stesso nome; archi variabili per «più oggetti insieme» | la rete unita non ha una forma BPMN | la struttura: un disegno per tipo, le attività condivise come punti di sincronizzazione |
+| [Multiple Viewpoint Models](https://arxiv.org/abs/2001.02562) | da un punto di vista, un log classico | un punto di vista alla volta perde eventi o li ripete | la vista di ogni tipo; ciò che si perde è contato |
+| Inductive Miner per tipo (è ciò che usa PM4Py per la rete a oggetti) | blocchi sempre corretti | disegni poco precisi quando i percorsi sono molti | resta uno dei metodi provati dal disegno bilanciato (`balance.py`) |
+
+**Decisioni.**
+
+- **Il ciclo di vita di un tipo è, per definizione, il log aperto da quel tipo.** Stesse esclusioni, stesso disegno, stessi numeri. Nessun secondo motore.
+- **Nessun BPMN unico.** Ordini, articoli e pacchi in un disegno solo ripetono eventi, ne perdono o inventano un ordine. L'attività condivisa sta nel
+  disegno di ogni tipo, e da lì si passa a quello degli altri. L'ordine fra cicli di vita diversi non si disegna, perché i dati non lo dicono.
+- **Un ciclo di vita diventa un processo** con il suo BPMN e i soli eventi dei suoi oggetti. Il processo ricorda di quale oggetto è, anche se poi il
+  consulente cambia l'oggetto da analizzare.
+- **Il disegno ha un tempo massimo.** Con casi da migliaia di passi i ritocchi si fermano prima (`_TOUCH_UP_EVENTS`).
+- **I passi che si saltano sempre insieme** sono un pezzo facoltativo solo (`skipped.py`).
+- Un oggetto aggiunto da una colonna a un file che dichiara i suoi oggetti non ha un ciclo di vita, e la schermata lo dice.

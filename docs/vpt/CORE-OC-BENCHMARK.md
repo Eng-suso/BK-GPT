@@ -197,7 +197,77 @@ La seconda riga aspetta: il progetto OpenAI ha raggiunto il limite di spesa. Con
 - **Tempo e memoria**: 1,59 milioni di eventi generati con le dimensioni di BPI 2019 e tre tipi di oggetto, contati in 4,3 s con 221 MB in più. Il
   conteggio resta pronto: una correzione al modello non rilegge il file.
 
-## 9. Limiti
+## 9. OC-M5: un ciclo di vita per tipo di oggetto
+
+`scripts/lifecycle_reference.py` misura i disegni di DeliR e quelli pubblicati con gli stessi programmi, che stanno fuori dal prodotto: PM4Py 2.7.23.18 e
+ocpa 1.3.4. Risultati in `bench-oc/lifecycles.json`: solo conteggi e punteggi, nessun evento.
+
+**Conteggi uguali a PM4Py.** Attività, inizi, fini e passaggi di ogni tipo, contro l'object-centric directly-follows graph.
+
+| Log | Numeri confrontati | Differenze |
+| --- | ---: | ---: |
+| Procure-to-Pay | 74 | 0 |
+| Order Management | 284 | 0 |
+| Camunda Modeler | 2.200 | 0 |
+
+Nel log di Camunda 61.242 eventi su 134.883 condividono l'istante con altri. I due programmi ricevono lo stesso ordine, quello del file: con ordini
+diversi cambiano i passaggi, non le attività.
+
+**Sincronizzazione, convergenza, divergenza.** 88 numeri uguali a quelli di `ocel_reference.py` sui tre log, nessuna differenza.
+
+**Qualità per tipo.** Media armonica di fitness e precision, dagli allineamenti di PM4Py. Fino a 200 oggetti per tipo, 30 per i tre tipi più lunghi di
+Camunda. «Inductive» è l'algoritmo che PM4Py usa per la rete a oggetti; «filtrato» scarta il 20% di rumore.
+
+| Log | Tipo | DeliR | Inductive | Inductive filtrato | Oggetti misurati |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Procure-to-Pay | goods receipt | 0,927 | 0,731 | 0,810 | 200 |
+| Procure-to-Pay | invoice receipt | 0,972 | 0,875 | 0,875 | 200 |
+| Procure-to-Pay | material | 1,000 | 1,000 | 1,000 | 200 |
+| Procure-to-Pay | payment | 1,000 | 1,000 | 1,000 | 200 |
+| Procure-to-Pay | purchase_order | 0,979 | 0,979 | 0,979 | 200 |
+| Procure-to-Pay | purchase_requisition | 1,000 | 1,000 | 1,000 | 200 |
+| Procure-to-Pay | quotation | 0,979 | 0,979 | 0,987 | 200 |
+| **Procure-to-Pay** | **media** | **0,980** | **0,938** | **0,950** | |
+| Order Management | orders | 1,000 | 1,000 | 1,000 | 200 |
+| Order Management | items | 0,972 | 0,598 | 0,614 | 200 |
+| Order Management | packages | 0,999 | 0,999 | 0,999 | 200 |
+| **Order Management** | **media** | **0,990** | **0,865** | **0,871** | |
+| Camunda Modeler | commit | 0,991 | 0,838 | 0,838 | 200 |
+| Camunda Modeler | external_issue | 0,984 | 0,649 | 0,739 | 200 |
+| Camunda Modeler | issue_type | 0,903 | 0,537 | 0,895 | 4 |
+| Camunda Modeler | project | 1,000 | 1,000 | 1,000 | 1 |
+| Camunda Modeler | pull_request | 0,871 | 0,070 | 0,135 | 12 |
+| Camunda Modeler | release | 1,000 | 1,000 | 1,000 | 122 |
+| Camunda Modeler | team | 0,796 | 0,796 | 0,856 | 2 |
+| **Camunda Modeler** | **media** | **0,935** | **0,698** | **0,780** | |
+
+In media DeliR è avanti su tutti e tre i log. **Dove perde**: «quotation» di 0,008 e «team» di 0,060, contro il filtrato.
+
+**Non misurati**, e fuori dalla media: «customers», «products» ed «employees», con percorsi oltre i 60 passi; «issue» e «user», dove il programma
+pubblicato allinea 1 e 7 oggetti su 30 nel tempo dato e non finisce la precision delle sue reti.
+
+**Rete intera.** Fitness e precision a oggetti (Adams e van der Aalst, 2021), calcolate da ocpa sui primi eventi del log.
+
+| Log, tipi | Eventi | DeliR | Inductive | Inductive filtrato |
+| --- | ---: | ---: | ---: | ---: |
+| Procure-to-Pay, tutti i sei | 40 | 0,954 | 0,954 | 0,954 |
+| Order Management, orders + items + packages | 40 | 0,722 | 0,725 | 0,725 |
+| Order Management, orders + items | 50 | 0,701 | 0,520 | 0,520 |
+
+ocpa fonde gli stati con gli stessi gettoni e tiene il primo che trova: il numero dipende dall'ordine, che lo script tiene fisso. Oltre 70.000 stati
+rinuncia, e quella prova non si conta: per questo le finestre sono corte. Con 40 eventi i metodi quasi non si distinguono; su Order Management DeliR
+perde di 0,003.
+
+**Che cosa ha trovato la misura.** Il disegno di «pull_request» cominciava con un passo che solo il 19% dei casi fa per primo. La precision non guarda
+più un caso da dove esce dal disegno, quindi tagliare l'inizio la faceva salire. Ora un disegno che non ammette l'inizio più frequente non si sceglie:
+quel tipo passa da 0 a 0,871 e gli altri disegni non cambiano.
+
+**Regressione.** 10 motori con le stesse risposte su BPI 2017, BPI 2019 intero e l'estratto.
+
+**Tempo.** Vista d'insieme con il file da riaprire: 14,5 s e 525 MB con 150.283 eventi (156,6 MB, limite 60 s). Un disegno: sotto i 3 s per quasi tutti i
+tipi; 25 s per «issue», uno o due minuti per «products», «pull_request» e «user», che hanno percorsi lunghi e quasi tutti diversi. Poi la risposta resta pronta.
+
+## 10. Limiti
 
 - La baseline fissa le risposte, non dice che siano giuste. Quelle verificate con un calcolo indipendente sono in `bench-bpic2019/`,
   `bench-storico/` e `tests/eventlog/pm4py_reference.json`.
@@ -206,4 +276,6 @@ La seconda riga aspetta: il progetto OpenAI ha raggiunto il limite di spesa. Con
 - Una riga di totale o di appunti sotto la tabella di un foglio entra fra i dati: se ha un testo nella colonna del codice, diventa un oggetto senza date.
 - I legami si cercano fra colonne di una cella, un codice. Un codice dentro un testo libero («vedi ordine 45») non si riconosce: OC-M4 non l'ha affrontato, resta aperto.
 - Due nomi in lingue diverse («ordine» e «Order») non si abbinano da soli: li abbina il consulente, dalla scheda dell'oggetto.
+- La precision, quella pubblicata e quella con cui DeliR sceglie, conta un caso solo finché segue il disegno.
+- La qualità dei disegni con percorsi molto lunghi non è misurata: i programmi pubblicati non finiscono. Sono cinque tipi su ventidue.
 - Tabelle collegate provate fino a 203 MB e 760.000 eventi; oltre non è misurato.

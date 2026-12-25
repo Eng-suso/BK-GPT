@@ -29,6 +29,22 @@ def started_by_event(step: ProcessStep) -> bool:
     return step.type == "event_subprocess" or bool(step.compensates_step_id)
 
 
+def _off_the_flow(step: ProcessStep, passed: set[str]) -> bool:
+    """Un passaggio che nessun flusso del piano attraversa, perche' parte da un evento.
+
+    Una compensazione sta fuori dal flusso (OMG BPMN 2.0, 10.6). Se pero' un flusso ci passa («se disdice si
+    rimborsa, poi si chiude») chi racconta la svolge li': e' un passaggio come gli altri, e metterla a fianco
+    perderebbe la strada che la raggiunge e quella che ne esce.
+    """
+    return started_by_event(step) and (step.type == "event_subprocess" or step.id not in passed)
+
+
+def passed_through(process: ProcessUnderstanding) -> set[str]:
+    """Gli elementi in cui un flusso entra e da cui un flusso esce."""
+    drawn = [edge for edge in process.flow_edges if edge.kind == "sequence"]
+    return {edge.source_id for edge in drawn} & {edge.target_id for edge in drawn}
+
+
 def plan_is_a_graph(process: ProcessUnderstanding) -> bool:
     """Il piano collega ogni suo elemento con i flussi, e ha un inizio e una fine.
 
@@ -55,7 +71,8 @@ def plan_is_a_graph(process: ProcessUnderstanding) -> bool:
         return False
     if not any(event.type == "end" for event in process.events):
         return False
-    on_flow = [step.id for step in process.steps if not started_by_event(step)]
+    passed = passed_through(process)
+    on_flow = [step.id for step in process.steps if not _off_the_flow(step, passed)]
     nodes = set(on_flow) | {event.id for event in process.events} | {
         decision.id for decision in process.decisions
     }
@@ -63,9 +80,7 @@ def plan_is_a_graph(process: ProcessUnderstanding) -> bool:
         return False
     # Ogni passaggio ha da dove arrivare e dove andare: un passaggio appeso e'
     # un piano da ricucire, non un grafo da copiare.
-    sources = {edge.source_id for edge in process.flow_edges if edge.kind == "sequence"}
-    targets = {edge.target_id for edge in process.flow_edges if edge.kind == "sequence"}
-    return all(step_id in sources and step_id in targets for step_id in on_flow)
+    return passed.issuperset(on_flow)
 
 
 def compile_graph(
@@ -117,8 +132,9 @@ def compile_graph(
     shaped = process.has_structure
     performers = process.actors if shaped else []
     decisions = {decision.id for decision in process.decisions}
+    passed = passed_through(process)
     for step in process.steps:
-        if started_by_event(step):
+        if _off_the_flow(step, passed):
             continue
         node = BPMNFlowNode(
             id=xml_id(step.id, "Task", used_ids),

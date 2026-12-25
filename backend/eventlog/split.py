@@ -145,7 +145,7 @@ def cut_out(
             raise UnknownChoice(f"Nelle colonne scelte non c'è il gruppo «{value}».")
     if table.linked is not None:
         part = _only(table.linked.source, mapping.case_type(), cases)
-        return Part(compacted(write(part, "json").content), "ocel-json", None, len(part.events), _sketch(log, cases, detail))
+        return Part(compacted(write(part, "json").content), "ocel-json", None, len(part.events), sketch(log, cases, detail))
     delimiter = table.delimiter or ","
     positions = [table.header.index(name) for name in mapping.case_id]
     rows = 0
@@ -162,7 +162,7 @@ def cut_out(
         text.flush()
         out.seek(0)
         rewritten = compacted(out)
-    return Part(rewritten, "csv", delimiter, rows, _sketch(log, cases, detail))
+    return Part(rewritten, "csv", delimiter, rows, sketch(log, cases, detail))
 
 
 def _only(log: Ocel, case_type: str, cases: set[str]) -> Ocel:
@@ -194,10 +194,10 @@ def _big_enough(values: Iterable[str]) -> list[str]:
 def _group(log: EventLog, value: str | None, cases: Iterable[str], detail: Detail) -> Group:
     inside = list(cases)
     by_case = log.cases()
-    return Group(value, len(inside), sum(len(by_case[case]) for case in inside), _sketch(log, inside, detail))
+    return Group(value, len(inside), sum(len(by_case[case]) for case in inside), sketch(log, inside, detail))
 
 
-def _sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
+def sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
     paths = log.paths()
     inside = Counter(tuple(paths[case]) for case in cases)
     variants: Counter[tuple[str, ...]] = Counter()

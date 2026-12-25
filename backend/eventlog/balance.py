@@ -10,7 +10,8 @@ piu' alta fra copertura e precision. La copertura e' la media di due quote:
 - **casi seguiti per intero**: senza, un giro che fa meta' dei casi si potrebbe togliere, perche' a ogni
   caso costa poche correzioni; per chi legge, meta' dei casi normali sarebbero deviazioni.
 
-La precision dice quanto di cio' che il disegno permette succede davvero (``Paths.precision``).
+La precision dice quanto di cio' che il disegno permette succede davvero (``Paths.precision``). Un disegno che non
+comincia come cominciano piu' spesso i casi non si sceglie.
 
 Il migliore si ritocca poi un pezzo alla volta (``touch_up``), finche' la misura sale. Alla fine i rami paralleli
 che quasi sempre si fanno nello stesso ordine tornano in fila (``ordered``).
@@ -27,6 +28,7 @@ from backend.eventlog.alignment import Corrections
 from backend.eventlog.discovery import Block, Variants, discover, tidy
 from backend.eventlog.ordered import in_usual_order
 from backend.eventlog.paths import Paths
+from backend.eventlog.skipped import skipped_together
 from backend.eventlog.touch_up import recounted, touch_ups
 
 #: Un passo entra se compare almeno in questa quota di casi.
@@ -39,6 +41,8 @@ _FIRST_CASES, _FINAL_CASES, _FINALISTS = 300, 2_000, 5
 _FIRST_EVENTS = 5_000
 #: Un ritocco si tiene se migliora la misura almeno di tanto, e quanti se ne provano in tutto.
 _WORTH, _TOUCH_UPS = 0.001, 1_500
+#: Ogni ritocco rilegge i casi di prova: con casi da migliaia di passi se ne provano meno, o non finirebbe mai.
+_TOUCH_UP_EVENTS = 2_500_000
 #: Situazioni guardate per ogni caso di prova, e quante se ne seguono dopo.
 _PATIENCE, _THEN_ONLY = 300, 10
 
@@ -54,7 +58,7 @@ def discover_balanced(variants: Variants) -> Block:
     sample = _sample(log, _FINAL_CASES)
     length = sum(len(trace) * times for trace, times in log.items()) / log.total()
     first = _sample(log, max(100, min(_FIRST_CASES, int(_FIRST_EVENTS / max(length, 1)))))
-    tried: dict[Block, tuple[frozenset[str], int, float]] = {}
+    tried: dict[Block, tuple[frozenset[str], int, float, bool]] = {}
     for kept in dict.fromkeys(
         frozenset(step for step in ordered if having[step] >= share * log.total()) or frozenset(ordered[:1])
         for share in _STEP_SHARES
@@ -62,14 +66,16 @@ def discover_balanced(variants: Variants) -> Block:
         visible = only(sample, kept)
         for method, mine in enumerate(_METHODS):
             for rare in _RARE:
-                tried.setdefault(mine(visible, rare), (kept, method, rare))
+                found = mine(visible, rare)
+                tried.setdefault(found, (kept, method, rare, False))
+                tried.setdefault(skipped_together(found, visible), (kept, method, rare, True))
     scores: dict[Block, float] = {}
     for block in tried:
         leaders = sorted(scores.values(), reverse=True)[:_FINALISTS]
         scores[block] = _trial(block, first, at_least=leaders[-1] if len(leaders) == _FINALISTS else 0.0)
     best = sorted(tried, key=lambda block: -scores[block])[:_FINALISTS]
     # I finalisti si ricavano di nuovo da tutti i casi: e' il disegno che il consulente vedra'.
-    whole = dict.fromkeys(_METHODS[method](only(log, kept), rare) for kept, method, rare in (tried[block] for block in best))
+    whole = dict.fromkeys(_again(only(log, kept), method, rare, together) for kept, method, rare, together in (tried[block] for block in best))
     drawing = max(whole, key=lambda block: _trial(block, sample))
     touched = _touched_up(drawing, first)
     if _trial(touched, sample) <= _trial(drawing, sample):
@@ -77,17 +83,23 @@ def discover_balanced(variants: Variants) -> Block:
     return in_usual_order(recounted(touched, log), log)
 
 
+def _again(log: Counter[tuple[str, ...]], method: int, rare: float, together: bool) -> Block:
+    found = _METHODS[method](log, rare)
+    return skipped_together(found, log) if together else found
+
+
 def _touched_up(block: Block, log: Counter[tuple[str, ...]]) -> Block:
     """Il disegno dopo i ritocchi che, uno dopo l'altro, migliorano la misura."""
     score = _trial(block, log)
     seen = {block}
+    enough = min(_TOUCH_UPS, _TOUCH_UP_EVENTS // max(sum(len(trace) * times for trace, times in log.items()), 1))
     better = True
     while better:
         better = False
         for candidate in map(tidy, touch_ups(block)):
             if candidate in seen or not candidate.steps():
                 continue
-            if len(seen) > _TOUCH_UPS:
+            if len(seen) > enough:
                 return block
             seen.add(candidate)
             found = _trial(candidate, log, at_least=score + _WORTH)
@@ -123,8 +135,10 @@ def _trial(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0
     I casi molto lontani dal disegno si contano per eccesso: cercarne il minimo costerebbe minuti.
     """
     paths = Paths(block)
-    precision = paths.precision(log)
     known = block.steps()
+    if not _starts_as_usual(paths, known, log):
+        return 0.0
+    precision = paths.precision(log)
     shortest = _cost(paths, ())
     covered = 1.0
     if _harmonic(covered, precision) < at_least:
@@ -136,6 +150,18 @@ def _trial(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0
         if _harmonic(max(covered, 0.0), precision) < at_least:
             return 0.0
     return _harmonic(max(covered, 0.0), precision)
+
+
+def _starts_as_usual(paths: Paths, known: Collection[str], log: Counter[tuple[str, ...]]) -> bool:
+    """Se il disegno ammette l'inizio piu' frequente.
+
+    La precision non guarda piu' un caso da dove esce dal disegno: tagliare via l'inizio di quasi tutti la farebbe salire.
+    """
+    starts: Counter[str] = Counter()
+    for trace, times in log.items():
+        if (step := next((step for step in trace if step in known), None)) is not None:
+            starts[step] += times
+    return not starts or paths.can_start(min(starts, key=lambda step: (-starts[step], step)))
 
 
 def _cost(paths: Paths, trace: tuple[str, ...]) -> int:

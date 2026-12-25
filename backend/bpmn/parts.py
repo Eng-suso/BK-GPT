@@ -422,6 +422,7 @@ class _Cut:
             main_success_path=[item for item in plan.main_success_path if item in ids],
             flow_edges=[*self.edges, *(edge for edge in plan.flow_edges if edge.kind != "sequence" and {edge.source_id, edge.target_id} <= ids)],
             loops=[loop for loop in plan.loops if len(loop.repeated_steps) == 1 and loop.repeated_steps[0] in ids],
+            relations=[item for item in plan.relations if {item.source_id, item.target_id} <= ids | {one.id for one in exceptions}],
             actor_relationships=[item for item in plan.actor_relationships if item.actor_id in actors],
             structure=ProcessStructure(
                 roles=[role.model_copy(update={"actor_ids": [a for a in role.actor_ids if a in actors]})

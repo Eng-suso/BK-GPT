@@ -29,7 +29,7 @@ dice che cosa si aggiunge milestone per milestone; un trattino indica che bastan
 | M2 | tre formati, ciclo di vita, stesso istante, doppioni, id mancanti | andata e ritorno OCEL | file ostili: XML con entità, SQLite manomesso, JSON enorme | caricamento e mapping | esempio e vincoli della specifica, PM4Py fuori dal prodotto |
 | M3 | chiavi composte, N:M, conflitti, ambiguità | conferma e rifiuto salvati | id di un'altra azienda | legami da confermare | legami scritti nel file, nascosti al motore |
 | M4 | dichiarato contro osservato, nomi unificati, scelte tolte e rimesse | dalla fonte al concetto, storia e cancellazione | fonti e scelte di un altro cliente, nomi ostili | contraddizioni, correzioni, dati che arrivano dopo | casi con verità a parte (`concept_truth.py`) |
-| M5 | per tipo, sincronizzazioni | disegni salvati | — | desktop e mobile | PM4Py |
+| M5 | conti a mano, dodici log casuali, passi saltati insieme | il ciclo di vita diventa un processo, il caso cambia, più consulenti insieme | log di un altro cliente, nomi ostili nel BPMN | `lifecycles.spec.ts`, desktop e mobile | PM4Py, ocpa, `ocel_reference.py` |
 | M6 | cardinalità, tempo, stati | dalla violazione alla fonte | — | elenco dei casi | SQL |
 | M7 | un evento contato una volta | — | — | tempi per tipo | SQL |
 | M8 | falsi allarmi su dati senza anomalie | — | — | parole: «associato», non «causa» | anomalie note |

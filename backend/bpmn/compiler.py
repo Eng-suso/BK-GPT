@@ -918,7 +918,7 @@ def _add_detached_activities(
     """
     associations: list[BPMNAssociation] = []
     for step in process.steps:
-        if not started_by_event(step):
+        if not started_by_event(step) or step.id in step_node_by_original_id:
             continue
         lane_id = lane_for_step(step, process.actors, actor_lane_map)
         if step.type == "event_subprocess":

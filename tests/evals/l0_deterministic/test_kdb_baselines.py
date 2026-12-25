@@ -75,6 +75,15 @@ def test_senza_sottoprocessi_la_lettura_non_cambia() -> None:
             assert read_model(xml) == parse(xml)
 
 
+def test_un_sottoprocesso_senza_lavoro_dentro_resta_un_passo() -> None:
+    """La gestione che parte da un evento ha dentro solo il suo inizio: aprirla farebbe sparire il passo dal conto."""
+    xml = BOXED.replace(
+        "</process>", '<subProcess id="ev" name="Rispondi al reparto" triggeredByEvent="true"><startEvent id="es"/></subProcess></process>'
+    )
+    names = {node.name for node in read_model(xml).activities}
+    assert names == {"Prepara", "Invia", "Archivia", "Sollecita", "Rispondi al reparto"}
+
+
 @pytest.fixture(scope="module")
 def plan() -> ProcessUnderstanding:
     return ProcessUnderstanding.model_validate_json((PLANS / "facility_gpt_5_6_terra.plan.json").read_text(encoding="utf-8"))
