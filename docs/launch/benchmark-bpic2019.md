@@ -6,7 +6,7 @@ altro programma. **187 valori su 187 coincidono**: 173 letti a schermo, 14 contr
 dell'arrotondamento.
 
 Prova del 22 dicembre 2026. Chiunque può ripeterla: i comandi sono in fondo. Dal 25 dicembre le righe uguali in ogni
-colonna restano nel conto finché il consulente non sceglie di toglierle: per ritrovare questi numeri va scelto «tieni una sola».
+colonna restano nel conto finché il consulente non sceglie di toglierle: per ritrovare questi numeri va scelto «Escludi le copie».
 
 ## Cosa abbiamo fatto
 
