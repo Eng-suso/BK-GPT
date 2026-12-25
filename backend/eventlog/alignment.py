@@ -230,7 +230,8 @@ class Corrections:
         self._steps = frozenset(block.steps())
         self._place = {step: at for at, child in enumerate(self._children) for step in child._steps}
         self._apart = sum(len(child._steps) for child in self._children) == len(self._steps)
-        self._known: dict[Trace, int] = {}
+        #: Il minimo di ogni caso; se il secondo e' falso, il minimo non e' piu' piccolo di cosi'.
+        self._known: dict[Trace, tuple[int, bool]] = {}
         self._estimated = False
 
     @property
@@ -250,35 +251,66 @@ class Corrections:
     def _root(self) -> _Node:
         return _node(self._block)
 
-    def of(self, elements: Trace) -> int:
-        """Passi in piu' e in meno rispetto alla strada del disegno piu' vicina al caso."""
+    def of(self, elements: Trace, *, below: float = inf) -> int:
+        """Passi in piu' e in meno rispetto alla strada del disegno piu' vicina al caso.
+
+        Con ``below`` interessa solo un numero piu' piccolo: se il minimo non lo e', ne torna uno non piu' piccolo di
+        ``below`` e si ferma prima.
+        """
         mine = tuple(step for step in elements if step in self._steps)
-        found = self._known.get(mine)
-        if found is None:
+        others = len(elements) - len(mine)
+        found, sure = self._known.get(mine, (0, False))
+        if not sure and found < below - others:
+            found = self._divided(mine, below - others)
             if len(self._known) >= _MAX_KEPT:
                 self._known.clear()
-            found = self._known[mine] = self._divided(mine)
-        return found + len(elements) - len(mine)
+            self._known[mine] = found, found < below - others
+        return found + others
 
-    def _divided(self, trace: Trace) -> int:
+    def _divided(self, trace: Trace, below: float) -> int:
         if self._block.kind == "choice":
-            return min(child.of(trace) for child in self._children)
+            found = self._children[0].of(trace, below=below)
+            for child in self._children[1:]:
+                found = min(found, child.of(trace, below=min(below, found)))
+            return found
         if self._children and self._apart:
             places = [self._place[step] for step in trace]
             if self._block.kind == "parallel" or places == sorted(places):
-                return sum(
-                    child.of(tuple(step for step, at in zip(trace, places, strict=True) if at == place))
-                    for place, child in enumerate(self._children)
-                )
-        if self._block.kind == "parallel" and (ways := ways_to_share(trace, [child._steps for child in self._children])):
-            return min(sum(child.of(mine) for child, mine in zip(self._children, way, strict=True)) for way in ways)
-        return self._whole(trace)
+                return self._summed([
+                    tuple(step for step, at in zip(trace, places, strict=True) if at == place)
+                    for place in range(len(self._children))
+                ], below)
+        if self._block.kind == "parallel":
+            ways = ways_to_share(trace, [child._steps for child in self._children])
+            if ways is not None:
+                return self._shared(list(ways), below)
+        return self._whole(trace, below)
 
-    def _whole(self, elements: Trace) -> int:
+    def _summed(self, parts: list[Trace], below: float) -> int:
+        found = 0
+        for child, mine in zip(self._children, parts, strict=True):
+            if found >= below:
+                break
+            found += child.of(mine, below=below - found)
+        return found
+
+    def _shared(self, ways: list[list[Trace]], below: float) -> int:
+        """Il minimo fra tutti i modi di dividersi i passi in comune. Prima si guarda se ne basta uno con poche correzioni:
+        gli altri costano tanto, e di solito non servono."""
+        enough = 1.0
+        while True:
+            limit = found = min(enough, below)
+            for way in ways:
+                found = min(found, self._summed(way, found))
+            if found < limit or limit == below:
+                return int(found)
+            enough *= 2
+
+    def _whole(self, elements: Trace, below: float) -> int:
         if self._paths.kept_results() > _MAX_KEPT:
             self._paths = Paths(self._block)
         # Quasi tutti i casi stanno vicino al disegno e si contano in un attimo; per gli altri, tutti i costi.
-        near = self._paths.corrections(elements, patience=_PATIENCE)
+        near = self._paths.corrections(elements, patience=_PATIENCE, below=below)
         if near is not None:
             return near
         if self._contended:

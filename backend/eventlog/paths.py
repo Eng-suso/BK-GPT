@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from functools import cached_property
+from math import inf
 
 from backend.eventlog.discovery import Block, Trace
 
@@ -67,18 +68,18 @@ class Paths:
         """Se da qui il caso puo' finire."""
         return any(self._ends[rest] for rest in state)
 
-    def corrections(self, trace: Trace, *, patience: int, then_only: int = 0) -> int | None:
+    def corrections(self, trace: Trace, *, patience: int, then_only: int = 0, below: float = inf) -> int | None:
         """Passi in piu' e in meno rispetto alla strada piu' vicina: il minimo, come ``alignment.Corrections``.
 
         Si va avanti una correzione alla volta, quindi un caso che segue quasi il disegno costa quasi niente.
         Dopo ``patience`` situazioni diverse si lascia (``None``), oppure si seguono solo le ``then_only``
-        piu' avanti nel caso: il conto e' allora per eccesso.
+        piu' avanti nel caso: il conto e' allora per eccesso. Arrivati a ``below`` ci si ferma: il minimo non e' piu' piccolo.
         """
         size = len(trace)
         waiting = [(0, self.start)]
         seen = set(waiting)
         spent = 0
-        while waiting:
+        while waiting and spent < below:
             later: list[tuple[int, frozenset[int]]] = []
             for at, state in waiting:  # Si allunga mentre si legge: i passi giusti non costano.
                 if at == size:
@@ -104,7 +105,7 @@ class Paths:
                         later.append((at, after))
             waiting = later
             spent += 1
-        return None
+        return spent if waiting else None
 
     def kept_results(self) -> int:
         return len(self._shapes) + len(self._moves) + len(self._steps_on)
