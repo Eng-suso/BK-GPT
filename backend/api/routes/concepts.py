@@ -22,6 +22,8 @@ def _project() -> Iterator[None]:
         yield
     except service.ProjectNotFound as exc:
         raise HTTPException(status_code=404, detail="Progetto non trovato.") from exc
+    except service.KnowledgeOff as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.get("")

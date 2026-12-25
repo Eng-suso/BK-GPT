@@ -150,6 +150,12 @@ def test_without_the_model_key_the_model_is_written_by_hand(anna):
     assert anna.side("ordine", "consegna")["quantity"] == "at_least_one"
 
 
+def test_without_the_knowledge_database_the_page_says_why(anna, monkeypatch):
+    monkeypatch.setattr(settings, "canonical_database_url", None)
+    for answer in (anna.person.get(anna.url), anna.person.get(f"{anna.url}/comparison"), anna.decide({"kind": "object", "object": "ordine"})):
+        assert answer.status_code == 503 and "non configurato" in answer.text
+
+
 def test_a_choice_can_be_changed_undone_and_removed(anna, model_reads):
     anna.told(SENTENCES)
     ok(anna.person.post(f"{anna.url}/read"))

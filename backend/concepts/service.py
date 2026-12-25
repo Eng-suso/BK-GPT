@@ -33,7 +33,7 @@ from backend.schemas.concepts import (
     StatedQuantityResponse,
     StatementResponse,
 )
-
+from backend.settings import settings
 
 #: I conteggi dei log confrontati per ultimi: una correzione al modello non rilegge i file.
 _counted: Recent[SeenObjects] = Recent(256)
@@ -43,9 +43,16 @@ class ProjectNotFound(LookupError):
     """Il progetto non c'e', o e' di un altro spazio di lavoro."""
 
 
+class KnowledgeOff(RuntimeError):
+    """Questa installazione non ha il database della conoscenza: le affermazioni non hanno dove stare."""
+
+
 def _scope(project_id: str) -> scope.ScopeIds:
+    """Raises: ProjectNotFound, KnowledgeOff."""
     if wd.get_project(project_id) is None:
         raise ProjectNotFound(project_id)
+    if not settings.canonical_database_url:
+        raise KnowledgeOff("Modello a oggetti non disponibile: database della conoscenza non configurato.")
     return scope.resolve(project_id)
 
 
