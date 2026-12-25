@@ -160,3 +160,19 @@ uv run pytest tests/evals/l0_deterministic/test_kdb_corpus.py tests/evals/l0_det
 ## 7. Aperture dell'holdout
 
 Nessuna.
+
+## 8. Precisazioni scritte prima di misurare DeliR
+
+Aggiunte il 25 dicembre 2026, dopo le baseline pubblicate e **prima** di qualsiasi punteggio di DeliR sul KDB.
+Nessuna definizione del §5 è cambiata.
+
+- **I sottoprocessi si leggono aperti.** DeliR ne disegna quando il processo è lungo. Letti come un'attività sola, come fa
+  BEF4LLM, il lavoro che contengono sparirebbe. Vale per i modelli prodotti e per i riferimenti. I punteggi Qsyn e
+  Qprag restano sulla lettura di BEF4LLM, perché si confrontano con i loro.
+- **Il modello linguistico delle corse** è quello dei test, non quello di produzione. È stato scelto su un solo processo di A
+  guardando se il piano rispettava lo schema, non i punteggi. Le corse con un modello scartato non si contano e non si tengono.
+- **I limiti del fornitore non sono errori del prodotto.** Le richieste seguono un passo comune e un rifiuto per troppe
+  richieste si riattende. I tempi massimi sono più larghi di quelli di produzione e stanno scritti in ogni esito.
+- **Il tetto umano.** PMo prende i riferimenti di 18 processi da uno dei modelli umani di Mangler e Klievtsova. Quella
+  copia si riconosce dalle etichette identiche (oltre un terzo in comune) e si esclude: senza, le persone sembrerebbero
+  concordare molto più di quanto fanno.
