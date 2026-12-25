@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from backend.concepts.comparison import LogObjects, compare
+from backend.concepts.comparison import compare
 from backend.concepts.facts import Fact, same_name
 from backend.concepts.model import ConceptModel, Decision, Side, Statement, agree, build, standing
 from backend.concepts.reading import ConceptReading, parse, render
@@ -197,7 +197,7 @@ SEEN = SeenObjects(
 def checked(quantity, *more: Decision):
     model = build([said(1, "x", link("ordine", "fattura", quantity))],
                   [chosen(1, Fact(kind="in_data", object="ordine", name="Order")), *more])
-    return compare(model, [LogObjects("log", "Log", "p", "P", SEEN)])
+    return compare(model, SEEN)
 
 
 @pytest.mark.parametrize(("quantity", "finding", "broken", "examples"), [
@@ -211,24 +211,23 @@ def test_a_declaration_is_checked_object_by_object(quantity, finding, broken, ex
 
 def test_more_than_one_never_seen_is_not_a_contradiction():
     model = build([said(1, "x", link("fattura", "ordine", "many"))], [chosen(1, Fact(kind="in_data", object="ordine", name="Order"))])
-    found = compare(model, [LogObjects("log", "Log", "p", "P", SEEN)])
+    found = compare(model, SEEN)
     assert next(one for one in found.sides if one.seen.object == "fatture").finding == "never_more"
 
 
 def test_only_equal_names_are_matched_alone_and_the_rest_is_shown():
     model = build([said(1, "x", link("ordine", "fattura", "one"))], [])
-    found = compare(model, [LogObjects("log", "Log", "p", "P", SEEN)])
+    found = compare(model, SEEN)
     # «Order» non e' «ordine» per il codice: lo dice il consulente. Intanto nessuna contraddizione.
     assert [(one.type, one.chosen) for one in found.matches] == [("fatture", False)]
-    assert found.sides == () and [one.type for one in found.undeclared] == ["Order", "Vendor"]
+    assert found.sides == () and [one.name for one in found.undeclared] == ["Order", "Vendor"]
 
 
 def test_a_type_chosen_for_one_log_does_not_hide_the_others():
     model = build([said(1, "x", link("ordine", "fattura", "one"))], [chosen(1, Fact(kind="in_data", object="ordine", name="Order"))])
     other = SeenObjects((SeenType("Ordini", 4), SeenType("fatture", 4)), (SeenSide("Ordini", "fatture", 4, 0, 0, 1, (), ()),))
-    found = compare(model, [LogObjects("uno", "", "p", "", SEEN), LogObjects("due", "", "q", "", other)])
-    assert [(one.log_id, one.type, one.chosen) for one in found.matches if one.key == model.objects[1].key or one.type.startswith("Ord")] == [
-        ("uno", "Order", True), ("due", "Ordini", False)]
+    assert [[(one.type, one.chosen) for one in compare(model, log).matches if one.type.startswith("Ord")] for log in (SEEN, other)] == [
+        [("Order", True)], [("Ordini", False)]]
 
 
 # --------------------------------------------------------------------------- #

@@ -123,7 +123,7 @@ def compare_with_data(project_id: str) -> ObjectComparisonResponse:
             # Un file rovinato o troppo grande non toglie il confronto con gli altri.
             logs.append(found.model_copy(update={"unreadable": str(exc)}))
             continue
-        result = comparison.compare(built, [comparison.LogObjects(log.id, log.name, process_id, names[process_id], seen)])
+        result = comparison.compare(built, seen)
         logs.append(found.model_copy(update={
             "types": [DataTypeResponse(type=one.name, objects=one.objects) for one in seen.types],
             "matches": [ObjectMatchResponse(key=one.key, type=one.type, objects=one.objects, chosen=one.chosen) for one in result.matches],
@@ -134,7 +134,7 @@ def compare_with_data(project_id: str) -> ObjectComparisonResponse:
                 )
                 for one in result.sides
             ],
-            "undeclared": [DataTypeResponse(type=one.type, objects=one.objects) for one in result.undeclared],
+            "undeclared": [DataTypeResponse(type=one.name, objects=one.objects) for one in result.undeclared],
         }))
     return ObjectComparisonResponse(logs=logs)
 
