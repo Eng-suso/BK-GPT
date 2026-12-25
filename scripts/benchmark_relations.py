@@ -10,7 +10,10 @@ negli altri e' sbagliato l'ordine, una fattura, o una fattura cominciata prima d
 - ``unico``: un caso e' un ordine con dentro tutte le sue fatture, come oggi quando si indica una colonna sola;
 - ``coppie``: un caso e' un ordine con una sua fattura; l'ordine e' regolare se lo sono tutte le sue coppie.
 
-    uv run python -m scripts.benchmark_relations [--from 0] [--companies 24]
+    uv run python -m scripts.benchmark_relations [--from 0] [--companies 24] [--api http://127.0.0.1:8000]
+
+Con ``--api`` tutto passa dal prodotto acceso: un file per l'azienda, il processo disegnato da DeliR, e gli ordini di
+prova letti nella conformita'. Senza, lavora il motore da solo.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import random
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from datetime import timedelta
 from statistics import fmean
 from typing import Literal
 
@@ -29,6 +33,7 @@ from backend.eventlog.paths import Paths
 from backend.eventlog.split import _drawn
 from backend.eventlog.trial import alterations
 from scripts.benchmark_generated import _process, _run, _wrong_cases
+from scripts.benchmark_pdc import START, Delir
 
 RELATIONS = ("1:1", "1:n", "n:1", "n:m")
 WAYS = ("unico", "coppie")
@@ -149,15 +154,60 @@ def measure(seed: int, relation: str) -> list[dict]:
     return found
 
 
+def to_csv(orders: list[Order]) -> bytes:
+    """Un file solo, come lo esporta un gestionale: ordine, fattura se la riga e' di una fattura, passo e momento."""
+    rows = ["Ordine,Fattura,Passo,Momento"]
+    for at, order in enumerate(orders):
+        begin = START + timedelta(days=at % 300)
+        for minute, (step, bill) in enumerate(order.events):
+            document = "" if bill is None else f"F{at}-{bill}"
+            rows.append(f"O{at},{document},{step},{(begin + timedelta(minutes=minute)).strftime('%Y-%m-%d %H:%M')}")
+    return "\n".join(rows).encode()
+
+
+def measure_product(api: str, seed: int, relation: str) -> list[dict]:
+    company = Company(seed, relation)
+    training = company.orders()
+    good = [company.group()[0] for _ in range(_TESTED)]
+    bad = [company.group(FAULTS[at % len(FAULTS)])[0] for at in range(_TESTED)]
+    found = []
+    for way in WAYS:
+        mapping: dict[str, object] = {
+            "case_id": ["Ordine"], "activity": ["Passo"], "end": "Momento", "timestamps": {"pattern": "%Y-%m-%d %H:%M"},
+        }
+        if way == "coppie":
+            mapping["document"] = "Fattura"
+        with Delir(api) as delir:
+            source = delir.load(delir.new_process(), "azienda.csv", to_csv(training), mapping)
+            made = delir.call("POST", f"/event-logs/{source}/processes", json={"name": "Ordini", "detail": "detailed"})
+            delir.wait(made["event_log"]["id"])
+            tested = delir.load(made["process"]["id"], "prova.csv", to_csv([*good, *bad]), mapping)
+            votes, _ = delir.distances(tested, paired=False)
+        regular = [votes[f"O{at}"] == (0, 0) for at in range(len(votes))]
+        caught: dict[str, list[bool]] = defaultdict(list)
+        for order, passed in zip(bad, regular[_TESTED:], strict=True):
+            assert order.fault is not None
+            caught[order.fault].append(not passed)
+        found.append({
+            "relazione": relation, "modo": way, "seme": seed, "P": fmean(regular[:_TESTED]),
+            "N": fmean(hit for hits in caught.values() for hit in hits), **{fault: fmean(caught[fault]) for fault in FAULTS},
+        })
+    return found
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--from", dest="first", type=int, default=0)
     parser.add_argument("--companies", type=int, default=24)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--api", help="misura sul prodotto acceso a questo indirizzo")
     args = parser.parse_args()
     asked = [(seed, relation) for relation in RELATIONS for seed in range(args.first, args.first + args.companies)]
-    with ProcessPoolExecutor(args.workers) as pool:
-        found = [one for some in pool.map(measure, *zip(*asked, strict=True)) for one in some]
+    if args.api:
+        found = [one for seed, relation in asked for one in measure_product(args.api, seed, relation)]
+    else:
+        with ProcessPoolExecutor(args.workers) as pool:
+            found = [one for some in pool.map(measure, *zip(*asked, strict=True)) for one in some]
     print("relazione modo      F     P     N   | trovati: ordine fattura attesa")
     for relation in RELATIONS:
         for way in WAYS:

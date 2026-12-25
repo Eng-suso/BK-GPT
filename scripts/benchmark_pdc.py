@@ -250,10 +250,10 @@ class Delir:
         project = self.call("POST", "/projects", json={"client_id": client, "name": "PDC"})["id"]
         return self.call("POST", f"/projects/{project}/processes", json={"name": "Addestramento"})["id"]
 
-    def load(self, process: str, name: str, payload: bytes) -> str:
+    def load(self, process: str, name: str, payload: bytes, mapping: dict[str, Any] = MAPPING) -> str:
         """Carica un log, ne indica le colonne e aspetta che sia analizzato."""
         log = self.call("POST", f"/processes/{process}/event-logs", files={"file": (name, payload, "text/xml")})["id"]
-        self.call("POST", f"/event-logs/{log}/mapping", json={"mapping": MAPPING})
+        self.call("POST", f"/event-logs/{log}/mapping", json={"mapping": mapping})
         self.wait(log)
         return log
 
