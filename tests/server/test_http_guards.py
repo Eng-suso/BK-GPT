@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import re
+import time
 from collections.abc import Iterator
 
 import pytest
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.testclient import TestClient
 
 from backend.api.errors import setup_api_error_handlers
 from backend.api.http_guards import (
     BodySizeLimitMiddleware,
+    LongAnswerMiddleware,
     SecurityHeadersMiddleware,
     content_security_policy,
     origin_of,
@@ -194,3 +197,47 @@ def test_a_queue_that_fails_does_not_show_its_error_text(monkeypatch):
 
     assert out["kg_ingest_queue"] == {"error": "Coda non raggiungibile."}
     assert "delir_worker" not in str(out)
+
+
+@pytest.fixture()
+def slow() -> TestClient:
+    app = FastAPI()
+    setup_api_error_handlers(app)
+
+    @app.get("/logs/{outcome}")
+    def answer(outcome: str, wait: float = 0) -> dict[str, str]:
+        time.sleep(wait)
+        if outcome == "refused":
+            raise HTTPException(status_code=422, detail="Il file ha troppi eventi.")
+        if outcome == "broken":
+            raise RuntimeError("dettaglio interno")
+        return {"outcome": outcome}
+
+    @app.post("/logs/file")
+    async def upload(file: UploadFile = File(...)) -> dict[str, int]:
+        return {"bytes": len(await file.read())}
+
+    app.add_middleware(LongAnswerMiddleware, paths=re.compile("/logs/.*"), after=0.05, every=0.02)
+    app.add_middleware(SecurityHeadersMiddleware, headers=security_headers(enforce_https=True))
+    return TestClient(app, raise_server_exceptions=False)
+
+
+def test_a_quick_answer_is_untouched(slow: TestClient) -> None:
+    assert slow.get("/logs/done").text == '{"outcome":"done"}'
+    refused = slow.get("/logs/refused")
+    assert refused.status_code == 422 and "late_status" not in refused.json()
+    assert slow.post("/logs/file", files={"file": b"x" * 500}).json() == {"bytes": 500}
+
+
+def test_a_long_answer_shows_signs_of_life_and_is_still_json(slow: TestClient) -> None:
+    done = slow.get("/logs/done?wait=0.3")
+    assert done.status_code == 200 and done.text.startswith("   ")
+    assert done.json() == {"outcome": "done"}
+    assert done.headers["x-content-type-options"] == "nosniff"
+
+
+def test_a_late_error_keeps_its_status_and_its_message(slow: TestClient) -> None:
+    late = slow.get("/logs/refused?wait=0.2").json()
+    assert (late["late_status"], late["ok"], late["error"]["message"]) == (422, False, "Il file ha troppi eventi.")
+    broken = slow.get("/logs/broken?wait=0.2")
+    assert broken.json()["late_status"] == 500 and "dettaglio interno" not in broken.text

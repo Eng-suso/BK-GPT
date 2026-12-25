@@ -55,6 +55,13 @@ async function raise(response: Response): Promise<never> {
   );
 }
 
+/** Una risposta lunga parte con 200 prima di sapere come finisce: se e' un errore, il suo stato sta nel corpo. */
+function settled<T>(parsed: unknown): T {
+  const status = (parsed as { late_status?: unknown } | null | undefined)?.late_status;
+  if (typeof status === "number") throw new HttpError(status, String(status), parsed);
+  return parsed as T;
+}
+
 /**
  * Single entry point to the backend. Components never call `fetch` directly —
  * feature `api.ts` modules build query/mutation hooks on top of this.
@@ -70,7 +77,7 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
     return undefined as T;
   }
 
-  return (await response.json()) as T;
+  return settled<T>(await response.json());
 }
 
 /**
@@ -88,8 +95,13 @@ export function httpUpload<T>(path: string, body: FormData, onProgress?: (share:
     request.onerror = () => reject(new TypeError("Failed to fetch"));
     request.onload = () => {
       const parsed = parsedBody(request.responseText);
-      if (request.status >= 200 && request.status < 300) resolve(parsed as T);
-      else {
+      if (request.status >= 200 && request.status < 300) {
+        try {
+          resolve(settled<T>(parsed));
+        } catch (error) {
+          reject(error as Error);
+        }
+      } else {
         if (request.status === 401) requestRejected();
         reject(new HttpError(request.status, `${request.status} ${request.statusText}`, parsed));
       }

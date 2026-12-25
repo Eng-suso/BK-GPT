@@ -35,6 +35,15 @@ describe("http", () => {
     expect((error as HttpError).body).toEqual({ detail: "nope" });
   });
 
+  it("reads an error that arrives after a long wait like any other", async () => {
+    const body = { ok: false, error: { message: "Il file ha troppi eventi." }, late_status: 415 };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(`   ${JSON.stringify(body)}`, { status: 200 }));
+
+    const error = await http("/thing").catch((e: unknown) => e);
+    expect((error as HttpError).status).toBe(415);
+    expect(httpErrorMessage(error, "")).toBe("Il file ha troppi eventi.");
+  });
+
   it("sends a JSON body with a Content-Type header", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
