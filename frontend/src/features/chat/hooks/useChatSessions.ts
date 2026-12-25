@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { projectKeys } from "@/features/projects/api";
 import { API_BASE } from "@/lib/api";
 import {
   chatScopeKey,
@@ -196,6 +197,8 @@ export function useChatSessions(
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: chatKeys.session(threadId) }),
       queryClient.invalidateQueries({ queryKey: chatKeys.sessions(scopeKey) }),
+      // The project agent writes processes, macro processes and handoffs: the project page must show them.
+      scope.type === "project" ? queryClient.invalidateQueries({ queryKey: projectKeys.all }) : undefined,
     ]);
   };
 
