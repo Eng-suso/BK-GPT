@@ -25,7 +25,13 @@ Modello:
   Municipality 1 e Road Traffic Fines, erano stati aperti per errore** dallo sviluppo della discovery: `datasets/access_log.jsonl`, `PROTOCOL.md` § 2.
 - Generatore di reti che non sono blocchi: automi 99,0, reti 98,4, ordini parziali 96,5 (40 processi ognuno, semi di sviluppo).
 - Iterazioni: H2 tolleranza delle combinazioni, 2017 96,1 → 97,3 ma 2021 98,2 → 97,8, riaperta; H3 soglia «mai», scartata; H4 occorrenze, sospesa.
-- Test: 1.725 di `tests/eventlog` passati con H2. Nessuna modifica visibile al cliente.
+- Visibile al cliente solo con «Disegno dai dati» dettagliato: un passo può comparire in due punti se il seguito dipende da dove si arriva. Schermate
+  aperte e lette: `ux/BENCH-PDC/memoria-desktop.png` e `memoria-mobile.png` (urgenza → corriere, ordine standard → posta, senza incroci).
+- Sul prodotto: il disegno bilanciato di BPIC 2017, BPIC 2019 e del log dimostrativo è identico. Cambiano i casi insoliti: 403 invece di 520 sul
+  dimostrativo. Basi `bench-oc/*.result.json` ricongelate nella stessa PR.
+- Generatore con H8 e H9: automi 99,0, reti 98,4, ordini parziali 96,6: nessun peggioramento.
+- Revisione prima dell'unione, tre difetti corretti: combinazioni accese senza prove se nessun caso segue il disegno; `fetch --all` in errore per i log
+  chiusi; `Classify.bat` fermo su un caso senza passi. Skill: `code-review`, `simplify`.
 - Decisione di Sohayb: i due log aperti sono sostituiti con due mai toccati, SHP e Techmaster dell'Università di Siviglia, congelati (`PROTOCOL.md` § 15).
 - Consegna del PDC 2027: pacchetto Windows con `Discover.bat` e `Classify.bat` (`packaging/pdc2027/`), provato in CI su Windows con gli stessi punteggi.
 - H8, percorsi che ricordano da dove si arriva, e H9, cautela sul limite di sorpresa: `DISCOVERY-RESEARCH.md`. Sopra 98 su 2016, 2020, 2021, 2022 e 2025;
