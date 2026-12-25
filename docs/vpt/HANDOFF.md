@@ -91,6 +91,11 @@ Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `
 - **Tempo**: 4,4 s di media, **sopra i 4**: `31698ba4` faceva 3,8 e i ritocchi ne aggiungono 0,6. 31 log su 71 superano i 4 s, il più lento 11,6 (2025_01001110).
   La macchina di prova oscilla del 30-40% fra una prova e l'altra: confrontare solo con prove alternate.
 - **Scartato** (2026-12-25): limitare anche i ritocchi che stringono il disegno. Un log in meno su A, uno in meno su B, e 2022_1100014 non migliora.
+- **PDC 2025 intero sul prodotto** (2026-12-25, 288 log su 288, nessuno fallito, commit `b6c3c851`, due log alla volta): F **98.04**, positivi 98.08,
+  negativi 98.01; Pyrrhus 91,8. 102 log sotto 98, il peggiore 86.9; correzioni stimate su 116. Memoria del server 978 MB.
+  **Il tempo non c'e'**: media 9.4 s, p95 20.6, massimo 33.5, 276 log oltre 4 s; misurato con altre prove in corso, va rifatto a macchina libera.
+  Punto debole: dipendenze a distanza (96,4 contro 99,7 senza). E' un'edizione di sviluppo, i cui modelli sono stati guardati: non e' una prova di generalita'.
+- Il metro coincide con il pubblicato sui miner banali: 2025 scarto 0,0; 2022 fino a 2,4 punti, da capire (`benchmark_pdc.py check`).
 - **1:1, 1:n, n:1, n:m** (Sohayb, 2026-12-25: la qualità deve valere in tutti e quattro). Il PDC ha un identificativo solo per caso e misura l'1:1.
   Banco con verità nota: `scripts/benchmark_relations.py`, ordini e fatture generati, il motore da solo. F sui semi 500-515 (12 semi prima, stesso esito):
 
