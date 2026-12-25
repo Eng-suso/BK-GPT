@@ -1498,7 +1498,7 @@
       "displayMode": "Simulation view"
     },
     "eventLog": {
-      "intro": "Upload a system export (CSV, XES or OCEL 2.0): columns, formats, data quality and real KPIs computed exactly like the simulation.",
+      "intro": "Upload a system export (CSV, Excel, XES or OCEL 2.0): columns, formats, data quality and real KPIs computed exactly like the simulation.",
       "delimiter": "Separator",
       "delimiterAuto": "Detect automatically",
       "autoRead": "Columns and separator are recognised from the file. To link several tables (orders, lines, invoices), select all the CSV files together.",
@@ -1532,7 +1532,7 @@
       "loadFailed": "Could not read the process event logs",
       "retry": "Retry",
       "empty": "No event logs",
-      "emptyHint": "Upload a CSV, XES or OCEL 2.0 export to compare the real process with the model.",
+      "emptyHint": "Upload a CSV, Excel, XES or OCEL 2.0 export to compare the real process with the model.",
       "list": "Process event logs",
       "rows_one": "{{count, number}} row",
       "rows_other": "{{count, number}} rows",
@@ -2102,7 +2102,6 @@
       "received": "File received: reading columns and rows…",
       "tooLarge": "“{{name}}” is over the {{limit}} MB limit",
       "tooLargeHint": "Export a shorter period, or only the columns you need: case, activity, dates, resource and amount.",
-      "tooLargeXes": "Export the same log as CSV: it can be up to 200 MB.",
       "analysisStopped": "The analysis did not finish",
       "analysing": {
         "waiting": "Waiting to start",
@@ -2539,13 +2538,32 @@
           "sameObject": "object already described by another table",
           "events": "at least one event date, in one of the tables"
         },
-        "notTables": "Only CSV tables can be linked together. Other formats are uploaded one at a time.",
+        "notTables": "Only CSV or Excel tables can be linked. Upload the other formats one at a time.",
         "tooMany": "At most 20 tables can be linked",
-        "tooLarge": "Together the tables exceed the 200 MB limit",
+        "tooLarge": "Together the tables exceed the limit of this installation",
         "relink": "Review the links",
         "relinkHint": "Log built from linked tables. Different links create a new log; this one keeps its analyses.",
-        "noColumn": "No column"
-      }
+        "noColumn": "No column",
+        "used": "Include in the log",
+        "excluded": "excluded from the log"
+      },
+      "sheets": {
+        "count_one": "{{count}} sheet with data",
+        "count_other": "{{count}} sheets with data",
+        "hint": "The file has several sheets. Choose the one with the events, or link them if each holds a part of the process.",
+        "moreColumns_one": "{{count}} more column",
+        "moreColumns_other": "{{count}} more columns",
+        "analyse": "Analyse",
+        "analyseNamed": "Analyse sheet {{name}}",
+        "linkHint": "Orders in one sheet, receipts or invoices in another.",
+        "link": "Link the sheets",
+        "reading": "Reading the sheets…"
+      },
+      "weight": {
+        "compressed": "{{original}} file, stored in {{stored}}. Its content is identical to the original.",
+        "plain": "{{original}} file."
+      },
+      "tooHeavy": "Even compressed, the file exceeds the 95 MB that can be sent at once. Export a shorter period or fewer columns."
     },
     "queue": {
       "queued": "Queued: position {{position}}",

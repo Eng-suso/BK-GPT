@@ -193,7 +193,7 @@
       "uploadTitle": "Aggiungi una fonte",
       "uploadDescription": "DeliR conserva il file originale e rende consultabile il testo estratto.",
       "fileLabel": "File da analizzare",
-      "fileHint": "PDF, Word, Excel, CSV, PowerPoint, TXT o Markdown · massimo 25 MB",
+      "fileHint": "PDF, Word, Excel, CSV, PowerPoint, TXT o Markdown · massimo 25 MB.",
       "useQuestion": "Come useremo questa fonte?",
       "useRequired": "Scegli almeno un uso.",
       "scope": "Ambito",
@@ -307,9 +307,12 @@
           "failed": "Analisi interrotta",
           "uploaded": "Da completare",
           "mapped": "Analizzato"
-        }
+        },
+        "sheet": "Foglio con gli eventi",
+        "readingSheets": "Lettura dei fogli…",
+        "tooHeavy": "Anche compresso, il file supera i 95 MB che si possono inviare in una volta. Esportare un periodo più breve o meno colonne."
       },
-      "fileHintLog": "PDF, Word, Excel, CSV, PowerPoint, TXT o Markdown · massimo 25 MB. Event log: CSV e OCEL 2.0 fino a 200 MB, XES fino a 25 MB"
+      "fileHintLog": "Event log: CSV e XES fino a {{table}} MB, OCEL 2.0 fino a {{ocel}} MB, Excel fino a {{xlsx}} MB."
     },
     "decisions": {
       "all": "Vedi tutte",

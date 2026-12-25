@@ -1,6 +1,6 @@
 import { HttpError } from "@/lib/http";
 
-import { applyEventLogMapping, exceededLimit, fetchEventLogPreview, fetchEventLogs, isOnlyEventLog, uploadEventLog } from "./eventLogApi";
+import { applyEventLogMapping, exceededLimit, fetchEventLogLimits, fetchEventLogPreview, fetchEventLogs, isOnlyEventLog, isWorkbook, uploadEventLog } from "./eventLogApi";
 import { draftIssues, toColumnMapping } from "./eventLogMapping";
 import { detectDateFormat, detectNumberFormat, suggestColumns } from "./eventLogSuggestions";
 import { isObjectLog, type ColumnMapping, type EventLog, type EventLogAnalysis } from "./eventLogTypes";
@@ -18,7 +18,7 @@ const FURTHER_ROWS = 50;
 const HEAD_BYTES = 64 * 1024;
 
 export function canBeEventLog(name: string): boolean {
-  return TABLES.test(name) || isOnlyEventLog(name);
+  return TABLES.test(name) || isWorkbook(name) || isOnlyEventLog(name);
 }
 
 /** Le colonne della prima riga: basta il separatore che ne trova di più. */
@@ -28,11 +28,15 @@ function headerColumns(text: string): string[] {
     .reduce((best, cells) => (cells.length > best.length ? cells : best));
 }
 
-/** Il file ha un caso, un'attività e un momento? */
+/** Le colonne hanno un caso, un'attività e un momento? */
+export function looksLikeEventLogColumns(columns: string[]): boolean {
+  return draftIssues(suggestColumns(columns)).length === 0;
+}
+
 export async function looksLikeEventLog(file: File): Promise<boolean> {
   if (isOnlyEventLog(file.name)) return true;
   if (!TABLES.test(file.name)) return false;
-  return draftIssues(suggestColumns(headerColumns(await file.slice(0, HEAD_BYTES).text()))).length === 0;
+  return looksLikeEventLogColumns(headerColumns(await file.slice(0, HEAD_BYTES).text()));
 }
 
 /** Il mapping quando non c'è niente da scegliere; null se serve il consulente. */
@@ -56,10 +60,10 @@ export class EventLogTooLarge extends Error {
 /** `analysis` null: il log è in analisi (`log.job`) o aspetta che si scelgano le colonne. */
 export type IntakeOutcome = { log: EventLog; analysis: EventLogAnalysis | null };
 
-export async function intakeEventLog(processId: string, file: File, onProgress: (share: number) => void): Promise<IntakeOutcome> {
-  const limit = exceededLimit(file);
+export async function intakeEventLog(processId: string, file: File, onProgress: (share: number) => void, sheet?: string | null): Promise<IntakeOutcome> {
+  const limit = exceededLimit(file, await fetchEventLogLimits().catch(() => undefined));
   if (limit !== null) throw new EventLogTooLarge(limit);
-  const log = await uploadEventLog(processId, file, onProgress);
+  const log = await uploadEventLog(processId, file, onProgress, sheet);
   // Lo stesso file già analizzato tiene le scelte del consulente.
   // Di un log a oggetti l'oggetto da analizzare lo sceglie il consulente.
   if (log.status === "mapped" || log.job || isObjectLog(log)) return { log, analysis: null };

@@ -11,6 +11,8 @@ import { detectDateFormat } from "./eventLogSuggestions";
 export type EventDraft = { column: string; activity: string; /** Vuota = vale il nome scritto in `activity`. */ activityColumn: string };
 
 export type TableDraft = TableColumns & {
+  /** Un foglio che non serve resta fuori dal log. */
+  used: boolean;
   type: string;
   id: string;
   links: ObjectColumn[];
@@ -27,15 +29,22 @@ export type LinkedIssue = { file: string; missing: "type" | "id" | "about" | "li
 
 export function newDraft(tables: TableColumns[]): LinkedDraft {
   return {
-    tables: tables.map((table) => ({ ...table, type: "", id: "", links: [], events: [], resource: "", attributes: [], dates: {} })),
+    tables: tables.map((table) => ({ ...table, used: true, type: "", id: "", links: [], events: [], resource: "", attributes: [], dates: {} })),
     timezone: DEFAULT_TIMEZONE, decimal: ".", thousands: "",
   };
 }
 
+/** Il nome di una tabella: un file CSV, o un foglio di un Excel. */
+export function tableName(table: { file: string; sheet?: string | null }): string {
+  return table.sheet ? `${table.file} · ${table.sheet}` : table.file;
+}
+
 export function savedDraft({ tables, choices }: SavedLinkedTables): LinkedDraft {
+  const chosen = new Map(choices.tables.map((saved) => [tableName(saved), saved]));
+  const blank = newDraft(tables).tables;
   return {
-    tables: choices.tables.map((saved, index) => ({
-      ...tables[index],
+    tables: tables.map((table, index) => ({ table, blank: blank[index], saved: chosen.get(tableName(table)) })).map(({ table, blank, saved }) => (!saved ? { ...blank, used: false } : {
+      ...table, used: true,
       type: saved.type ?? "", id: saved.id ?? "", resource: saved.resource ?? "", attributes: saved.attributes,
       links: saved.links.map((link) => ({ column: link.column, name: link.type })),
       events: saved.events.map((event) => ({ column: event.column, activity: event.activity ?? "", activityColumn: event.activity_column ?? "" })),
@@ -59,37 +68,39 @@ export function dateColumns(table: TableDraft): string[] {
 
 /** I nomi degli oggetti gia' indicati, da riusare: due nomi diversi sono due oggetti diversi. */
 export function objectNames(draft: LinkedDraft): string[] {
-  return [...new Set(draft.tables.flatMap((table) => [table.type, ...table.links.map((link) => link.name)]).map((name) => name.trim()).filter(Boolean))];
+  return [...new Set(draft.tables.filter((table) => table.used).flatMap((table) => [table.type, ...table.links.map((link) => link.name)]).map((name) => name.trim()).filter(Boolean))];
 }
 
 /** Gli oggetti di cui si conosce solo il codice, perche' nessuna tabella li descrive. */
 export function withoutTable(draft: LinkedDraft): string[] {
-  const described = new Set(draft.tables.map((table) => table.type.trim()));
+  const described = new Set(draft.tables.filter((table) => table.used).map((table) => table.type.trim()));
   return objectNames(draft).filter((name) => !described.has(name));
 }
 
 export function linkedIssues(draft: LinkedDraft): LinkedIssue[] {
-  const issues: LinkedIssue[] = draft.tables.flatMap((table, index): LinkedIssue[] => {
+  const tables = draft.tables.filter((table) => table.used);
+  const issues: LinkedIssue[] = tables.flatMap((table, index): LinkedIssue[] => {
     const type = table.type.trim();
-    const say = (missing: Exclude<LinkedIssue["missing"], "events">, column?: string): LinkedIssue => ({ file: table.file, missing, column });
+    const say = (missing: Exclude<LinkedIssue["missing"], "events">, column?: string): LinkedIssue => ({ file: tableName(table), missing, column });
     return [
       ...(table.id && !type ? [say("type")] : []),
       ...(type && !table.id ? [say("id")] : []),
       ...(!type && !table.id && table.links.length === 0 ? [say("about")] : []),
-      ...(type && draft.tables.findIndex((other) => other.type.trim() === type) < index ? [say("sameObject")] : []),
+      ...(type && tables.findIndex((other) => other.type.trim() === type) < index ? [say("sameObject")] : []),
       ...table.links.filter((link) => !link.name.trim()).map((link) => say("linkType", link.column)),
       ...table.events.filter((event) => !event.activityColumn && !event.activity.trim()).map((event) => say("activity", event.column)),
       ...dateColumns(table).filter((column) => dateFormat(table, column) === null).map((column) => say("dateFormat", column)),
       ...table.attributes.filter((one) => !one.name.trim()).map((one) => say("attributeName", one.column)),
     ];
   });
-  return draft.tables.some((table) => table.events.length > 0) ? issues : [...issues, { file: null, missing: "events" }];
+  return tables.some((table) => table.events.length > 0) ? issues : [...issues, { file: null, missing: "events" }];
 }
 
 export function toLinkedTables(draft: LinkedDraft): LinkedTablesChoices {
   return {
-    tables: draft.tables.map((table) => ({
+    tables: draft.tables.filter((table) => table.used).map((table) => ({
       file: table.file,
+      sheet: table.sheet ?? null,
       type: table.type.trim() || null,
       id: table.id || null,
       links: table.links.map((link) => ({ column: link.column, type: link.name.trim() })),

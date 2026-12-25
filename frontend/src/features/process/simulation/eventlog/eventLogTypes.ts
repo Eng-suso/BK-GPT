@@ -74,11 +74,11 @@ const eventLogJobSchema = z.object({
 });
 export type EventLogJob = z.infer<typeof eventLogJobSchema>;
 
-const eventLogFormat = z.enum(["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]);
+const eventLogFormat = z.enum(["csv", "xlsx", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]);
 
 /** Un log OCEL 2.0 elenca da solo gli oggetti di ogni evento: non ha colonne, date o separatori da interpretare. */
 export function isObjectLog(log: { format: z.infer<typeof eventLogFormat> }): boolean {
-  return log.format !== "csv" && log.format !== "xes";
+  return !["csv", "xlsx", "xes"].includes(log.format);
 }
 
 export const eventLogSchema = z.object({
@@ -90,6 +90,10 @@ export const eventLogSchema = z.object({
   /** L'impronta del file: due log con la stessa sono lo stesso file su processi diversi. */
   content_hash: z.string(),
   byte_size: z.number(),
+  /** Quanto occupa conservato: compresso, senza perdere niente. */
+  stored_size: z.number(),
+  /** Il foglio scelto, se il file e' un Excel con piu' fogli. */
+  sheet: z.string().nullable().optional(),
   row_count: z.number(),
   columns: z.array(z.string()),
   status: z.enum(["uploaded", "mapped"]),
@@ -102,6 +106,9 @@ export const eventLogSchema = z.object({
   origin: z.object({ event_log_id: z.string(), column: z.string().nullable(), value: z.string().nullable() }).nullable().optional(),
 });
 export type EventLog = z.infer<typeof eventLogSchema>;
+/** Quanto puo' essere grande un file su questa installazione, in byte. */
+export const eventLogLimitsSchema = z.object({ table: z.number(), xlsx: z.number(), xes: z.number(), ocel: z.number(), linked: z.number(), events: z.number() });
+export type EventLogLimits = z.infer<typeof eventLogLimitsSchema>;
 export const eventLogListSchema = z.array(eventLogSchema);
 
 const objectTypeChoiceSchema = z.object({ name: z.string(), objects: z.number(), events: z.number() });
@@ -410,7 +417,7 @@ export type ComparisonChoices = { closedBy: string[]; groupBy: string[]; first: 
 export type ComparisonAnswer = Comparison & { asked: ComparisonChoices };
 
 /** Una tabella da collegare: che cosa c'e' nel file, prima di dire che cosa vuol dire. */
-const tableColumnsSchema = z.object({ file: z.string(), columns: z.array(z.string()), sample_rows: z.array(z.array(z.string())) });
+const tableColumnsSchema = z.object({ file: z.string(), /** Il foglio, se il file e' un Excel con piu' fogli. */ sheet: z.string().nullable().optional(), columns: z.array(z.string()), sample_rows: z.array(z.array(z.string())) });
 export const tableColumnsListSchema = z.array(tableColumnsSchema);
 export type TableColumns = z.infer<typeof tableColumnsSchema>;
 
@@ -418,6 +425,7 @@ export type TableColumns = z.infer<typeof tableColumnsSchema>;
 const linkedTablesSchema = z.object({
   tables: z.array(z.object({
     file: z.string(),
+    sheet: z.string().nullable().optional(),
     type: z.string().nullable(),
     id: z.string().nullable(),
     links: z.array(z.object({ column: z.string(), type: z.string() })),

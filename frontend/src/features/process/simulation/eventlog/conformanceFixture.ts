@@ -4,7 +4,7 @@ import type { Conformance } from "./eventLogTypes";
 export const CONFORMANCE: Conformance = {
   event_log: {
     id: "elog_1", process_id: "acquisti", name: "erp.csv", format: "csv", delimiter: ";", content_hash: "aa",
-  byte_size: 1, row_count: 1,
+  byte_size: 1, stored_size: 1, row_count: 1,
     columns: [], status: "mapped", mapping: null, template: null, created_at: "2026-11-23T10:00:00Z", mapped_at: "2026-11-23T10:05:00Z",
   },
   bpmn_version_id: 3,

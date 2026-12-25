@@ -34,7 +34,9 @@ import {
   type Diagnostics,
   type TimingChoices,
   type Timings,
+  eventLogLimitsSchema,
   type EventLog,
+  type EventLogLimits,
   type EventLogAnalysis,
   type EventLogPreview,
   type EventLogTemplate,
@@ -50,28 +52,35 @@ const COMPRESSED_FROM_MB = 4;
 
 /** I file che si caricano come event log. Uno già compresso (`.gz`) si apre all'arrivo. */
 const LOG_ONLY = /\.(xes|json|jsonocel|xml|xmlocel|sqlite|sqlite3)(\.gz)?$|\.(csv|tsv|txt)\.gz$/i;
-export const EVENT_LOG_FILES = ".csv,.tsv,.txt,.xes,.json,.jsonocel,.xml,.xmlocel,.sqlite,.sqlite3,.gz";
+export const EVENT_LOG_FILES = ".csv,.tsv,.txt,.xlsx,.xes,.json,.jsonocel,.xml,.xmlocel,.sqlite,.sqlite3,.gz";
 
 /** Un file che per DeliR può essere solo un event log, non un documento. */
 export function isOnlyEventLog(name: string): boolean {
   return LOG_ONLY.test(name);
 }
 
-const TABLES_ONLY = /\.(csv|tsv|txt)$/i;
+const TABLES_ONLY = /\.(csv|tsv|txt|xlsx)$/i;
+const WORKBOOK = /\.xlsx$/i;
 const MAX_TABLES = 20;
 
+/** Un Excel: ogni suo foglio è una tabella. */
+export function isWorkbook(name: string): boolean {
+  return WORKBOOK.test(name);
+}
+
 /** Perché questi file non si possono collegare, o null se si può. */
-export function tablesProblem(files: Pick<File, "name" | "size">[]): "notTables" | "tooMany" | "tooLarge" | null {
+export function tablesProblem(files: Pick<File, "name" | "size">[], limits: EventLogLimits | undefined): "notTables" | "tooMany" | "tooLarge" | null {
   if (!files.every((file) => TABLES_ONLY.test(file.name))) return "notTables";
   if (files.length > MAX_TABLES) return "tooMany";
-  return files.reduce((total, file) => total + file.size, 0) > MAX_LOG_MB * MB ? "tooLarge" : null;
+  return files.reduce((total, file) => total + file.size, 0) > (limits?.linked ?? Infinity) ? "tooLarge" : null;
 }
 
 /** L'inizio del file basta a riconoscere le colonne; si taglia a fine riga. */
 const HEAD_BYTES = 64 * 1024;
 
 async function headOf(file: File): Promise<Blob> {
-  if (file.size <= HEAD_BYTES) return file;
+  // Un Excel è un archivio: a metà non si apre.
+  if (file.size <= HEAD_BYTES || isWorkbook(file.name)) return file;
   const bytes = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
   const wide = bytes[0] === 0xff || bytes[0] === 0xfe;
   const end = bytes.lastIndexOf(10);
@@ -91,9 +100,11 @@ export async function fetchLinkedTables(eventLogId: string): Promise<SavedLinked
 
 export async function uploadLinkedTables(processId: string, files: File[], choices: LinkedTablesChoices, onProgress?: (share: number) => void): Promise<UploadedEventLog> {
   const body = new FormData();
-  const packed = files.some((file) => file.size > COMPRESSED_FROM_MB * MB) && typeof CompressionStream !== "undefined";
+  // Un foglio escluso può lasciare fuori il suo file.
+  const wanted = files.filter((file) => choices.tables.some((table) => table.file === file.name));
+  const packed = wanted.some((file) => file.size > COMPRESSED_FROM_MB * MB) && typeof CompressionStream !== "undefined";
   if (packed) body.append("compression", "gzip");
-  for (const file of files) body.append("files", packed ? await gzipped(file) : file, file.name);
+  for (const file of wanted) body.append("files", packed ? await gzipped(file) : file, file.name);
   body.append("choices", JSON.stringify(choices));
   return uploadedEventLogSchema.parse(await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-log-tables`, body, onProgress));
 }
@@ -128,18 +139,32 @@ export async function eventLogUploadForm(file: File): Promise<FormData> {
   return body;
 }
 
-/** Gli stessi limiti di `backend/eventlog/service.py`: un file troppo grande si ferma prima di spedirlo. */
-const MAX_LOG_MB = 200;
-const MAX_XES_MB = 25;
-
-/** Il limite superato dal file, in MB, o null se si puo' caricare. */
-export function exceededLimit(file: Pick<File, "name" | "size">): number | null {
-  const limit = /\.xes(\.gz)?$/i.test(file.name) ? MAX_XES_MB : MAX_LOG_MB;
-  return file.size > limit * MB ? limit : null;
+export async function fetchEventLogLimits(): Promise<EventLogLimits> {
+  return eventLogLimitsSchema.parse(await http<unknown>(`${BASE}/event-log-limits`));
 }
 
-export async function uploadEventLog(processId: string, file: File, onProgress?: (share: number) => void): Promise<UploadedEventLog> {
-  const raw = await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs`, await eventLogUploadForm(file), onProgress);
+/** Il limite superato dal file, in MB, o null se si può caricare: un file troppo grande si ferma prima di spedirlo. Senza i limiti decide il server. */
+export function exceededLimit(file: Pick<File, "name" | "size">, limits: EventLogLimits | undefined): number | null {
+  if (!limits) return null;
+  const name = file.name.replace(/\.gz$/i, "");
+  const limit = /\.xes$/i.test(name) ? limits.xes : isWorkbook(name) ? limits.xlsx : isOnlyEventLog(name) ? limits.ocel : limits.table;
+  return file.size > limit ? Math.floor(limit / MB) : null;
+}
+
+/** Quanto passa in un invio solo: la rete ferma le richieste oltre 100 MB. */
+const SENT_MB = 95;
+
+export class UploadTooHeavy extends Error {
+  constructor() {
+    super(`over ${SENT_MB} MB once compressed`);
+  }
+}
+
+export async function uploadEventLog(processId: string, file: File, onProgress?: (share: number) => void, sheet?: string | null): Promise<UploadedEventLog> {
+  const body = await eventLogUploadForm(file);
+  if ((body.get("file") as Blob).size > SENT_MB * MB) throw new UploadTooHeavy();
+  if (sheet) body.append("sheet", sheet);
+  const raw = await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-logs`, body, onProgress);
   return uploadedEventLogSchema.parse(raw);
 }
 

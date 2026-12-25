@@ -1500,7 +1500,7 @@
       "displayMode": "Vista della simulazione"
     },
     "eventLog": {
-      "intro": "Carica l'export di un sistema (CSV, XES o OCEL 2.0): colonne, formati, qualità dei dati e KPI reali con lo stesso calcolo della simulazione.",
+      "intro": "Carica l'export di un sistema (CSV, Excel, XES o OCEL 2.0): colonne, formati, qualità dei dati e KPI reali con lo stesso calcolo della simulazione.",
       "delimiter": "Separatore",
       "delimiterAuto": "Riconosci automaticamente",
       "autoRead": "Colonne e separatore vengono riconosciuti dal file. Per collegare più tabelle (ordini, righe, fatture) selezionare insieme tutti i file CSV.",
@@ -1534,7 +1534,7 @@
       "loadFailed": "Non riesco a leggere gli event log del processo",
       "retry": "Riprova",
       "empty": "Nessun event log",
-      "emptyHint": "Carica un export CSV, XES o OCEL 2.0 per confrontare il processo reale con il modello.",
+      "emptyHint": "Carica un export CSV, Excel, XES o OCEL 2.0 per confrontare il processo reale con il modello.",
       "list": "Event log del processo",
       "rows_one": "{{count, number}} riga",
       "rows_other": "{{count, number}} righe",
@@ -2104,7 +2104,6 @@
       "received": "File arrivato: riconosco colonne e righe…",
       "tooLarge": "«{{name}}» supera il limite di {{limit}} MB",
       "tooLargeHint": "Esporta un periodo più breve, oppure solo le colonne che servono: caso, attività, date, risorsa e importo.",
-      "tooLargeXes": "Esporta lo stesso log in CSV: può arrivare a 200 MB.",
       "analysisStopped": "L’analisi non è finita",
       "analysing": {
         "waiting": "In attesa di iniziare",
@@ -2541,13 +2540,32 @@
           "sameObject": "oggetto già descritto da un'altra tabella",
           "events": "almeno una data di un evento, in una delle tabelle"
         },
-        "notTables": "Per collegare più file servono solo tabelle CSV. Gli altri formati si caricano uno alla volta.",
+        "notTables": "Per collegare più file servono solo tabelle CSV o Excel. Gli altri formati si caricano uno alla volta.",
         "tooMany": "Si collegano al massimo 20 tabelle",
-        "tooLarge": "Le tabelle superano insieme il limite di 200 MB",
+        "tooLarge": "Le tabelle superano insieme il limite di questa installazione",
         "relink": "Rivedi i collegamenti",
         "relinkHint": "Log ricavato da tabelle collegate. Con altri collegamenti nasce un nuovo log; questo resta con le sue analisi.",
-        "noColumn": "Nessuna colonna"
-      }
+        "noColumn": "Nessuna colonna",
+        "used": "Includi nel log",
+        "excluded": "esclusa dal log"
+      },
+      "sheets": {
+        "count_one": "{{count}} foglio con dati",
+        "count_other": "{{count}} fogli con dati",
+        "hint": "Il file contiene più fogli. Scegliere quello con gli eventi, oppure collegarli se ognuno contiene una parte del processo.",
+        "moreColumns_one": "altra {{count}} colonna",
+        "moreColumns_other": "altre {{count}} colonne",
+        "analyse": "Analizza",
+        "analyseNamed": "Analizza il foglio {{name}}",
+        "linkHint": "Ordini in un foglio, consegne o fatture in un altro.",
+        "link": "Collega i fogli",
+        "reading": "Lettura dei fogli…"
+      },
+      "weight": {
+        "compressed": "File di {{original}}, conservato in {{stored}}. Il contenuto è identico all'originale.",
+        "plain": "File di {{original}}."
+      },
+      "tooHeavy": "Anche compresso, il file supera i 95 MB che si possono inviare in una volta. Esportare un periodo più breve o meno colonne."
     },
     "queue": {
       "queued": "In coda: posizione {{position}}",

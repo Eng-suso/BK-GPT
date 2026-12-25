@@ -193,7 +193,7 @@
       "uploadTitle": "Add a source",
       "uploadDescription": "DeliR keeps the original file and makes the extracted text readable.",
       "fileLabel": "File to analyse",
-      "fileHint": "PDF, Word, Excel, CSV, PowerPoint, TXT or Markdown · 25 MB maximum",
+      "fileHint": "PDF, Word, Excel, CSV, PowerPoint, TXT or Markdown · 25 MB maximum.",
       "useQuestion": "How will we use this source?",
       "useRequired": "Choose at least one use.",
       "scope": "Scope",
@@ -307,9 +307,12 @@
           "failed": "Analysis stopped",
           "uploaded": "To be completed",
           "mapped": "Analysed"
-        }
+        },
+        "sheet": "Sheet with the events",
+        "readingSheets": "Reading the sheets…",
+        "tooHeavy": "Even compressed, the file exceeds the 95 MB that can be sent at once. Export a shorter period or fewer columns."
       },
-      "fileHintLog": "PDF, Word, Excel, CSV, PowerPoint, TXT or Markdown · up to 25 MB. Event logs: CSV and OCEL 2.0 up to 200 MB, XES up to 25 MB"
+      "fileHintLog": "Event logs: CSV and XES up to {{table}} MB, OCEL 2.0 up to {{ocel}} MB, Excel up to {{xlsx}} MB."
     },
     "decisions": {
       "all": "View all",

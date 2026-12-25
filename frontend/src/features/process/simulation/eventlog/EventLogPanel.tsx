@@ -35,7 +35,7 @@ import {
   type EventLogTemplate,
   isObjectLog,
 } from "./eventLogTypes";
-import { EVENT_LOG_FILES, exceededLimit, tablesProblem } from "./eventLogApi";
+import { EVENT_LOG_FILES, exceededLimit, isWorkbook, tablesProblem, UploadTooHeavy } from "./eventLogApi";
 import {
   isAnalysing,
   useApplyEventLogMapping,
@@ -45,6 +45,8 @@ import {
   useEventLogs,
   useEventLogTemplates,
   useSaveEventLogTemplate,
+  useEventLogLimits,
+  useReadSheets,
   useUploadEventLog,
 } from "./useEventLogImport";
 import { ComparisonStep } from "./ComparisonStep";
@@ -57,6 +59,8 @@ import { AttributeList, ColumnSelect, DateFormatSelect, ZoneAndNumbers } from ".
 import { ProjectLogs } from "./ProjectLogs";
 import { LifecycleStates } from "./LifecycleStates";
 import { LogObjects, ObjectColumns } from "./LogObjects";
+import { SheetChoice } from "./SheetChoice";
+import { FileWeight } from "./FileWeight";
 import { Progress } from "./UploadProgress";
 import { AnalysedObject, OcelExport } from "./ObjectLog";
 import { RulesStep } from "./RulesStep";
@@ -96,30 +100,40 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
   const [tooLarge, setTooLarge] = React.useState<{ name: string; limit: number } | null>(null);
   const [linking, setLinking] = React.useState<LinkedSource | null>(null);
   const [notLinkable, setNotLinkable] = React.useState<ReturnType<typeof tablesProblem>>(null);
+  // Un Excel si apre per vedere i suoi fogli: con uno solo si carica subito.
+  const [workbook, setWorkbook] = React.useState<File | null>(null);
+  const limits = useEventLogLimits();
+  const sheets = useReadSheets();
   const fileRef = React.useRef<HTMLInputElement>(null);
   const selected = logs.data?.find((log) => log.id === selectedId) ?? null;
+
+  const send = (file: File, sheet?: string) => {
+    setSending({ name: file.name, share: 0 });
+    upload.mutate(
+      { file, sheet, onProgress: (share) => setSending({ name: file.name, share }) },
+      { onSuccess: (log) => { setWorkbook(null); setSelectedId(log.id); }, onSettled: () => setSending(null) },
+    );
+  };
 
   const onFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
     if (files.length === 0) return;
     upload.reset();
+    sheets.reset();
     setTooLarge(null);
-    const problem = files.length > 1 ? tablesProblem(files) : null;
+    const problem = files.length > 1 ? tablesProblem(files, limits.data) : null;
     setNotLinkable(problem);
     if (files.length > 1) {
       if (problem === null) setLinking({ files });
       return;
     }
     const file = files[0];
-    const limit = exceededLimit(file);
+    const limit = exceededLimit(file, limits.data);
     setTooLarge(limit === null ? null : { name: file.name, limit });
     if (limit !== null) return;
-    setSending({ name: file.name, share: 0 });
-    upload.mutate(
-      { file, onProgress: (share) => setSending({ name: file.name, share }) },
-      { onSuccess: (log) => setSelectedId(log.id), onSettled: () => setSending(null) },
-    );
+    if (!isWorkbook(file.name)) return send(file);
+    sheets.mutate(file, { onSuccess: (found) => (found.length > 1 ? setWorkbook(file) : send(file)) });
   };
 
   if (linking) {
@@ -138,9 +152,9 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
       <div className="sim-eventlog-upload">
         <span className="sim-eventlog-hint">{t("simulation.eventLog.autoRead")}</span>
         <input ref={fileRef} type="file" multiple accept={EVENT_LOG_FILES} className="sr-only" aria-label={t("simulation.eventLog.file")} onChange={onFile} />
-        <Button size="sm" onClick={() => fileRef.current?.click()} disabled={upload.isPending}>
+        <Button size="sm" onClick={() => fileRef.current?.click()} disabled={upload.isPending || sheets.isPending}>
           <Upload aria-hidden className="size-4" />
-          {upload.isPending ? t("simulation.eventLog.uploading") : t("simulation.eventLog.upload")}
+          {upload.isPending || sheets.isPending ? t("simulation.eventLog.uploading") : t("simulation.eventLog.upload")}
         </Button>
       </div>
       {sending && (
@@ -152,14 +166,21 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
       )}
       {tooLarge && (
         <InlineNotice tone="error" title={t("simulation.eventLog.tooLarge", tooLarge)}>
-          {t(/\.xes(\.gz)?$/i.test(tooLarge.name) ? "simulation.eventLog.tooLargeXes" : "simulation.eventLog.tooLargeHint")}
+          {t("simulation.eventLog.tooLargeHint")}
         </InlineNotice>
       )}
       {notLinkable && <InlineNotice tone="error" title={t(`simulation.eventLog.linked.${notLinkable}`)} />}
-      {upload.isError && (
+      {(upload.error ?? sheets.error) && (
         <InlineNotice tone="error" title={t("simulation.eventLog.uploadFailed")}>
-          {httpErrorMessage(upload.error, t("simulation.eventLog.uploadFailed"))}
+          {upload.error instanceof UploadTooHeavy
+            ? t("simulation.eventLog.tooHeavy")
+            : httpErrorMessage(upload.error ?? sheets.error, t("simulation.eventLog.uploadFailed"))}
         </InlineNotice>
+      )}
+      {sheets.isPending && <p role="status" className="sim-eventlog-hint">{t("simulation.eventLog.sheets.reading")}</p>}
+      {workbook && sheets.data && (
+        <SheetChoice file={workbook.name} sheets={sheets.data} busy={upload.isPending} onChoose={(sheet) => send(workbook, sheet)}
+          onLink={() => { setLinking({ files: [workbook] }); setWorkbook(null); }} onClose={() => setWorkbook(null)} />
       )}
       {logs.isError && (
         <InlineNotice
@@ -180,7 +201,7 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
           {logs.data.map((log) => (
             <li key={log.id}>
               <button type="button" className="sim-eventlog-item" onClick={() => setSelectedId(log.id)}>
-                <strong>{log.name}</strong>
+                <strong>{log.sheet ? `${log.name} · ${log.sheet}` : log.name}</strong>
                 <span>
                   {t(isObjectLog(log) ? "simulation.eventLog.objectLog.rows" : "simulation.eventLog.rows", { count: log.row_count })} · {logState(log, t)}
                   {log.template ? ` · ${log.template.name} v${log.template.version}` : ""}
@@ -429,6 +450,7 @@ function EventLogWizard({ log, onRelink, onClose, onDecorations }: {
                 </div>
               )}
               {objectLog && sample.data && <AnalysedObject types={sample.data.object_types} value={draft.caseId[0] ?? ""} onChange={(name) => update({ caseId: [name] })} />}
+              <FileWeight log={log} />
               <TemplatePicker templates={templates.data ?? []} columns={columns} disabled={busy} onApply={applyTemplate} />
               {log.format === "csv" && <p className="sim-eventlog-hint">{t("simulation.eventLog.detectedSeparator", { separator: t(`simulation.eventLog.delimiterName.${delimiterKey(delimiter ?? log.delimiter ?? ",")}`) })}</p>}
               {log.format === "csv" && <details className="sim-eventlog-advanced" open={preview.isError}>
