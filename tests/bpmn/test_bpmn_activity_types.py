@@ -167,7 +167,10 @@ def _refund_after_a_decision(*missing: str) -> ProcessUnderstanding:
         ])],
         exceptions=[],
         flow_edges=[
-            ProcessFlowEdge(id=f"{source}_{target}", source_id=source, target_id=target, label="poi")
+            ProcessFlowEdge(
+                id=f"{source}_{target}", source_id=source, target_id=target,
+                label={("disdice", "storno"): "Sì", ("disdice", "conferma"): "No"}.get((source, target), "poi"),
+            )
             for source, target in edges if not {source, target} & set(missing)
         ],
     )
