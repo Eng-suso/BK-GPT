@@ -126,7 +126,9 @@ def _store(
     # Due fogli dello stesso Excel sono due log: ognuno ha la sua analisi.
     content_hash = hashlib.sha256(f"{payload.content_hash}\0{sheet}".encode()).hexdigest() if sheet else payload.content_hash
     ensure_storage_room(len(payload.data), content_hash=content_hash, log_of_process=process_id)
-    file = workbench.LogFile(filename, content_hash, payload.byte_size, delimiter, load=lambda: payload, sheet=sheet)
+    file = workbench.LogFile(
+        filename, content_hash, payload.byte_size, delimiter, load=lambda: payload, sheet=sheet, max_rows=limits.current().events,
+    )
     first = workbench.run(file, None, questions.preview)
     stored = storage.store_event_log(storage.NewEventLog(
         process_id=process_id,
@@ -483,7 +485,7 @@ def _replayable(event_log_id: str) -> _Replayable:
     analysis = storage.get_analysis(event_log_id)
     if log.mapping is None or analysis is None:
         raise ConformanceUnavailable(
-            "not_mapped", f"Il log «{log.name}» non è ancora mappato: completa il mapping nel wizard."
+            "not_mapped", f"Il log «{log.titled()}» non è ancora mappato: completa il mapping nel wizard."
         )
     process = get_process(log.process_id)
     model = get_bpmn_model(process["bpmn_model_id"]) if process else None
@@ -744,7 +746,7 @@ def mapped_log(event_log_id: str) -> tuple[EventLogResponse, workbench.LogFile, 
     """Il log con il suo file e il mapping salvato."""
     log, file = _file(event_log_id, None)
     if log.mapping is None:
-        raise ValueError(f"Il log «{log.name}» non è ancora mappato: completa il mapping nel wizard.")
+        raise ValueError(f"Il log «{log.titled()}» non è ancora mappato: completa il mapping nel wizard.")
     return log, file, log.mapping
 
 

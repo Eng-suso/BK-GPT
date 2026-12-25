@@ -1,17 +1,20 @@
 """Il file conservato compresso senza perdere niente, e gli Excel letti come tabelle."""
 
+import contextlib
 import gzip
 import io
 import json
 import os
+from dataclasses import replace
 from datetime import datetime, time, timedelta
 
 import pytest
 from openpyxl import Workbook
 from sqlalchemy import select, update
 
-from backend.eventlog import compact
+from backend.eventlog import compact, limits
 from backend.eventlog.compact import Compact, ContentTooLarge, compacted, opened, whole
+from backend.eventlog.mapping import ColumnMapping, apply_mapping
 from backend.eventlog.readers import EventLogFileError, TooManyRows, read_table, read_uploaded_table, uploaded_sheets
 from backend.security import reset_current_tenant_id, set_current_tenant_id
 from backend.workspace_storage import WorkspaceEventLog, WorkspaceEventLogPayload, workspace_connection
@@ -233,15 +236,81 @@ def test_the_limits_of_this_machine_are_told(client):  # noqa: F811
     assert all(value > 0 for value in limits.values())
 
 
-@pytest.mark.parametrize(("name", "megabytes", "lane"), [("a.csv", 20, "event_log"), ("a.csv", 26, "large_event_log"), ("a.xlsx", 2, "event_log"), ("a.xlsx", 3, "large_event_log")])
+@pytest.mark.parametrize(("name", "megabytes", "lane"), [("a.csv", 20, "event_log"), ("a.csv", 26, "large_event_log"), ("a.xlsx", 2, "event_log"), ("a.xlsx", 3, "large_event_log"), ("a.xlsx + 1.zip", 3, "large_event_log")])
 def test_a_workbook_gets_the_memory_of_what_it_contains(monkeypatch, name, megabytes, lane):
     """20 MB di Excel sono 200 MB di tabella: con la memoria dei file consueti non si aprirebbe."""
     asked = []
 
     def read(task, payload, **_):
         asked.append(task)
-        return iter([{"format": "csv", "delimiter": ";"}, {"header": ["a", "b"]}])
+        return iter([{"format": "csv", "delimiter": ";"}, {"header": ["a", "b"], "breaks": []}])
 
     monkeypatch.setattr("backend.eventlog.readers.confined.read", read)
-    read_uploaded_table(name, Compact(b"", megabytes * 1024 * 1024))
+    with contextlib.suppress(KeyError):  # di un pacchetto qui conta solo dove si legge
+        read_uploaded_table(name, Compact(b"", megabytes * 1024 * 1024))
     assert asked == [lane]
+
+
+# --------------------------------------------------------------------------- #
+# Casi emersi dalla revisione
+# --------------------------------------------------------------------------- #
+
+
+def test_a_sheet_with_repeated_titles_does_not_hide_the_others():
+    payload = _workbook(Ordini=ORDERS, Riepilogo=[["Totale", "Totale"], [1, 2]])
+
+    assert [one.sheet for one in uploaded_sheets(payload, 1)] == ["Ordini", "Riepilogo"]
+    assert len(read_uploaded_table("erp.xlsx", payload, sheet="Ordini").rows) == 2
+    with pytest.raises(EventLogFileError, match="Totale"):
+        read_uploaded_table("erp.xlsx", payload, sheet="Riepilogo")
+
+
+def test_row_numbers_are_the_ones_excel_shows():
+    rows = [["Estrazione di gennaio"], [], ["Ordine", "Passo", "Fine"], ["O1", "Crea", "2026-01-05T09:00:00"], [], [], ["O2", "Crea", "ieri"]]
+    table = read_uploaded_table("erp.xlsx", _workbook(Ordini=rows))
+    mapping = ColumnMapping.model_validate({"case_id": ["Ordine"], "activity": ["Passo"], "end": "Fine"})
+    log, quality = apply_mapping(table, mapping, source_name="erp.xlsx")
+
+    assert list(table.lines()) == [4, 7]
+    assert [(issue.code, issue.rows) for issue in quality.issues if issue.excludes_rows] == [("unreadable_timestamp", [7])]
+    assert table.cell(log.events[0], 0) == "O1"
+
+
+def test_linked_tables_say_the_row_of_the_sheet(client):  # noqa: F811
+    headers = _tenant()
+    titled = [["Ordini di gennaio"], [], *ORDERS]
+    sent = client.post(
+        f"/v1/workspace/processes/{_process(client, headers)}/event-log-tables",
+        files=[("files", ("erp.xlsx", _workbook(Ordini=titled, Fatture=INVOICES)))], data={"choices": json.dumps(LINKED)}, headers=headers,
+    ).json()
+    said = {cell for row in sent["preview"]["sample_rows"] for cell in row if ", riga " in cell}
+    assert said == {"erp.xlsx · Ordini, riga 4", "erp.xlsx · Ordini, riga 5", "erp.xlsx · Fatture, riga 2"}
+
+
+def test_a_log_analysed_before_keeps_counting_people_as_its_report_says(client):  # noqa: F811
+    headers = _tenant()
+    log_id = _upload(client, headers, _process(client, headers)).json()["id"]
+    now = client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": MAPPING}, headers=headers).json()
+    assert now["event_log"]["mapping"]["nobody"] is None
+
+    # Un mapping salvato prima che si potesse dire quali valori non sono persone.
+    token = set_current_tenant_id(headers["X-DeliR-Tenant-ID"])
+    try:
+        with workspace_connection() as session:
+            row = session.get_one(WorkspaceEventLog, log_id)
+            row.mapping_json = json.dumps({name: value for name, value in json.loads(row.mapping_json).items() if name != "nobody"})
+    finally:
+        reset_current_tenant_id(token)
+    before = client.get(f"/v1/workspace/event-logs/{log_id}/analysis", headers=headers).json()
+    assert before["event_log"]["mapping"]["nobody"] == []
+
+
+def test_a_stored_log_opens_even_over_the_limit_of_today(client, monkeypatch):  # noqa: F811
+    headers = _tenant()
+    process_id = _process(client, headers)
+    log_id = _upload(client, headers, process_id).json()["id"]
+    monkeypatch.setitem(limits._BY_MACHINE, 16, replace(limits.current(), events=2))
+
+    assert client.get(f"/v1/workspace/event-logs/{log_id}/preview", headers=headers).status_code == 200
+    refused = _upload(client, headers, process_id, payload=CSV + b"\n")
+    assert refused.status_code == 415 and "più di 2 eventi" in refused.json()["error"]["message"]

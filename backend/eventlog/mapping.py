@@ -406,8 +406,7 @@ def apply_mapping(
     seen: set[tuple[str, ...]] = set()
     identical: set[int] = set()
 
-    for position, row in enumerate(table.rows):
-        line = position + FIRST_ROW
+    for position, (line, row) in enumerate(zip(table.lines(), table.rows, strict=True)):
         if on_progress is not None and position % PROGRESS_ROWS == 0:
             on_progress(position / len(table.rows))
         case_id = joined(row, mapping.case_id)

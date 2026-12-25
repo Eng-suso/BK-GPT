@@ -17,6 +17,7 @@ from typing import Any
 
 from python_calamine import CalamineError, CalamineSheet, CalamineWorkbook, SheetTypeEnum
 
+from backend.eventlog import linked_tables
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 from backend.workspace_services.evidence.ooxml import check_ooxml_archive
 
@@ -29,6 +30,8 @@ TOO_MANY_CELLS = "Il file Excel ha troppe celle da leggere: salva il foglio in C
 _BROKEN = "Il file Excel non può essere letto: aprilo in Excel e salvalo di nuovo come .xlsx."
 _LETTERS = 26
 _WEIGHT = 10
+#: Dove una riga di dati riprende dopo un titolo o delle righe vuote: posizione fra i dati, riga nel foglio.
+Breaks = list[tuple[int, int]]
 
 
 def is_workbook(filename: str) -> bool:
@@ -36,8 +39,12 @@ def is_workbook(filename: str) -> bool:
 
 
 def opened_size(filename: str, byte_size: int) -> int:
-    """Quanto c'e' da leggere: un Excel e' compresso, e aperto pesa dieci volte tanto."""
-    return byte_size * (_WEIGHT if is_workbook(filename) else 1)
+    """Quanto c'e' da leggere: un Excel e' compresso, e aperto pesa dieci volte tanto.
+
+    Come un Excel pesano le tabelle collegate: possono contenerne, e unirle moltiplica le righe.
+    """
+    heavy = is_workbook(filename) or filename.lower().endswith(linked_tables.SUFFIX)
+    return byte_size * (_WEIGHT if heavy else 1)
 
 
 def sheets(payload: bytes) -> list[str]:
@@ -50,8 +57,10 @@ def _names(book: CalamineWorkbook) -> list[str]:
     return [one.name for one in book.sheets_metadata if one.typ == SheetTypeEnum.WorkSheet]
 
 
-def sheet_rows(payload: bytes, wanted: str | None = None) -> tuple[list[str], Iterator[tuple[str, ...]]]:
+def sheet_rows(payload: bytes, wanted: str | None = None) -> tuple[list[str], Iterator[tuple[str, ...]], Breaks]:
     """L'intestazione e le righe di un foglio; senza ``wanted``, del primo che ha dei dati.
+
+    I ``Breaks`` si completano scorrendo le righe.
 
     Raises:
         SourceUnreadable: il file non e' un Excel leggibile, o il foglio non c'e' o e' vuoto.
@@ -80,9 +89,13 @@ def _sheet(book: CalamineWorkbook, name: str) -> CalamineSheet:
         raise SourceUnreadable(_BROKEN) from exc
 
 
-def _table(sheet: CalamineSheet) -> tuple[list[str], Iterator[tuple[str, ...]]] | None:
-    rows = (cells for row in sheet.iter_rows() if any(cells := tuple([_text(value) for value in row])))
-    head = next((row for row in rows if sum(map(bool, row)) > 1), None)
+def _table(sheet: CalamineSheet) -> tuple[list[str], Iterator[tuple[str, ...]], Breaks] | None:
+    rows = (
+        (number, cells)
+        for number, row in enumerate(sheet.iter_rows(), 1)
+        if any(cells := tuple([_text(value) for value in row]))
+    )
+    head = next((row for _, row in rows if sum(map(bool, row)) > 1), None)
     if head is None:
         return None
     first = next(rows, None)
@@ -91,7 +104,17 @@ def _table(sheet: CalamineSheet) -> tuple[list[str], Iterator[tuple[str, ...]]] 
     # Una colonna senza titolo ma con dei dati resta, con la lettera che ha in Excel.
     left = sheet.start[1] if sheet.start else 0
     header = [name or f"Colonna {_letter(left + position)}" for position, name in enumerate(head)]
-    return header, chain([first], rows)
+    breaks: Breaks = []
+    return header, _numbered(chain([first], rows), breaks), breaks
+
+
+def _numbered(rows: Iterator[tuple[int, tuple[str, ...]]], breaks: Breaks) -> Iterator[tuple[str, ...]]:
+    expected = 0
+    for position, (number, row) in enumerate(rows):
+        if number != expected:
+            breaks.append((position, number))
+        expected = number + 1
+        yield row
 
 
 def _letter(position: int) -> str:

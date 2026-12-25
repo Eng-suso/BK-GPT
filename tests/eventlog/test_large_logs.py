@@ -211,7 +211,7 @@ def test_a_log_may_exceed_the_general_limit_but_only_for_who_is_known(client, mo
     path = "/v1/workspace/processes/p1/event-logs"
     over_general = {"content-length": str(60 * 1024 * 1024), "content-type": "multipart/form-data; boundary=x"}
     assert client.post("/v1/workspace/sources", content=b"", headers=over_general).status_code == 413
-    assert client.post(path, content=b"", headers={**over_general, "content-length": str(300 * 1024 * 1024)}).status_code == 413
+    assert client.post(path, content=b"", headers={**over_general, "content-length": str(500 * 1024 * 1024)}).status_code == 413
 
     monkeypatch.setattr(settings, "delir_auth_enabled", True)
     monkeypatch.setattr(settings, "delir_auth_provider", "token")

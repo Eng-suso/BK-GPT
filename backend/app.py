@@ -20,6 +20,7 @@ from backend.api.http_guards import (
     BodyLimit,
     BodySizeLimitMiddleware,
     IdentityBeforeBodyMiddleware,
+    LongAnswerMiddleware,
     SecurityHeadersMiddleware,
     content_security_policy,
     origin_of,
@@ -453,6 +454,11 @@ def verify_large_body_sender(authorization: str) -> None:
         verify_bearer(authorization)
 
 
+# Le schermate di un event log; l'OCEL si scarica come file e la sua risposta non e' JSON.
+app.add_middleware(
+    LongAnswerMiddleware,
+    paths=re.compile(r"/v1/workspace/(event-log|processes/[^/]+/(event-log|measured|financial-impact)|clients/[^/]+/process-links).*(?<!/ocel)"),
+)
 app.add_middleware(
     IdentityBeforeBodyMiddleware,
     max_anonymous_bytes=MAX_ANONYMOUS_BODY_BYTES,
@@ -469,10 +475,10 @@ app.add_middleware(
             event_log_limits.current().largest() + MULTIPART_MARGIN_BYTES,
             "Il file supera il limite per gli event log.",
         ),
-        # Di un Excel si leggono i fogli prima di sceglierne uno: arriva intero.
+        # Di un Excel si leggono i fogli prima di sceglierne uno: arriva intero, da solo o con le altre tabelle.
         BodyLimit(
             re.compile(r"/v1/workspace/event-log-tables/columns"),
-            event_log_limits.current().workbook + MULTIPART_MARGIN_BYTES,
+            max(event_log_limits.current().workbook, event_log_limits.current().linked) + MULTIPART_MARGIN_BYTES,
             "Il file supera il limite per gli event log.",
         ),
     ],

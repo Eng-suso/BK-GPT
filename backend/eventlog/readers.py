@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import csv
 import io
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import islice
+from operator import itemgetter
 from typing import Any
 
 from backend.eventlog import linked_tables, workbook
@@ -66,6 +68,21 @@ class Table:
     format: str = "csv"
     #: Gli oggetti di ogni riga, se il file li dice lui (OCEL). Senza, li indica il consulente nel mapping.
     linked: LinkedRows | None = None
+    #: Dove la numerazione delle righe del file salta (``workbook.Breaks``); vuoto, i dati iniziano dalla seconda.
+    breaks: tuple[tuple[int, int], ...] = ()
+
+    def lines(self) -> Iterator[int]:
+        """Il numero che ogni riga ha nel file, come lo vede chi lo apre."""
+        breaks = self.breaks or ((0, FIRST_ROW),)
+        ends = (*(position for position, _ in breaks[1:]), len(self.rows))
+        for (position, line), end in zip(breaks, ends, strict=True):
+            yield from range(line, line + end - position)
+
+    def _index(self, line: int) -> int:
+        if not self.breaks:
+            return line - FIRST_ROW
+        position, start = self.breaks[bisect_right(self.breaks, line, key=itemgetter(1)) - 1]
+        return position + line - start
 
     def cell(self, event: CanonicalEvent, position: int) -> str:
         """Il dato del file per quell'evento. Chi vuole un dato non mappato passa da qui: nessun altro conta le righe.
@@ -74,7 +91,7 @@ class Table:
         """
         if not event.source_row:
             return ""
-        index = event.source_row - FIRST_ROW
+        index = self._index(event.source_row)
         if self.linked is not None and (own := self.linked.own(index, position, event.case_id)) is not None:
             return own
         return self.rows[index][position].strip()
@@ -82,7 +99,7 @@ class Table:
     def codes(self, event: CanonicalEvent, position: int) -> tuple[str, ...]:
         """Come ``cell``, ma una cella che elenca piu' oggetti li da' uno per uno."""
         if event.source_row and self.linked is not None:
-            found = self.linked.codes(event.source_row - FIRST_ROW, position, event.case_id)
+            found = self.linked.codes(self._index(event.source_row), position, event.case_id)
             if found is not None:
                 return found
         return (self.cell(event, position),)
@@ -109,6 +126,8 @@ class Reading:
     rows: Iterator[Sequence[str]]
     format: str
     delimiter: str | None = None
+    #: Come l'intestazione, si completano a righe finite.
+    breaks: workbook.Breaks = field(default_factory=list)
 
     def table(self, max_rows: int | None = None) -> Table:
         """
@@ -132,7 +151,10 @@ class Reading:
         for position, one in enumerate(rows):
             if len(one) < width:
                 rows[position] = one + ("",) * (width - len(one))
-        return Table(header=tuple(self.header), rows=tuple(rows), delimiter=self.delimiter, format=self.format)
+        return Table(
+            header=tuple(self.header), rows=tuple(rows), delimiter=self.delimiter, format=self.format,
+            breaks=tuple((position, line) for position, line in self.breaks),
+        )
 
 
 def read_csv(content: Content, delimiter: str | None = None) -> Table:
@@ -210,11 +232,10 @@ def read_xes(content: Content) -> Table:
 
 def _stream_workbook(content: Content, sheet: str | None) -> Reading:
     try:
-        header, rows = workbook.sheet_rows(whole(content), sheet)
+        header, rows, breaks = workbook.sheet_rows(whole(content), sheet)
     except SourceUnreadable as exc:
         raise EventLogFileError(str(exc)) from exc
-    _check_names(header)
-    return Reading(header, rows, workbook.FORMAT)
+    return Reading(header, rows, workbook.FORMAT, breaks=breaks)
 
 
 def read_table(filename: str, content: Content, delimiter: str | None = None, sheet: str | None = None) -> Table:
@@ -228,7 +249,9 @@ def stream_table(filename: str, content: Content, delimiter: str | None = None, 
     if filename.lower().endswith(".xes"):
         return Reading(*stream_xes(opened(content)), "xes")
     if workbook.is_workbook(filename):
-        return _stream_workbook(content, sheet)
+        reading = _stream_workbook(content, sheet)
+        _check_names(reading.header)
+        return reading
     if filename.lower().endswith((".csv", ".txt", ".tsv")):
         return _stream_csv(content, delimiter)
     raise EventLogFileError(UNSUPPORTED)
@@ -240,9 +263,9 @@ def stream_values(filename: str, content: Content, delimiter: str | None, sheet:
         # Le tabelle com'erano: unite pesano molte volte di piu'. Le unisce chi riceve la risposta.
         spec, files = linked_tables.unpacked(whole(content))
         yield {"format": found, "choices": spec.model_dump(mode="json")}
-        for name, reading in _linked_readings(spec, dict(files)):
-            yield {"file": name, "header": reading.header}
+        for _, reading in _linked_readings(spec, dict(files)):
             yield from _blocks(reading.rows)
+            yield {"header": reading.header, "breaks": reading.breaks}
         return
     if found is not None:
         yield {"format": found}
@@ -251,7 +274,7 @@ def stream_values(filename: str, content: Content, delimiter: str | None, sheet:
     reading = stream_table(filename, content, delimiter, sheet)
     yield {"delimiter": reading.delimiter, "format": reading.format}
     yield from _blocks(reading.rows)
-    yield {"header": reading.header}
+    yield {"header": reading.header, "breaks": reading.breaks}
 
 
 def _linked_readings(
@@ -262,7 +285,7 @@ def _linked_readings(
 
 
 def sheet_heads(content: bytes, rows: int) -> Iterator[Any]:
-    """Ogni foglio con dei dati e le sue prime righe, come valori JSON."""
+    """Ogni foglio con dei dati e le sue prime righe, come valori JSON. Uno con colonne omonime si rifiuta solo se scelto."""
     for name in workbook.sheets(content):
         reading = _stream_workbook(content, name)
         yield {"sheet": name, "header": reading.header, "rows": list(islice(reading.rows, rows))}
@@ -292,23 +315,20 @@ def _joined(tables: dict[str, Table], spec: linked_tables.LinkedTables) -> tuple
     return log, {**broken, **unread}
 
 
-def _tables_in(answer: Iterator[Any]) -> dict[str, Table]:
-    """Le tabelle mandate da ``stream_values``: di ognuna prima l'intestazione, poi le righe."""
-    tables: dict[str, Table] = {}
-    head = next(answer, None)
-    while head is not None:
-        following: list[Any] = []
+def _table_in(answer: Iterator[Any], about: Mapping[str, Any], max_rows: int | None = None) -> Table:
+    """Una tabella mandata da ``stream_values``: prima le righe, poi l'intestazione."""
+    header: list[str] = []
+    breaks: workbook.Breaks = []
 
-        def rows(ahead: list[Any] = following) -> Iterator[Sequence[str]]:
-            for value in answer:
-                if isinstance(value, dict):
-                    ahead.append(value)
-                    return
-                yield from value
+    def rows() -> Iterator[Sequence[str]]:
+        for value in answer:
+            if isinstance(value, dict):
+                header.extend(value["header"])
+                breaks.extend(value["breaks"])
+                return
+            yield from value
 
-        tables[head["file"]] = Reading(head["header"], rows(), "csv").table()
-        head = following[0] if following else None
-    return tables
+    return Reading(header, rows(), about["format"], about.get("delimiter"), breaks).table(max_rows)
 
 
 def _linked(found: str, log: Ocel, broken: dict[BrokenRule, Broken]) -> Table:
@@ -342,12 +362,11 @@ def read_uploaded_table(
         raise EventLogFileError(workbook.TOO_MANY_CELLS if too_many else str(exc)) from exc
     about = next(answer)
     if _objects_in(filename) is None:
-        header: list[str] = []
-        return Reading(header, _rows_in(answer, header), about["format"], about["delimiter"]).table(max_rows)
+        return _table_in(answer, about, max_rows)
     try:
         if "choices" in about:
             spec = linked_tables.LinkedTables.model_validate(about["choices"])
-            table = _linked(about["format"], *_joined(_tables_in(answer), spec))
+            table = _linked(about["format"], *_joined({table.name(): _table_in(answer, about) for table in spec.tables}, spec))
         else:
             table = _linked(about["format"], *from_values(answer))
     except SourceUnreadable as exc:
@@ -355,14 +374,6 @@ def read_uploaded_table(
     if max_rows is not None and len(table.rows) > max_rows:
         raise TooManyRows(max_rows)
     return table
-
-
-def _rows_in(answer: Iterator[Any], header: list[str]) -> Iterator[Sequence[str]]:
-    for value in answer:
-        if isinstance(value, dict):
-            header += value["header"]
-        else:
-            yield from value
 
 
 @dataclass(frozen=True, slots=True)

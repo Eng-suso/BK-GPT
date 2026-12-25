@@ -13,7 +13,7 @@ from __future__ import annotations
 import io
 import zipfile
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Protocol
 
 from pydantic import Field, ValidationError, model_validator
@@ -52,6 +52,7 @@ class ReadTable(Protocol):
     def header(self) -> tuple[str, ...]: ...
     @property
     def rows(self) -> tuple[tuple[str, ...], ...]: ...
+    def lines(self) -> Iterator[int]: ...
 
 
 class TableLink(Spec):
@@ -218,7 +219,7 @@ class _Rows:
         kinds = {one.name: _VALUE_TYPES[one.type] for one in choices.attributes}
         if choices.type is not None:
             log.object_types.setdefault(choices.type, {}).update(kinds)
-        for number, row in enumerate(self._table.rows, 2):
+        for number, row in zip(self._table.lines(), self._table.rows, strict=True):
             own = self._own(row)
             if choices.type is not None and own is None:
                 self.unread["row_without_id"] += 1

@@ -72,6 +72,8 @@ class LogFile:
     load: Callable[[], Content]
     #: Il foglio di un Excel; ``None`` = il primo con dei dati.
     sheet: str | None = None
+    #: Gli eventi ammessi, per un file che arriva ora: uno gia' conservato si apre sempre.
+    max_rows: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,9 +126,9 @@ class _Workbench:
         for left in reversed(range(_ATTEMPTS)):
             pool, progress = self._enter()
             try:
-                answer = pool.submit(_serve, ticket, key, spec, None, work, kwargs).result()
+                answer = pool.submit(_serve, ticket, key, file.max_rows, spec, None, work, kwargs).result()
                 if answer is _NOT_HELD:
-                    answer = pool.submit(_serve, ticket, key, spec, file.load(), work, kwargs).result()
+                    answer = pool.submit(_serve, ticket, key, file.max_rows, spec, file.load(), work, kwargs).result()
                 return answer
             except BrokenProcessPool as exc:
                 self._drop(pool)
@@ -255,7 +257,7 @@ def run[T](
 
 
 def _prepare(file: LogFile, mapping: ColumnMapping | None) -> Prepared:
-    table = read_uploaded_table(file.name, file.load(), file.delimiter, sheet=file.sheet, max_rows=limits.current().events)
+    table = read_uploaded_table(file.name, file.load(), file.delimiter, sheet=file.sheet, max_rows=file.max_rows)
     return Prepared(table) if mapping is None else _with_events(table, mapping, file.name)
 
 
@@ -312,7 +314,7 @@ def _leave_with_the_server() -> None:
 
 
 def _serve(
-    number: int, key: _FileKey, spec: str | None, payload: Content | None, work: Callable[..., Any], kwargs: dict[str, Any]
+    number: int, key: _FileKey, max_rows: int | None, spec: str | None, payload: Content | None, work: Callable[..., Any], kwargs: dict[str, Any]
 ) -> Any:
     global _ticket
     _ticket = number
@@ -325,7 +327,7 @@ def _serve(
         _report("reading", 0.0)
         name, _, delimiter, sheet = key
         _held.prepared = Prepared(read_uploaded_table(
-            name, payload, delimiter, sheet=sheet, max_rows=limits.current().events, on_progress=_report_reading
+            name, payload, delimiter, sheet=sheet, max_rows=max_rows, on_progress=_report_reading
         ))
         # Il separatore riconosciuto e' quello con cui il file verra' richiesto dopo.
         _held.key = (name, key[1], _held.prepared.table.delimiter, sheet)

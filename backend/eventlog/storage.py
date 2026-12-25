@@ -669,6 +669,11 @@ def _objects_of(session: Session, row: WorkspaceEventLog) -> list[ObjectTypeResp
     ]
 
 
+def _mapping(written: str) -> ColumnMapping:
+    """Il mapping con cui il log e' stato analizzato: prima di ``nobody`` ogni valore contava come una persona."""
+    return ColumnMapping.model_validate({"nobody": (), **json.loads(written)})
+
+
 def _log_response(session: Session, row: WorkspaceEventLog) -> EventLogResponse:
     template = session.get(WorkspaceEventLogTemplate, row.template_id) if row.template_id else None
     return EventLogResponse(
@@ -684,7 +689,7 @@ def _log_response(session: Session, row: WorkspaceEventLog) -> EventLogResponse:
         row_count=row.row_count,
         columns=json.loads(row.columns_json),
         status=row.status,
-        mapping=ColumnMapping.model_validate_json(row.mapping_json) if row.mapping_json else None,
+        mapping=_mapping(row.mapping_json) if row.mapping_json else None,
         template=EventLogTemplateRef(
             id=template.id, template_key=template.template_key, version=template.version, name=template.name
         ) if template is not None else None,
