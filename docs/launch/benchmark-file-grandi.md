@@ -58,11 +58,12 @@ carica in CSV, dove pesa 120 MB.
 
 ## Due consulenti insieme
 
-Due aziende diverse, ognuna con un CSV da 350 MB e 3,9 milioni di eventi, dallo stesso server configurato per 32 GB:
+Due aziende diverse, ognuna con un CSV da 1.003 MB e 3,7 milioni di eventi, dallo stesso server configurato per 32 GB:
 
-- caricamento in 32 s e analisi in 64 s, in parallelo;
-- quattro schermate a testa, alternate: 13-17 s l'una, senza rileggere il file dell'altro;
-- 7,0 GB in tutto, server compreso, su 10; `/health` risponde sempre entro 0,5 s;
+- caricamento in 45 s e analisi in 58 s, in parallelo;
+- quattro schermate a testa, alternate: circa 15 s l'una, senza rileggere il file dell'altro;
+- 6,8 GB in tutto, server compreso, su 10; `/health` risponde sempre entro 0,5 s;
+- nessuna risposta resta muta oltre 30 s: Cloudflare chiude dopo 100, e una risposta lunga manda un segno di vita ogni 15;
 - chi chiede il log dell'altra azienda riceve 404, in lettura e in cancellazione.
 
 ## Il file conservato è identico
