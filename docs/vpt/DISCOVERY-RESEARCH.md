@@ -9,7 +9,7 @@ un altro può rifare. Regole del voto e delle prove cieche: [`PROTOCOL.md`](./PR
 |---|---|---|
 | R0 inventario di codice e log | fatto | [`registry.json`](../../datasets/registry.json), qui sotto |
 | R1 baseline e divisioni congelate | fatto | commit `2c39c576`, [`bench-pdc/`](./bench-pdc), [`splits.json`](../../datasets/splits.json) |
-| R2 log pubblici nuovi | in corso | mancano BPI 2013 «problemi» e i log di scalabilità 4TU: il sito `doi.org` non è raggiungibile |
+| R2 log pubblici nuovi | in corso | BPI 2013 completo, scalabilità, cerniere e basi relazionali sono nel manifest; da scaricare e misurare |
 | R3 generatore con almeno 1.000 processi e tre famiglie | in corso | alberi di processo più tre famiglie di reti (`generated_nets.py`): automi, ordini parziali, reti con attese e scelte lontane; mancano rumore per tipo, orari e casi interrotti veri |
 | R4 analisi degli errori | in corso | registro delle ipotesi |
 | R5 letteratura e confronto con altri miner | da fare | |
@@ -36,6 +36,36 @@ un altro può rifare. Regole del voto e delle prove cieche: [`PROTOCOL.md`](./PR
   simulazione restano nel lucchetto: se tenerli lo decide Sohayb.
 - La raccolta di *Review and Benchmark* contiene copie filtrate di quei due log: resta chiusa. Per confrontarsi con i suoi numeri servono i soli log non chiusi.
 - Tutto ciò che è stato scelto finora viene dal PDC e dai semi 0–8999: 98 lì non prova che valga altrove.
+
+## Che cosa bisogna battere
+
+Punteggi pubblicati, da E. Verbeek, [ProM 6.15 Xcavator](https://hverbeek.win.tue.nl/prom-6-15-xcavator-plugin-scores-well-on-pdc-data-sets/), letti il
+2026-12-25. Fino al 2019 il voto è la quota di casi classificati bene, dal 2020 è F. Le nostre misure sono in `HANDOFF.md`.
+
+| Edizione | Vincitore | Xcavator |
+|---|---:|---:|
+| 2016 | 96,5 | 89,0 |
+| 2017 | **98,5** | 84,0 |
+| 2019 | **99,8** | 90,8 |
+| 2020 | 76,2 | 89,1 |
+| 2021 | 96,2 | **97,8** |
+| 2022 | 89,5 | 89,5 |
+| 2023 | 84,0 | 92,3 |
+| 2024 | 90,9 | 92,9 |
+| 2025 | 91,8 | **92,9** |
+
+Il riferimento sul 2025 è quindi 92,9, non il 91,9 di Pyrrhus. I vincitori fino al 2019 erano fatti a mano sui singoli log.
+
+## Consegna al PDC 2027
+
+[Regolamento](https://icpmconference.org/2027/process-discovery-contest/) letto il 2026-12-25: consegna entro l'**8 gennaio 2027**, dati pubblici dal 9.
+
+- Si scrive a Eric Verbeek, che manda il link per caricare: lo può fare solo Sohayb.
+- `Discover.bat <log> <modello>`: percorsi senza estensione. Se il modello è solo PNML o BPMN basta questo. Le abitudini non stanno in un disegno, quindi
+  serve anche `Classify.bat <prova> <base> <modello> <risultato>`, che scrive `pdc:isPos` su ogni caso. Si gira su Windows.
+- 288 log da 1.000 casi, 96 coppie di prova. Un terzo dei log ha errori (20% dei casi: un evento tolto 40%, spostato 20%, copiato 40%); un terzo porta 20 casi
+  segnati giusti e 20 segnati sbagliati, che si possono usare. Oltre 10 minuti in media per log la consegna è nulla.
+- Si possono consegnare più algoritmi e più configurazioni.
 
 ## Registro delle ipotesi
 
