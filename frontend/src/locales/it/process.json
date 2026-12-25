@@ -1503,7 +1503,7 @@
       "intro": "Carica l'export di un sistema (CSV, Excel, XES o OCEL 2.0): colonne, formati, qualità dei dati e KPI reali con lo stesso calcolo della simulazione.",
       "delimiter": "Separatore",
       "delimiterAuto": "Riconosci automaticamente",
-      "autoRead": "Colonne e separatore vengono riconosciuti dal file. Per collegare più tabelle (ordini, righe, fatture) selezionare insieme tutti i file CSV.",
+      "autoRead": "Colonne e separatore vengono riconosciuti dal file. Per collegare più tabelle (ordini, righe, fatture) selezionare insieme tutti i file CSV o Excel.",
       "detectedSeparator": "Separatore rilevato: {{separator}}",
       "correctSeparator": "Il file non si legge correttamente? Correggi il separatore",
       "fileRows": "{{count, number}} righe nel file",

@@ -28,10 +28,16 @@ NO_TABLE = "Il file Excel non ha fogli con una tabella: servono un'intestazione,
 TOO_MANY_CELLS = "Il file Excel ha troppe celle da leggere: salva il foglio in CSV e caricalo così, oppure togli le colonne che non servono."
 _BROKEN = "Il file Excel non può essere letto: aprilo in Excel e salvalo di nuovo come .xlsx."
 _LETTERS = 26
+_WEIGHT = 10
 
 
 def is_workbook(filename: str) -> bool:
     return filename.lower().endswith(SUFFIX)
+
+
+def opened_size(filename: str, byte_size: int) -> int:
+    """Quanto c'e' da leggere: un Excel e' compresso, e aperto pesa dieci volte tanto."""
+    return byte_size * (_WEIGHT if is_workbook(filename) else 1)
 
 
 def sheets(payload: bytes) -> list[str]:

@@ -88,7 +88,7 @@ def write_csv(out: io.BufferedWriter, header: list[str], rows: Iterable[Row], si
     text = io.TextIOWrapper(out, encoding="utf-8", newline="", write_through=True)
     writer = csv.writer(text)
     writer.writerow(header)
-    for block in itertools.batched(rows, 10_000):
+    for block in itertools.batched(rows, 10_000, strict=False):
         writer.writerows(block)
         if out.tell() >= size:
             break
@@ -144,14 +144,14 @@ def write_xlsx(out: io.BufferedWriter, header: list[str], rows: Iterable[Row], s
                       f'<Relationship Id="r2" Type="{office}/sharedStrings" Target="sharedStrings.xml"/></Relationships>')
         with book.open("xl/worksheets/sheet1.xml", "w", force_zip64=True) as sheet:
             sheet.write(f"<worksheet {main}><sheetData>{xml(tuple(header))}".encode())
-            for block in itertools.batched(itertools.islice(rows, SHEET_ROWS - 1), 10_000):
+            for block in itertools.batched(itertools.islice(rows, SHEET_ROWS - 1), 10_000, strict=False):
                 sheet.write("".join(map(xml, block)).encode())
                 if out.tell() >= size:
                     break
             sheet.write(b"</sheetData></worksheet>")
         with book.open("xl/sharedStrings.xml", "w", force_zip64=True) as shared:
             shared.write(f"<sst {main}>".encode())
-            for many in itertools.batched(texts, 10_000):
+            for many in itertools.batched(texts, 10_000, strict=False):
                 shared.write("".join([f"<si><t>{escape(text)}</t></si>" for text in many]).encode())
             shared.write(b"</sst>")
 
@@ -173,12 +173,21 @@ def write_objects(out: io.BufferedWriter, format: str, header: list[str], rows: 
     out.write(content(sample + list(itertools.islice(source, max(0, needed - len(sample))))))
 
 
-def write_file(path: Path, format: str, size: int, events: int) -> None:
+def with_codes(rows: Iterable[Row], columns: int) -> Iterator[Row]:
+    """In coda a ogni riga dei codici che non si ripetono, come il numero di registrazione di un gestionale."""
+    for number, row in enumerate(rows):
+        yield (*row, *(f"{number:010d}-{column}-{hash((number, column)) & 0xFFFFFFFFFF:010x}" for column in range(columns)))
+
+
+def write_file(path: Path, format: str, size: int, events: int, codes: int) -> None:
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     with log_file(config).open("rb") as source:
         header, found = stream_xes(source)
         rows = list(found)
-    wanted = itertools.islice(repeated(rows, header.index(CASE)), events)
+    wanted: Iterable[Row] = itertools.islice(repeated(rows, header.index(CASE)), events)
+    if codes:
+        header = [*header, *(f"codice {column}" for column in range(codes))]
+        wanted = with_codes(wanted, codes)
     with path.open("wb") as out:
         if format in WRITERS:
             WRITERS[format](out, header, wanted, size)
@@ -235,6 +244,7 @@ def main() -> int:
     parser.add_argument("--format", choices=FORMATS, required=True)
     parser.add_argument("--mb", type=int, required=True)
     parser.add_argument("--events", type=int, required=True)
+    parser.add_argument("--codes", type=int, default=0, help="colonne in piu', con un valore diverso a ogni riga")
     parser.add_argument("--budget-mb", type=int)
     args = parser.parse_args()
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
@@ -242,10 +252,10 @@ def main() -> int:
         path = Path(folder) / FORMATS[args.format]
         # In un processo suo: le righe con cui si scrive il file non contano nella misura.
         with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as writer:
-            writer.submit(write_file, path, args.format, args.mb * limits.MB, args.events).result()
+            writer.submit(write_file, path, args.format, args.mb * limits.MB, args.events, args.codes).result()
         found = measure(path, object_config(config) if args.format.startswith("ocel") else config)
     workbench.close()
-    print(json.dumps({"format": args.format, **found}, ensure_ascii=False))
+    print(json.dumps({"format": args.format, "codes": args.codes, **found}, ensure_ascii=False))
     return int(args.budget_mb is not None and max(found["analysis_peak_mb"].values()) > args.budget_mb)
 
 

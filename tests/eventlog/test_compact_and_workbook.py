@@ -231,3 +231,17 @@ def test_the_limits_of_this_machine_are_told(client):  # noqa: F811
     limits = client.get("/v1/workspace/event-log-limits", headers=_tenant()).json()
     assert limits.keys() == {"table", "xlsx", "xes", "ocel", "linked", "events"}
     assert all(value > 0 for value in limits.values())
+
+
+@pytest.mark.parametrize(("name", "megabytes", "lane"), [("a.csv", 20, "event_log"), ("a.csv", 26, "large_event_log"), ("a.xlsx", 2, "event_log"), ("a.xlsx", 3, "large_event_log")])
+def test_a_workbook_gets_the_memory_of_what_it_contains(monkeypatch, name, megabytes, lane):
+    """20 MB di Excel sono 200 MB di tabella: con la memoria dei file consueti non si aprirebbe."""
+    asked = []
+
+    def read(task, payload, **_):
+        asked.append(task)
+        return iter([{"format": "csv", "delimiter": ";"}, {"header": ["a", "b"]}])
+
+    monkeypatch.setattr("backend.eventlog.readers.confined.read", read)
+    read_uploaded_table(name, Compact(b"", megabytes * 1024 * 1024))
+    assert asked == [lane]

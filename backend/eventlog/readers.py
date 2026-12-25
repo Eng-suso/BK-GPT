@@ -326,7 +326,7 @@ def read_uploaded_table(
         EventLogFileError: Il file non si legge come event log.
         confined.ReaderInterrupted: La lettura e' stata fermata; si puo' riprovare.
     """
-    task: confined.Task = "event_log" if size_of(content) <= confined.USUAL_FILE_BYTES else "large_event_log"
+    task: confined.Task = "event_log" if workbook.opened_size(filename, size_of(content)) <= confined.USUAL_FILE_BYTES else "large_event_log"
     try:
         answer = confined.read(
             task, content.data if isinstance(content, Compact) else content, on_progress=on_progress,
@@ -374,7 +374,7 @@ def uploaded_sheets(content: bytes, rows: int) -> list[SheetHead]:
     Raises:
         Le stesse di ``read_uploaded_table``.
     """
-    task: confined.Task = "workbook" if len(content) <= confined.USUAL_FILE_BYTES else "large_workbook"
+    task: confined.Task = "workbook" if workbook.opened_size(workbook.SUFFIX, len(content)) <= confined.USUAL_FILE_BYTES else "large_workbook"
     try:
         found = list(confined.read(task, content, rows=str(rows)))
     except SourceUnreadable as exc:

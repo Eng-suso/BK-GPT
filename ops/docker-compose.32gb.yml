@@ -14,8 +14,8 @@ services:
   file-reader:
     environment:
       # Un foglio Excel pieno, 1.048.575 righe per 21 colonne, ne chiede 1,7 GB.
-      DELIR_READER_LARGE_MB: "2560"
-    deploy: { resources: { limits: { memory: 3g } } }
+      DELIR_READER_LARGE_MB: "3072"
+    deploy: { resources: { limits: { memory: 3584m } } }
 
   app:
     environment:

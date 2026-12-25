@@ -42,10 +42,9 @@ from backend.eventlog.compact import Content
 from backend.eventlog.mapping import ColumnMapping, QualityReport, apply_mapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.readers import Table, read_uploaded_table
-from backend.eventlog.workbook import is_workbook
+from backend.eventlog.workbook import opened_size
 
 INLINE_BYTES = 4 * 1024 * 1024
-_WORKBOOK_WEIGHT = 10
 IDLE_SECONDS = 600.0
 #: Quante volte riparte un lavoro che aspettava dietro a uno finito male.
 _ATTEMPTS = 3
@@ -101,8 +100,8 @@ _FileKey = tuple[str, str, str | None, str | None]
 
 
 def is_large(name: str, byte_size: int) -> bool:
-    """Se il file si legge nel processo a parte. Un Excel e' compresso: aperto pesa dieci volte tanto."""
-    return byte_size * (_WORKBOOK_WEIGHT if is_workbook(name) else 1) > INLINE_BYTES
+    """Se il file si legge nel processo a parte."""
+    return opened_size(name, byte_size) > INLINE_BYTES
 
 
 # --------------------------------------------------------------------------- #

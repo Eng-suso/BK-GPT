@@ -1501,7 +1501,7 @@
       "intro": "Upload a system export (CSV, Excel, XES or OCEL 2.0): columns, formats, data quality and real KPIs computed exactly like the simulation.",
       "delimiter": "Separator",
       "delimiterAuto": "Detect automatically",
-      "autoRead": "Columns and separator are recognised from the file. To link several tables (orders, lines, invoices), select all the CSV files together.",
+      "autoRead": "Columns and separator are recognised from the file. To link several tables (orders, lines, invoices), select all the CSV or Excel files together.",
       "detectedSeparator": "Detected separator: {{separator}}",
       "correctSeparator": "File not reading correctly? Change separator",
       "fileRows": "{{count, number}} rows in the file",

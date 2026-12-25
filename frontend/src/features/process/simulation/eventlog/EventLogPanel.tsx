@@ -195,7 +195,7 @@ export function EventLogPanel({ onDecorations }: { onDecorations?: OnLogOverlay 
           <Skeleton className="h-11 w-full" />
         </div>
       )}
-      {logs.data?.length === 0 && <EmptyState title={t("simulation.eventLog.empty")} description={t("simulation.eventLog.emptyHint")} />}
+      {logs.data?.length === 0 && !workbook && <EmptyState title={t("simulation.eventLog.empty")} description={t("simulation.eventLog.emptyHint")} />}
       {logs.data && logs.data.length > 0 && (
         <ul className="sim-eventlog-list" aria-label={t("simulation.eventLog.list")}>
           {logs.data.map((log) => (
