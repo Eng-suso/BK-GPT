@@ -262,6 +262,7 @@ def main(argv: list[str] | None = None) -> int:
         if e["mode"] in wanted
         and e.get("collection") in collections
         and (args.open_holdout or not e.get("sealed"))
+        and not locked(i)  # un log chiuso si apre uno alla volta, per nome
     ] + args.ids
     if not ids:
         parser.error("indica gli id, --all o --collection")

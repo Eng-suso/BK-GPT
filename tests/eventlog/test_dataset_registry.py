@@ -62,3 +62,13 @@ def test_who_opened_a_sealed_log_is_written_down():
     log = [json.loads(line) for line in (fetch_datasets.ROOT / "datasets" / "access_log.jsonl").read_text(encoding="utf-8").splitlines()]
     opened = {one["id"] for one in REGISTERED.values() if one["split"] == "sealed" and one["used_in_development"]}
     assert opened == {line["dataset"] for line in log if line.get("error")}
+
+
+def test_a_sealed_log_is_opened_one_at_a_time_and_never_with_all_the_others(monkeypatch):
+    taken = []
+    monkeypatch.setattr(fetch_datasets, "fetch", lambda entry, **_: taken.append(entry["id"]))
+
+    assert fetch_datasets.main(["fetch", "--all", "--collection", "radar", "--open-sealed", "prova"]) == 0
+
+    assert "bpic2019" in taken
+    assert not [one for one in taken if fetch_datasets.locked(one)]

@@ -152,7 +152,8 @@ def test_fetch_all_leaves_the_radar_collection_out(monkeypatch) -> None:
     assert radar, "la collezione radar e' vuota"
     core = _fetched_ids(monkeypatch, ["fetch", "--all"])
     assert core and not radar & set(core)
-    radar_fetch = {i for i in radar if MANIFEST[i]["mode"] == "fetch"}
+    # I log chiusi della ricerca sulla discovery si aprono solo per nome.
+    radar_fetch = {i for i in radar if MANIFEST[i]["mode"] == "fetch" and not fetch_datasets.locked(i)}
     assert (
         set(_fetched_ids(monkeypatch, ["fetch", "--collection", "radar"]))
         == radar_fetch
