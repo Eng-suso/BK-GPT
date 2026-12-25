@@ -544,6 +544,8 @@ class ClaimRelationSide(BaseModel):
     claim_id: int
     source_id: str
     source_name: str
+    #: Il processo a cui e' legato il file; ``None`` se vale per tutto il progetto o il cliente.
+    process_name: str | None = None
     statement: str
     anchor_ref: str
     quote: str

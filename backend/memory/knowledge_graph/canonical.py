@@ -1243,25 +1243,28 @@ def write_source_claims(
         contradiction_ids: dict[int, str] = {}
         wanted = [d for d in divergences or () if d.ordinal in claim_ids]
         alive = {
-            str(row.id)
+            str(row.id): str(row.process_id) if row.process_id else None
             for row in session.execute(
-                text("SELECT id FROM kg_claim WHERE id = ANY(CAST(:ids AS uuid[]))"),
+                text("SELECT id, process_id FROM kg_claim WHERE id = ANY(CAST(:ids AS uuid[]))"),
                 {"ids": _pg_uuid_array([d.other_claim_id for d in wanted])},
             )
-        } if wanted else set()
+        } if wanted else {}
         for divergence in wanted:
             if divergence.other_claim_id not in alive:
                 continue
+            other_process = alive[divergence.other_claim_id]
+            involved = [one for one in dict.fromkeys((str(process_id) if process_id else None, other_process)) if one]
             contradiction_ids[divergence.key] = write_contradiction(
                 consultant_id, client_id,
                 f"{divergence.source_name} e {divergence.other_source_name} divergono",
-                project_id=project_id, process_id=process_id,
+                # Fra due processi sta sul progetto: la devono vedere tutti e due.
+                project_id=project_id, process_id=process_id if len(involved) < 2 else None,
                 conflicting_claim_ids=[claim_ids[divergence.ordinal], divergence.other_claim_id],
                 conflicting_statements=[divergence.statement, divergence.other_statement],
                 resolution_question=_resolution_question(divergence),
                 severity=_DIVERGENCE_SEVERITY.get(divergence.divergence_type, "low"),
                 divergence_type=divergence.divergence_type,
-                affected_process_ids=[str(process_id)] if process_id else None,
+                affected_process_ids=involved or None,
                 source_ids=[source_id],
                 tx=session,
             )

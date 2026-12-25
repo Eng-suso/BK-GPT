@@ -11,11 +11,12 @@ import pytest
 
 from backend.workspace_services.evidence import reconcile as reconcile_module
 from backend.workspace_services.evidence.reconcile import (
+    MAX_CALLS,
     MAX_INPUT_CHARS,
     Reconciliation,
     reconcile_claims,
     reconcile_prompt_version,
-    render_claims,
+    split_claims,
 )
 
 NEW = [
@@ -108,15 +109,54 @@ def test_nothing_to_compare_costs_nothing(model):
     assert reconcile_claims(NEW, []).relations == []
 
 
-def test_existing_claims_past_the_budget_are_left_out_and_counted():
-    long = "x" * 500
-    existing = [
-        {"id": n, "statement": long, "source_id": "src-a", "source_name": "a.pdf"}
-        for n in range(MAX_INPUT_CHARS // 400)
+def _claims(count: int, source: str, *, first_id: int, size: int = 500) -> list[dict]:
+    return [
+        {"id": first_id + n, "statement": f"{source} {n} " + "x" * size, "source_id": source, "source_name": f"{source}.pdf"}
+        for n in range(count)
     ]
-    rendered, shown_new, shown_existing, left_out = render_claims(NEW, existing)
 
-    assert len(rendered) <= MAX_INPUT_CHARS
-    assert len(shown_new) == len(NEW)
-    assert left_out > 0
-    assert len(shown_existing) + left_out == len(existing)
+
+def test_many_claims_are_compared_in_groups_every_new_one_with_every_existing_one(monkeypatch):
+    calls: list[str] = []
+
+    def run(**kwargs):
+        text = kwargs["messages"][1].content
+        calls.append(text)
+        first = {side: int(text.split(f"[{side}", 1)[1].split("]", 1)[0]) for side in "NE"}
+        return Reconciliation.model_validate({"pairs": [_pair(first["N"], first["E"], "same")]})
+
+    monkeypatch.setattr(reconcile_module, "llm_run", run)
+    new, existing = _claims(100, "nuovo", first_id=1000), _claims(120, "vecchio", first_id=1)
+    result = reconcile_claims(new, existing)
+
+    assert result.existing_left_out == 0 and len(calls) > 1
+    compared = {
+        (n, e) for text in calls
+        for n in (line.split("]")[0] for line in text.splitlines() if line.startswith("[N"))
+        for e in (line.split("]")[0] for line in text.splitlines() if line.startswith("[E"))
+    }
+    assert len(compared) == len(new) * len(existing)
+    assert all(len(text) <= MAX_INPUT_CHARS + 200 for text in calls)
+    # I numeri di un gruppo tornano alle affermazioni giuste.
+    assert {(relation.claim_id - 1000, relation.other_claim_id - 1) for relation in result.relations} == {
+        (int(text.split("[N", 1)[1].split("]")[0]) - 1, int(text.split("[E", 1)[1].split("]")[0]) - 1) for text in calls
+    }
+
+
+def test_existing_claims_past_the_budget_are_left_out_and_counted():
+    existing = _claims(MAX_CALLS * MAX_INPUT_CHARS // 500, "vecchio", first_id=1)
+    comparisons, left_out = split_claims(NEW, existing)
+
+    assert len(comparisons) == MAX_CALLS and left_out > 0
+    shown = [number for one in comparisons for number in one.existing]
+    # Restano fuori le ultime, cioe' le piu' lontane.
+    assert shown == list(range(1, len(existing) - left_out + 1))
+
+
+def test_the_process_of_each_document_is_told_to_the_model():
+    [comparison], _ = split_claims(
+        [{**NEW[0], "process_name": "Acquisti"}], [{**EXISTING[0], "process_name": "Pagamenti"}, EXISTING[1]]
+    )
+    assert "Documento nuovo (processo «Acquisti»):" in comparison.text
+    assert "[E1] (intervista.docx, processo «Pagamenti»)" in comparison.text
+    assert "[E2] (intervista.docx) " in comparison.text
