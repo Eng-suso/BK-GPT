@@ -3,6 +3,7 @@
 import gzip
 import json
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import pytest
@@ -79,6 +80,33 @@ def test_the_links_between_tables_are_found_before_and_after_saving(client):  # 
     place = f"/v1/workspace/event-logs/{log['id']}/tables/relations"
     assert client.get(place, headers=headers).json() == found.json()
     assert client.get(place, headers=_tenant()).status_code == 404
+
+
+def test_several_consultants_link_different_tables_at_the_same_time(client):  # noqa: F811
+    """Due aziende, due consulenti ciascuna: ognuno riceve le prove e il log delle sue tabelle, e solo quelli."""
+    tenants = [_tenant(), _tenant()]
+    places = [(headers, _process(client, headers)) for headers in tenants for _ in range(2)]
+
+    def work(number: int):
+        headers, process = places[number]
+        orders = "numero;creato\n" + "".join(f"{number + 1}5{n:05};2026-01-05\n" for n in range(1, 40))
+        notes = "nota;ordine\n" + "".join(f"N{n:04};{number + 1}5{n:05}\n" for n in range(1, 30 + number)) + f"N9999;{number + 1}599999\n"
+        files = [("ordini.csv", orders.encode()), ("note.csv", notes.encode())]
+        found = client.post("/v1/workspace/event-log-tables/relations", files=[("files", one) for one in files], headers=headers).json()
+        choices = {"tables": [
+            {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+            {"file": "note.csv", "type": "Nota", "id": "nota", "links": [{"column": "ordine", "type": "Ordine"}]}]}
+        return found[1]["relations"][0], _tables(client, headers, process, files, choices).json()["id"]
+
+    with ThreadPoolExecutor(len(places)) as pool:
+        answers = list(pool.map(work, range(len(places))))
+    for number, ((relation, log), (headers, process)) in enumerate(zip(answers, places, strict=True)):
+        assert (relation["rows"], relation["examples"]) == (30 + number, [f"{number + 1}599999"])
+        assert [one["id"] for one in client.get(f"/v1/workspace/processes/{process}/event-logs", headers=headers).json()] == [log]
+        again = client.get(f"/v1/workspace/event-logs/{log}/tables/relations", headers=headers).json()
+        assert again[1]["relations"][0] == relation
+        stranger = tenants[1 - number // 2]
+        assert client.get(f"/v1/workspace/event-logs/{log}/tables/relations", headers=stranger).status_code == 404
 
 
 def test_a_large_group_of_tables_is_compared_in_its_own_process(client, monkeypatch):  # noqa: F811
