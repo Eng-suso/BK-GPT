@@ -49,7 +49,7 @@ const MB = 1024 * 1024;
 const COMPRESSED_FROM_MB = 4;
 
 /** I file che si caricano come event log. Uno già compresso (`.gz`) si apre all'arrivo. */
-const LOG_ONLY = /\.(xes|json|jsonocel|xml|xmlocel|sqlite|sqlite3)(\.gz)?$/i;
+const LOG_ONLY = /\.(xes|json|jsonocel|xml|xmlocel|sqlite|sqlite3)(\.gz)?$|\.(csv|tsv|txt)\.gz$/i;
 export const EVENT_LOG_FILES = ".csv,.tsv,.txt,.xes,.json,.jsonocel,.xml,.xmlocel,.sqlite,.sqlite3,.gz";
 
 /** Un file che per DeliR può essere solo un event log, non un documento. */

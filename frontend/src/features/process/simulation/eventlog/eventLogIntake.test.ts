@@ -14,6 +14,8 @@ describe("un event log caricato dalle Fonti", () => {
     expect(await looksLikeEventLog(file("erp.csv", "case_id;activity;end\n1;Paga;2026-01-05T09:00:00"))).toBe(true);
     expect(await looksLikeEventLog(file("erp.csv", '\uFEFF"case:concept:name","concept:name","time:timestamp"\r\n1,Paga,x'))).toBe(true);
     expect(await looksLikeEventLog(file("processo.xes", "<log/>"))).toBe(true);
+    // Compressa, una tabella non è fra i documenti che si leggono: può essere solo un log.
+    expect(await looksLikeEventLog(file("ordini.csv.gz", "\u001f"))).toBe(true);
   });
 
   it("una tabella qualunque o un documento restano documenti", async () => {

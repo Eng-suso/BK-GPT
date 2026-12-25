@@ -755,5 +755,7 @@ describe("EventLogPanel", () => {
     await userEvent.setup().click(await screen.findByRole("button", { name: "Usa «fatture.json» in questo processo" }));
     await waitFor(() => expect(calls("POST", "/v1/workspace/processes/acquisti/event-logs/shared")).toHaveLength(1));
     expect((calls("POST", "/v1/workspace/processes/acquisti/event-logs/shared")[0][1] as { body: unknown }).body).toEqual({ event_log_id: "elog_5" });
+    // Anche l'elenco del progetto, che vedono gli altri processi, si rilegge.
+    await waitFor(() => expect(calls("GET", "/v1/workspace/projects/p2p/event-logs").length).toBeGreaterThan(1));
   });
 });
