@@ -93,6 +93,17 @@ Ogni riga: errore visto, ipotesi, prova su ciò che si può guardare, conferma s
 Il guadagno sul 2017 è un log solo; su 2020 e 2021 calano i positivi. In laboratorio la metà B del 2021 saliva: il laboratorio non basta, si decide
 sul prodotto. Prossima prova: capire quali casi veri rifiuta su `pdc2021_1110111`, `_0200111`, `_0201013`, `_1111111`.
 
+**Perché le combinazioni costavano casi veri, e che cosa si è corretto** (2026-12-25):
+
+1. Il limite era scelto su 800 casi e applicato a prove calcolate su 1.000, che sono più alte. Ora è riportato al numero di casi.
+2. **I limiti dipendevano dalla fortuna.** I 200 casi tenuti da parte si estraevano una volta sola, dopo averli ordinati per nome. Cambiando solo i nomi
+   dei passi, lo stesso log oscillava fino a 4,6 punti (`pdc2021_1110111`: da 94,2 a 98,8). Per questo laboratorio e prodotto, che chiamano i passi in
+   modo diverso, non andavano d'accordo. Ora i gruppi da parte sono tre e si giudica sul totale; cinque non aggiungono niente.
+3. Un solo caso registrato male su 600 spegneva una regola vera. Nel giudizio vale ora la stessa quota di errori, 0,3%, con cui le regole si imparano.
+
+Laboratorio, F con un gruppo → con tre: metà A 2016 96,7 → 99,3, 2019 95,4 → 96,7, 2021 98,6 → 98,1, altre uguali; metà B 2019 97,0 → 97,4,
+2020 99,2 → 99,4, 2021 98,9 → 98,7, altre uguali. **Una differenza sotto mezzo punto su dieci log non è un segnale.**
+
 ## Prima misura fuori dalla forma che DeliR sa disegnare
 
 40 processi per famiglia, semi 0–39 (sviluppo), livello dettagliato, algoritmo con H2, 2026-12-25. Un log su due ha il 20% di casi con un errore.
