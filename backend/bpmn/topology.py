@@ -232,10 +232,10 @@ def joined_by_sequence(resolved: PoolTopology, process: ProcessUnderstanding) ->
     owner = pool_of_elements(process, resolved)
     group = {pool.key: pool.key for pool in resolved.pools}
     for edge in process.flow_edges:
-        ends = owner.get(edge.source_id), owner.get(edge.target_id)
-        if edge.kind != "sequence" or None in ends:
+        source, target = owner.get(edge.source_id), owner.get(edge.target_id)
+        if edge.kind != "sequence" or source is None or target is None:
             continue
-        kept, merged = (group[end] for end in ends if end is not None)
+        kept, merged = group[source], group[target]
         group = {key: kept if value == merged else value for key, value in group.items()}
     members = {pool.key: [other for other in resolved.pools if group[other.key] == group[pool.key]] for pool in resolved.pools}
     if all(len(together) == 1 for together in members.values()):

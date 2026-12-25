@@ -75,7 +75,7 @@ def compile_graph(
     registry: FlowRegistry,
     actor_lane_map: dict[str, str],
     gateway_by_decision_id: dict[str, BPMNFlowNode],
-    process_by_element: dict[str, str] | None = None,
+    process_by_element: dict[str, str],
 ) -> tuple[list[BPMNFlowNode], dict[str, str]]:
     """I nodi e i flussi del piano, uno per uno.
 
@@ -86,8 +86,6 @@ def compile_graph(
 
     nodes: list[BPMNFlowNode] = []
     compiled: dict[str, str] = {}
-
-    process_by_element = process_by_element or {}
 
     def lane_of(actor_ids: list[str]) -> str | None:
         return next((actor_lane_map[actor] for actor in actor_ids if actor in actor_lane_map), None)
