@@ -104,12 +104,24 @@ Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 9.
 
 ## BENCH-PDC: disegno dai dati oltre lo stato dell'arte (2026-12-24, in corso)
 
-**Da qui si riparte** (2026-12-25, notte): #320 unita in `main`. Sul branch c'è il conto delle correzioni a situazioni fuse (più veloce, esatto anche con
-passi in comune). **I numeri a campione non valgono più come risultato** (richiesta di Sohayb): con i primi 30 log presi a caso il 2021 è a 97,2 e il 2022
-a 97,3, non 98,8. I campioni usati finora contenevano log già studiati. È in corso la misura intera, 1.470 log: 2016, 2017 e 2019 (10 + 10 + 10),
-2020 (192), 2021 (480), 2022 (480), 2025 (288). D'ora in poi un'edizione si dichiara solo intera, e per confrontare due versioni si usano campioni casuali nuovi.
-Poi: livello bilanciato (quello che vede il cliente) sugli stessi log, scelta dei log deboli da studiare sulla sola metà A, tempo sotto i 4 s, consegna
-entro l'8 gennaio (scrive Sohayb a Eric Verbeek). Ipotesi e numeri a campione: [`DISCOVERY-RESEARCH.md`](./DISCOVERY-RESEARCH.md).
+**Da qui si riparte** (2026-12-25, notte): #320 unita in `main`. **Misura intera, 1.470 log su 1.470, nessun campione** (motore del prodotto, livello
+dettagliato, 4 log alla volta sulla stessa macchina: i secondi sono per eccesso):
+
+  | Edizione | Log | F | Positivi | Negativi | Log ≥ 98 | Secondi (media / p95) |
+  |---|---|---|---|---|---|---|
+  | 2016 | 10 | 98,4 | 97,0 | 100,0 | 80% | 4,9 / 9,0 |
+  | 2017 | 10 | 97,3 | 99,0 | 96,0 | 70% | 4,3 / 8,1 |
+  | 2019 | 10 | 97,0 | 97,1 | 97,1 | 30% | 11,2 / 22,3 |
+  | 2020 | 192 | 99,5 | 99,8 | 99,1 | 90% | 10,2 / 21,8 |
+  | 2021 | 480 | 97,3 → **98,5** | 96,4 | 98,7 | 65% | 9,6 / 16,8 |
+  | 2022 | 480 | **97,7** | 97,7 | 97,7 | 68% | 2,7 / 4,5 |
+  | 2025 | 288 | 99,4 | 99,4 | 99,4 | 91% | 10,9 / 21,1 |
+
+I campioni usati prima davano 98,8 al 2021 e al 2022: erano favorevoli (rilievo di Sohayb). D'ora in poi un'edizione si dichiara solo intera.
+2021: il prodotto teneva al massimo 60 attività per disegno e 40 log ne hanno 63. Al livello dettagliato ora sono 100 (H11): metà A 80,7 → 96,9, metà B 86,8 → 98,4.
+2022: con il 20% di errori la ricerca non propone il disegno giusto, che il giudice preferirebbe in 13 casi su 16 (H12, in prova: candidati dai casi puliti).
+Poi: livello bilanciato (quello che vede il cliente) sugli stessi log, 2017 e 2019, tempo sotto i 4 s, consegna entro l'8 gennaio (scrive Sohayb a
+Eric Verbeek). Ipotesi: [`DISCOVERY-RESEARCH.md`](./DISCOVERY-RESEARCH.md).
 
 Branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e negativi almeno al 98% su **tutte** le edizioni del Process
 Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**

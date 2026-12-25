@@ -86,6 +86,7 @@ Ogni riga: errore visto, ipotesi, prova su ciò che si può guardare, conferma s
 | H8c | come H8b | Tenere le copie solo se l'esame interno migliora | B 2025 torna a 99,07: gli alterati cambiano un passo solo e non vedono i legami lontani | | scartata |
 | H9 | `pdc2021_0010012`: 30 casi veri rifiutati per 0,003 di vantaggio | Il limite alla sorpresa si tiene solo se supera un errore standard (Breiman, 1984); le regole provate restano | 86,1 → 99,6; 2020 senza la seconda parte perdeva 2 punti su due log | altre uguali | **tenuta** |
 | H10 | `pdc_2017_5`: due passi mai insieme (attesi 109 casi) ma combinazioni spente | Alle combinazioni la stessa tolleranza dello 0,3% delle regole | 2017: 97,3 → 97,8 | 2016: 98,4 → 97,8; 2021: 98,8 → 98,5 | scartata |
+| H11 | 2021: 40 log con 63 attività, le 3 più rare (4–9% dei casi) fuori dal disegno; un caso vero su quattro rifiutato | Al livello dettagliato il tetto passa da 60 a 100 attività: 100 si impaginano in 3 s | Metà A (20 log): 80,7 → 96,9; metà B (20): 86,8 → 98,4; 2021 intero 97,3 → 98,5 | Nessuno: gli altri 1.430 log ne hanno al massimo 60 | Tenuta |
 
 **H2 sul prodotto**, stessi log prima e dopo (`ed738d43` → `9d10bd4d`):
 
