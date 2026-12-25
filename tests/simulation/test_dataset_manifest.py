@@ -138,7 +138,7 @@ def test_path_of_unknown_id_is_an_error(capsys) -> None:
 def _fetched_ids(monkeypatch, argv: list[str]) -> list[str]:
     seen: list[str] = []
 
-    def fake_fetch(entry: dict, *, allow_noncommercial: bool = False) -> Path:
+    def fake_fetch(entry: dict, **_: object) -> Path:
         seen.append(entry["id"])
         return Path("/dev/null")
 
