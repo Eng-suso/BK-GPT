@@ -12,9 +12,10 @@ from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import PurePath
 
-from backend.eventlog import jobs, limits, questions, storage, workbench
+from backend.eventlog import jobs, limits, linked_tables, questions, storage, workbench
 from backend.eventlog.comparisons import GROUP_JOINER
 from backend.eventlog.drawing import draw
+from backend.eventlog.ocel_reading import SUFFIXES
 from backend.eventlog.service import EventLogNotFound, clean_filename, mapped_log
 from backend.eventlog.split import Detail, Part
 from backend.eventlog.mapping import ColumnMapping
@@ -55,7 +56,7 @@ def groups(event_log_id: str, *, column: str | None, also: Sequence[str] = (), d
         UnknownChoice: la colonna non divide i casi in gruppi.
         ValueError: il log non e' mappato o non ha eventi validi.
     """
-    _log, file, mapping = mapped_log(event_log_id)
+    log, file, mapping = mapped_log(event_log_id)
     found = workbench.run(file, mapping, questions.split_groups, column=column, also=tuple(also), detail=detail)
     drawn = storage.processes_drawn_from(event_log_id)
     return EventLogSplitResponse(
@@ -71,7 +72,7 @@ def groups(event_log_id: str, *, column: str | None, also: Sequence[str] = (), d
                 left_out=[ComparisonEndingResponse(**asdict(step)) for step in group.sketch.left_out],
                 processes=[
                     DrawnProcessRef(id=process_id, name=name)
-                    for process_id, name in drawn.get(_origin(event_log_id, _label(column, also), group.value), [])
+                    for process_id, name in drawn.get(_origin(log, mapping, _label(column, also), group.value), [])
                 ],
             )
             for group in found.groups
@@ -88,14 +89,14 @@ def object_lifecycles(event_log_id: str) -> EventLogLifecyclesResponse:
         EventLogNotFound: il log non esiste nel tenant.
         ValueError: il log non e' mappato.
     """
-    _log, file, mapping = mapped_log(event_log_id)
+    log, file, mapping = mapped_log(event_log_id)
     found = workbench.run(file, mapping, questions.object_lifecycles)
     drawn = storage.processes_drawn_from(event_log_id)
     return EventLogLifecyclesResponse(
         types=[
             LifecycleResponse(**asdict(one), processes=[
                 DrawnProcessRef(id=process_id, name=name)
-                for process_id, name in drawn.get(_lifecycle_origin(event_log_id, one.name, mapping), [])
+                for process_id, name in drawn.get(_lifecycle_origin(log, mapping, one.name), [])
             ])
             for one in found.types
         ],
@@ -144,10 +145,11 @@ def create(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessRespon
         Le stesse di ``_create``.
         JobRunning: un'altra richiesta lo sta ancora creando.
     """
-    origin = _origin(event_log_id, _label(request.column, request.also), request.value)
+    log, _file, mapping = mapped_log(event_log_id)
     if request.object_type is not None:
-        _log, _file, mapping = mapped_log(event_log_id)
-        origin = _lifecycle_origin(event_log_id, request.object_type, mapping)
+        origin = _lifecycle_origin(log, mapping, request.object_type)
+    else:
+        origin = _origin(log, mapping, _label(request.column, request.also), request.value)
     with _one_at_a_time(origin):
         return _already_drawn(event_log_id, origin) or _create(event_log_id, request, origin)
 
@@ -243,15 +245,19 @@ def _label(column: str | None, also: Sequence[str]) -> str | None:
     return None if column is None else GROUP_JOINER.join(dict.fromkeys((column, *also)))
 
 
-def _origin(event_log_id: str, column: str | None, value: str | None) -> EventLogOrigin:
-    return EventLogOrigin(event_log_id=event_log_id, column=column, value=value)
+def _origin(log: EventLogResponse, mapping: ColumnMapping, column: str | None, value: str | None) -> EventLogOrigin:
+    if column is None:
+        return _lifecycle_origin(log, mapping, mapping.case_type())
+    return EventLogOrigin(event_log_id=log.id, column=column, value=value)
 
 
-def _lifecycle_origin(event_log_id: str, object_type: str, mapping: ColumnMapping) -> EventLogOrigin:
-    """Il ciclo di vita del caso e' il disegno di tutti i casi: chi lo chiede in un modo o nell'altro ritrova lo stesso processo."""
-    return EventLogOrigin(
-        event_log_id=event_log_id, column=None, value=None, object_type=None if object_type == mapping.case_type() else object_type
-    )
+def _lifecycle_origin(log: EventLogResponse, mapping: ColumnMapping, object_type: str) -> EventLogOrigin:
+    """Il ciclo di vita del caso e' il disegno di tutti i casi: chi lo chiede in un modo o nell'altro ritrova lo stesso processo.
+
+    Con piu' tipi di oggetto si scrive sempre quale: il caso puo' cambiare, e il processo resterebbe attribuito a quello nuovo.
+    """
+    several = bool(mapping.objects) or log.format in (*SUFFIXES.values(), linked_tables.FORMAT)
+    return EventLogOrigin(event_log_id=log.id, column=None, value=None, object_type=object_type if several else None)
 
 
 def _file_name(log: EventLogResponse, value: str | None, format: str) -> str:

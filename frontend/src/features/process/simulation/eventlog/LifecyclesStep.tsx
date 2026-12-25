@@ -13,7 +13,7 @@ import { ReviewCanvas } from "../../review/ReviewCanvas";
 import type { ReviewNode } from "../../review/reviewModel";
 import { formatCount, formatPercent } from "../simulationResults";
 import { useSimulationSection } from "../useSimulationSection";
-import { DRAWING_DETAILS, type DrawingDetail, type EventLog, type LifecycleActivity, type LifecycleDrawing, type LifecycleType } from "./eventLogTypes";
+import { DRAWING_DETAILS, type DrawingDetail, type EventLog, type LifecycleActivity, type LifecycleDrawing, type LifecycleType, type LogObject } from "./eventLogTypes";
 import { useLang } from "./useLang";
 import { useCreateProcessFromLog, useLifecycleDrawing, useLifecycles } from "./useEventLogImport";
 import "../../review/review.css";
@@ -24,7 +24,7 @@ const NAME_LENGTH = 200;
 type Open = (type: string, activity?: string) => void;
 
 /** Un ciclo di vita per ogni oggetto del log, e le attività condivise da cui si passa dall'uno all'altro. */
-export function LifecyclesStep({ log, onNext }: { log: EventLog; onNext: () => void }): React.JSX.Element {
+export function LifecyclesStep({ log, objects, onNext }: { log: EventLog; /** Gli oggetti riconosciuti dall'analisi. */ objects: LogObject[]; onNext: () => void }): React.JSX.Element {
   const { t } = useTranslation("process");
   const found = useLifecycles(log.id, log.mapped_at);
   const [shown, setShown] = React.useState<{ type: string; activity: string | null } | null>(null);
@@ -39,6 +39,8 @@ export function LifecyclesStep({ log, onNext }: { log: EventLog; onNext: () => v
   }, [where]);
 
   const type = found.data?.types.find((one) => one.name === shown?.type);
+  // In un log che dichiara i suoi oggetti, quelli aggiunti da una colonna non possono fare da caso.
+  const fromColumns = objects.filter((one) => one.events > 0 && !found.data?.types.some((type) => type.name === one.name)).map((one) => `«${one.name}»`);
   return (
     <section className="sim-eventlog-step" aria-label={t("simulation.eventLog.step.lifecycles")} aria-busy={found.isFetching || undefined}>
       {found.isError && (
@@ -58,6 +60,7 @@ export function LifecyclesStep({ log, onNext }: { log: EventLog; onNext: () => v
         <>
           <p className="sim-eventlog-hint">{t(`${KEY}.intro`)}</p>
           <TypeTable types={found.data.types} heading={heading} onOpen={open} />
+          {fromColumns.length > 0 && <p className="sim-eventlog-hint">{t(`${KEY}.fromColumns`, { names: fromColumns.join(", ") })}</p>}
           <SharedActivities types={found.data.types} activities={found.data.activities} onOpen={open} />
         </>
       )}

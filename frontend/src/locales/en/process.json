@@ -2366,6 +2366,7 @@
         },
         "open": "Open",
         "openLabel": "Open the lifecycle of {{name}}",
+        "fromColumns": "Without a lifecycle, because taken from an event column: {{names}}.",
         "shared": "Shared activities",
         "sharedHint": "Synchronisation points: the same event involves objects of different types. Select an object to open its lifecycle.",
         "noShared": "No event involves objects of different types.",

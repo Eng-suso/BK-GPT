@@ -2368,6 +2368,7 @@
         },
         "open": "Apri",
         "openLabel": "Apri il ciclo di vita di {{name}}",
+        "fromColumns": "Senza ciclo di vita, perché ricavati da una colonna dell'evento: {{names}}.",
         "shared": "Attività condivise",
         "sharedHint": "Punti di sincronizzazione: lo stesso evento riguarda oggetti di tipo diverso. Selezionando un oggetto si apre il suo ciclo di vita.",
         "noShared": "Nessun evento riguarda oggetti di tipo diverso.",

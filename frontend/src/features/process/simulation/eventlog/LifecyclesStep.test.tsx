@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/lib/http";
 import { i18n } from "@/lib/i18n";
 
-import type { EventLog } from "./eventLogTypes";
+import type { EventLog, LogObject } from "./eventLogTypes";
 
 const http = vi.fn();
 vi.mock("@/lib/http", async () => {
@@ -32,6 +32,8 @@ const LOG: EventLog = {
   id: "elog_1", process_id: "proc1", name: "ordini.json", format: "ocel-json", delimiter: null, content_hash: "aa", byte_size: 10, stored_size: 10, row_count: 9,
   columns: [], status: "mapped", mapping: null, template: null, created_at: "2026-12-23T08:00:00Z", mapped_at: "2026-12-23T08:01:00Z",
 };
+const object = (name: string): LogObject => ({ name, is_case: name === "Ordine", objects: 2, events: 4, left_out: 0, mixed_cases: {} });
+const OBJECTS = ["Ordine", "Articolo", "Fornitore"].map(object);
 const touch = (object_type: string, most = 1) => ({ object_type, events: 2, several: most - 1, most });
 let made: { object_type: string }[] = [];
 const overview = (together = 2) => ({
@@ -51,7 +53,7 @@ const drawing = (type: string, detail: string) => ({
 
 function renderStep() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter><LifecyclesStep log={LOG} onNext={vi.fn()} /></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter><LifecyclesStep log={LOG} objects={OBJECTS} onNext={vi.fn()} /></MemoryRouter></QueryClientProvider>);
 }
 
 describe("LifecyclesStep", () => {
@@ -78,6 +80,7 @@ describe("LifecyclesStep", () => {
     const row = await screen.findByRole("row", { name: /^Ordina/ });
     expect(row).toHaveTextContent("Ordine 1");
     expect(row).toHaveTextContent("Articolo fino a 2");
+    expect(screen.getByText(/ricavati da una colonna dell'evento: «Fornitore»\.$/)).toBeVisible();
     expect(screen.getByText("1 altra attività riguarda un solo tipo di oggetto.")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Apri il ciclo di vita di Ordine" }));

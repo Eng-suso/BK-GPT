@@ -247,6 +247,17 @@ def test_the_lifecycle_of_the_case_is_the_drawing_of_every_case(client):
     assert _get(client, headers, log_id).json()["types"][0]["processes"] == [whole]
 
 
+def test_a_process_stays_with_its_object_when_the_case_changes(client):
+    headers = _tenant()
+    log_id = _mapped(client, headers)
+    made = _create(client, headers, log_id, name="Ordini", object_type="Ordine").json()["process"]
+    again = client.post(
+        f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": _mapping("Articolo").model_dump(mode="json")}, headers=headers,
+    )
+    assert again.status_code == 200, again.text
+    assert {one["name"]: one["processes"] for one in _get(client, headers, log_id).json()["types"]} == {"Articolo": [], "Ordine": [made], "Pacco": []}
+
+
 def test_several_consultants_at_once_get_one_process_per_lifecycle(client):
     headers = _tenant()
     log_id = _mapped(client, headers)

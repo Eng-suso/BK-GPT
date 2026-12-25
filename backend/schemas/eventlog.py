@@ -53,7 +53,7 @@ class EventLogOrigin(BaseModel):
     event_log_id: str
     column: str | None
     value: str | None
-    # ``None``: il caso scelto nel mapping.
+    # ``None``: il log ha un tipo di oggetto solo, il caso.
     object_type: str | None = None
 
 

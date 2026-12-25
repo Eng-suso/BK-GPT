@@ -536,7 +536,7 @@ function EventLogWizard({ log, onRelink, onClose, onDecorations }: {
           )}
 
           {shown === "lifecycles" && result && (
-            <LifecyclesStep key={`lifecycles-${result.event_log.mapped_at}`} log={result.event_log} onNext={() => setStep("activities")} />
+            <LifecyclesStep key={`lifecycles-${result.event_log.mapped_at}`} log={result.event_log} objects={result.objects} onNext={() => setStep("activities")} />
           )}
 
           {shown === "activities" && result && (
