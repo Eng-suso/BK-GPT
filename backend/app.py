@@ -32,6 +32,7 @@ from backend.api.routes.identity import public_router as auth_config_router
 from backend.api.routes.identity import router as identity_router
 from backend.api.routes.chat import router as chat_router
 from backend.api.routes.macro_processes import router as macro_processes_router
+from backend.api.routes.concepts import router as concepts_router
 from backend.api.routes.process_handoffs import router as process_handoffs_router
 from backend.api.routes.process_split import router as process_split_router
 from backend.api.routes.memory import router as memory_router
@@ -510,6 +511,7 @@ app.include_router(workspace_router)
 app.include_router(macro_processes_router)
 app.include_router(process_split_router)
 app.include_router(process_handoffs_router)
+app.include_router(concepts_router)
 app.include_router(shared_router)
 app.include_router(simulation_router)
 app.include_router(simulation_scenarios_router)
