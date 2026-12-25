@@ -70,6 +70,14 @@ class Trial:
         return Verdicts(), list(self.cases.items()), list(Counter(self.altered).items())
 
     @cached_property
+    def wider(self) -> Trial:
+        """Un esame con molti piu' casi: anche quelli da cui si e' imparato, alterati di nuovo."""
+        learned = sorted(self.used.elements())
+        random.Random(2).shuffle(learned)  # noqa: S311 - un campione ripetibile, non un segreto
+        real = tuple(learned[:_WIDER_CASES]) + self.real
+        return Trial(self.used, real, tuple(alterations(real, _WIDER_ALTERATIONS)))
+
+    @cached_property
     def _used(self) -> Starts:
         return Starts.of(self.used)
 
@@ -96,14 +104,6 @@ def held_out(log: Counter[Trace], *, turn: int = 0) -> Trial | None:
     held = cases[:max(sum(total <= _HELD_OUT_EVENTS for total in events), min(1, len(events)))]
     altered = alterations(held, _ALTERATIONS)
     return Trial(Counter(cases[len(held):]), tuple(held), tuple(altered)) if held and altered else None
-
-
-def wider(trial: Trial) -> Trial:
-    """Un esame con molti piu' casi: anche quelli da cui si e' imparato, alterati di nuovo."""
-    learned = sorted(trial.used.elements())
-    random.Random(2).shuffle(learned)  # noqa: S311 - un campione ripetibile, non un segreto
-    real = tuple(learned[:_WIDER_CASES]) + trial.real
-    return Trial(trial.used, real, tuple(alterations(real, _WIDER_ALTERATIONS)))
 
 
 def alterations(cases: Sequence[Trace], each: int) -> list[Trace]:

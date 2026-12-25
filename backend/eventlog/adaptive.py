@@ -18,6 +18,7 @@ comuni nei processi veri, e una quota fissa per i percorsi rari ne sbaglia una q
 - **quanto raro e' un errore dipende dal log.** Si provano piu' quote e si tiene il disegno
   che riconosce meglio casi mai usati per farlo dagli stessi casi alterati - un passo
   tolto, spostato o ripetuto (``Trial.worth``);
+- **gli errori sparsi** possono nascondere la forma: si prova anche senza i casi che lo sembrano (``slips``);
 - **la stessa attivita' in due punti**: si prova a disegnarla in due riquadri (``roles``).
 """
 
@@ -50,6 +51,7 @@ from backend.eventlog.memory_paths import Walk, with_memory
 from backend.eventlog.passes import passes
 from backend.eventlog.refine import refined
 from backend.eventlog.roles import Role, likely_roles, role_of, together
+from backend.eventlog.slips import without_slips
 from backend.eventlog.trial import Trial, held_out
 from backend.eventlog.unfinished import finished
 
@@ -81,7 +83,12 @@ def discover_adaptive(variants: Variants) -> Block:
     trial = held_out(log)
     if trial is None:
         return adaptive_with(log, SHARES[0])
-    found = _remembering(_apart(_best_share(trial, _Cases(trial.used), ()), trial))
+    found = _searched(trial, trial.used)
+    # Gli errori sparsi possono nascondere la forma: si cerca anche senza i casi che lo sembrano, e deve vincere due esami.
+    if (clean := without_slips(trial.used)) != trial.used:
+        other = _searched(trial, clean)
+        if other.worth > found.worth and other.among(trial.wider) > found.among(trial.wider):
+            found, log = other, without_slips(log)
     for role in found.roles:
         log = role.apart(log)
     drawing = adaptive_with(log, found.share, memory=found.cases.memory)
@@ -89,6 +96,11 @@ def discover_adaptive(variants: Variants) -> Block:
     if trial.worth(together(drawing)) < found.distinguishes - _WORSE:
         drawing, log = adaptive_with(found.cases.log, found.share, memory=found.cases.memory), found.cases.log
     return together(refined(drawing, trial, log))
+
+
+def _searched(trial: Trial, log: Counter[Trace]) -> _Found:
+    """Il disegno migliore che viene da questi casi."""
+    return _remembering(_apart(_best_share(trial, _Cases(log), ()), trial))
 
 
 def adaptive_with(log: Counter[Trace], share: float, *, memory: bool = False) -> Block:
@@ -125,6 +137,10 @@ class _Found:
         """Un caso alterato cambia un passo: da solo non vede che un disegno permette di saltare mezzo processo."""
         return self.distinguishes + _PRECISE * self.trial.precision(self.block)
 
+    def among(self, trial: Trial) -> float:
+        """Come ``worth``, sui casi di un altro esame."""
+        return trial.worth(self.block) + _PRECISE * self.trial.precision(self.block)
+
     def reaches(self, worth: float) -> bool:
         """Se vale almeno ``worth``. La precision costa: si misura solo se puo' bastare."""
         return self.distinguishes + _PRECISE >= worth and self.worth >= worth
@@ -160,7 +176,7 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
     if plain.worth >= _GOOD:
         return plain
     best = last = plain
-    for step in likely_roles(trial.used):
+    for step in likely_roles(plain.cases.log):
         for base in (last, best) if best is not last else (last,):
             role = role_of(base.cases.log, step)
             if role is None:
@@ -177,7 +193,7 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
                 best = tried
     for role in best.roles[:-1]:
         fewer = tuple(other for other in best.roles if other is not role)
-        log = trial.used
+        log = plain.cases.log
         for other in fewer:
             log = other.apart(log)
         without = _best_share(trial, _Cases(log, known=plain.cases.known), fewer, (best.share,))
