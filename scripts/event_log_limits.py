@@ -25,10 +25,10 @@ import zipfile
 from collections.abc import Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, BinaryIO, NamedTuple
 from xml.sax.saxutils import escape, quoteattr
 
-from backend.eventlog import compact, limits, ocel_writing, questions, workbench
+from backend.eventlog import compact, limits, linked_tables, ocel_writing, questions, workbench
 from backend.eventlog.mapping import ColumnMapping, apply_mapping
 from backend.eventlog.readers import Table
 from backend.eventlog.workbench import LogFile, Prepared
@@ -40,7 +40,7 @@ CASE = "case:concept:name"
 #: Le righe di un foglio Excel, intestazione compresa.
 SHEET_ROWS = 1_048_576
 FORMATS = {"csv": "log.csv", "xes": "log.xes", "xlsx": "log.xlsx", "ocel-json": "log.jsonocel", "ocel-xml": "log.xmlocel",
-           "ocel-sqlite": "log.sqlite"}
+           "ocel-sqlite": "log.sqlite", "linked": "log.zip"}
 
 Row = tuple[str, ...]
 
@@ -84,7 +84,7 @@ def repeated(rows: list[Row], case: int) -> Iterator[Row]:
             yield (*row[:case], f"{row[case]}-{turn}", *row[case + 1:])
 
 
-def write_csv(out: io.BufferedWriter, header: list[str], rows: Iterable[Row], size: int) -> None:
+def write_csv(out: BinaryIO, header: list[str], rows: Iterable[Row], size: int) -> None:
     text = io.TextIOWrapper(out, encoding="utf-8", newline="", write_through=True)
     writer = csv.writer(text)
     writer.writerow(header)
@@ -173,6 +173,24 @@ def write_objects(out: io.BufferedWriter, format: str, header: list[str], rows: 
     out.write(content(sample + list(itertools.islice(source, max(0, needed - len(sample))))))
 
 
+def write_linked(out: io.BufferedWriter, header: list[str], rows: Iterable[Row], size: int, mapping: ColumnMapping) -> None:
+    """Due tabelle di movimenti, ognuna con meta' del peso, collegate dal codice del caso; ogni altra colonna resta."""
+    case, [activity] = mapping.case_id[0], mapping.activity
+    moment = mapping.timestamp or mapping.end or ""
+    source = iter(rows)
+    files: list[tuple[str, bytes]] = []
+    for name in ("movimenti-1.csv", "movimenti-2.csv"):
+        half = io.BytesIO()
+        write_csv(half, header, source, size // 2)
+        files.append((name, half.getvalue()))
+    used = {case, activity, moment, mapping.resource}
+    out.write(linked_tables.packed(files, linked_tables.LinkedTables.model_validate({"tables": [
+        {"file": name, "links": [{"column": case, "type": "Ordine"}], "events": [{"column": moment, "activity_column": activity}],
+         "resource": mapping.resource, "attributes": [{"name": column, "column": column} for column in header if column not in used]}
+        for name, _ in files
+    ]})))
+
+
 def with_codes(rows: Iterable[Row], columns: int) -> Iterator[Row]:
     """In coda a ogni riga dei codici che non si ripetono, come il numero di registrazione di un gestionale."""
     for number, row in enumerate(rows):
@@ -191,6 +209,8 @@ def write_file(path: Path, format: str, size: int, events: int, codes: int) -> N
     with path.open("wb") as out:
         if format in WRITERS:
             WRITERS[format](out, header, wanted, size)
+        elif format == "linked":
+            write_linked(out, header, wanted, size, ColumnMapping.model_validate(config["mapping"]))
         else:
             write_objects(out, format, header, wanted, size, ColumnMapping.model_validate(config["mapping"]))
 
@@ -230,9 +250,9 @@ def measure(path: Path, config: Config) -> dict[str, Any]:
     }
 
 
-def object_config(config: Config) -> Config:
-    """Le stesse domande sul log a oggetti scritto da ``write_objects``, dove le colonne hanno altri nomi."""
-    case = config["mapping"]["case_id"][0]
+def object_config(config: Config, format: str) -> Config:
+    """Le stesse domande su un log a oggetti, dove le colonne hanno altri nomi."""
+    case = "Ordine" if format == "linked" else config["mapping"]["case_id"][0]
     return {
         "mapping": {"case_id": [case], "activity": ["ocel:activity"], "timestamp": "ocel:timestamp"},
         "comparisons": {key: value for key, value in config["comparisons"].items() if key != "group_by"},
@@ -255,7 +275,7 @@ def main() -> int:
         # In un processo suo: le righe con cui si scrive il file non contano nella misura.
         with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as writer:
             writer.submit(write_file, path, args.format, args.mb * limits.MB, args.events, args.codes).result()
-        found = measure(path, object_config(config) if args.format.startswith("ocel") else config)
+        found = measure(path, object_config(config, args.format) if args.format.startswith(("ocel", "linked")) else config)
     workbench.close()
     print(json.dumps({"format": args.format, "codes": args.codes, **found}, ensure_ascii=False))
     return int(args.budget_mb is not None and max(found["analysis_peak_mb"].values()) > args.budget_mb)

@@ -402,6 +402,9 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml ps   # app "heal
 curl -s http://127.0.0.1:8000/health/ready
 ```
 
+Sulla macchina da 32 GB (`r7g.xlarge`) a ogni comando si aggiunge `-f docker-compose.32gb.yml`: più memoria ai servizi e
+limiti più alti per gli event log, nient'altro. Senza, valgono i limiti per 16 GB.
+
 | Cosa | Dove |
 |---|---|
 | Migrazioni | servizio `migrate`: `python -m scripts.migrate` (entrambe le tracce, sotto advisory lock), poi esce. `app` e `worker` partono solo se e' andato bene; `docker compose logs migrate` dice perche' no. L'app non migra (`RUN_MIGRATIONS_ON_STARTUP=false`) |
@@ -414,7 +417,7 @@ curl -s http://127.0.0.1:8000/health/ready
 | Limiti di richieste | per account e per indirizzo (`backend/rate_limits.py`, SEC-26), sempre accesi in produzione. Contano l'indirizzo di `DELIR_CLIENT_IP_HEADER`: `CF-Connecting-IP` con Cloudflare, `X-Forwarded-For` con un bilanciatore AWS. Un limite raggiunto si legge nei log dell'app: "limite di richieste raggiunto" |
 | Log | senza testi dei clienti (`backend/private_logs.py`): di un errore resta il tipo e la riga di codice. Al massimo 50 MB per servizio, poi Docker toglie i piu' vecchi. Le tracce locali (tempi e token) durano 30 giorni |
 | Simulazioni | `prosimos` (runner di `ops/prosimos/runner`), 2 worker, solo rete interna |
-| Memoria | ogni servizio ha un tetto, totale 13,2 GB su 16, `migrate` esclusa (`tests/server/test_prod_compose.py`) |
+| Memoria | ogni servizio ha un tetto, totale 13,2 GB su 16 oppure 25,4 su 32, `migrate` esclusa (`tests/server/test_prod_compose.py`) |
 | Salute | `/health` = processo vivo; `/health/ready` = database raggiungibili e a head |
 | Tenant | `DELIR_TENANT_ID` e' sia il default sia l'unico ammesso: un altro tenant riceve 403 |
 

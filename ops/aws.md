@@ -8,13 +8,18 @@ macchina, Docker Compose, traffico solo dal tunnel Cloudflare. Qui c'è cosa cre
 
 | Cosa | Scelta | Perché |
 |---|---|---|
-| Macchina | EC2 arm64 con **16 GB** (`t4g.xlarge`) | i container chiedono fino a 13,2 GB: 8 non bastano. L'immagine è già `linux/arm64` |
+| Macchina | EC2 arm64 con **32 GB** (`r7g.xlarge`), scelta da Sohayb il 2026-12-25 | event log fino a 1 GB e due log grandi aperti insieme ([misure](../docs/launch/benchmark-file-grandi.md)). L'immagine è già `linux/arm64` |
+| In alternativa | EC2 arm64 con **16 GB** (`t4g.xlarge`) | tutto funziona, con limiti più bassi sugli event log. I container chiedono fino a 13,2 GB: 8 non bastano |
 | Regione | nell'UE, la stessa per macchina e bucket | dati dei clienti. Da scrivere anche in `docs/compliance/fornitori-e-invii-dati.md` |
-| Disco | EBS `gp3`, 100 GB, cifrato | prima di creare la macchina: EC2 → Settings → *Always encrypt new EBS volumes* |
+| Disco | EBS `gp3`, 100 GB, cifrato. Mentre legge un file da 1 GB ne servono fino a 6 liberi | prima di creare la macchina: EC2 → Settings → *Always encrypt new EBS volumes* |
 | Rete | security group **senza regole in ingresso**, uscita libera: la limita `egress`, dentro Docker (SEC-25) | entra solo `cloudflared`, che apre lui la connessione |
 | Accesso | Session Manager, ruolo con la sola `AmazonSSMManagedInstanceCore`, nessuna chiave SSH | niente porta 22 e ogni accesso resta registrato |
 | Metadati | IMDSv2 `required`, hop limit **1** | un container compromesso non può prendere le credenziali della macchina |
 | Backup | bucket S3 privato, con versioni | un backup sovrascritto o cancellato si recupera |
+
+Sui 32 GB si aggiunge un file al comando di avvio, `-f docker-compose.32gb.yml` ([README.md](README.md) § Produzione). Si
+può cambiare macchina in ogni momento: i dati stanno sul disco, e cambia solo quel file. I log già caricati oltre il limite
+dei 16 GB restano conservati, ma lì analizzarli può superare la memoria.
 
 Costo: a differenza della VM Oracle gratuita, questa si paga a ore. Guardare il prezzo della regione scelta prima di
 crearla, e mettere un avviso in AWS Budgets.
