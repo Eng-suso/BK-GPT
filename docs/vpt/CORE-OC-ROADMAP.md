@@ -22,8 +22,8 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | **OC-M0** Audit e baseline | ogni componente classificato; risposte di oggi congelate e ricontrollabili | BPI 2017, BPI 2019, PDC | fatta |
 | **OC-M1** Modello canonico | integrità dei riferimenti, cardinalità giuste, nessuna perdita silenziosa, stesse risposte sulle proiezioni equivalenti | baseline di M0 | fatta |
 | **OC-M2** Importazione | OCEL 2.0 JSON, XML, SQLite validati contro lo standard in entrata e uscita; più tabelle collegate; ciclo di vita intero; conteggi uguali al riferimento; dal browser al database | Order Management, BPI 2017, BPI 2019, Camunda Modeler | fatta |
-| **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | prossima |
-| **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | da fare |
+| **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | fatta |
+| **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | prossima |
 | **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | da fare |
 | **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | da fare |
 | **OC-M7** Tempi a oggetti | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma | Order Management, Camunda | da fare |
@@ -85,6 +85,9 @@ stanno in un file a parte che il motore non riceve. Sei versioni di ogni log: co
 4. Codici mancanti, codici ripetuti e righe ripetute con dati diversi si contano, uguali alla verità.
 5. Cardinalità uguale alla verità per ogni legame certo.
 6. Una sola regola per dire quando due codici sono lo stesso, usata fra tabelle, fra log e nei documenti.
+
+Esito in [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 7: tutti e sei rispettati. BPI 2017 e BPI 2019 sono una tabella sola e senza legami da scoprire:
+servono da regressione.
 
 ## Riferimenti
 

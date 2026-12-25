@@ -13,7 +13,7 @@ ricongela nella stessa PR, scrivendo nel `LOG.md` che cosa cambia e perché.
 | 4 (M2) | OCEL 2.0 in entrata e in uscita, dal pulsante di caricamento | conteggi di `ocel-reference.json` | il formato si rifiuta come oggi |
 | 5 (M2) | ciclo di vita completo | log senza ciclo di vita: identici. Con: differenza misurata e spiegata | scelta nel mapping |
 | 6 (M2) | eliminato lo script che appiattiva due OCEL a mano | `any-process` rifatto con le proiezioni | — |
-| 7 (M3) | tabella dei legami confermati, con RLS; l'abbinamento documenti scrive legami con la loro certezza | 1.941 su 1.941 e 2.000 su 2.000 di CORE-M4/M5 | — |
+| 7 (M3) | fatto senza una tabella nuova: i legami confermati stanno nelle scelte salvate con il log, sotto la sua RLS; le prove si ricalcolano dai file | 1.941 su 1.941 e 2.000 su 2.000 di CORE-M4/M5 | — |
 | 8 (M5–M7) | «dal punto di vista di» nelle schermate; il valore di partenza è quello di oggi | e2e di oggi senza modifiche | il selettore non compare con un solo tipo |
 
 I log già caricati non si migrano: la lettura nuova del loro file dà un tipo di oggetto e le stesse risposte.
