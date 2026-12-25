@@ -54,6 +54,7 @@ class LlmTask(StrEnum):
     SIMULATION_WHAT_IF = "simulation_what_if"
     SIMULATION_NARRATIVE = "simulation_narrative"
     COMPLIANCE_RULE = "compliance_rule"
+    SOURCE_CONCEPTS = "source_concepts"
     PROJECT_TRACKING = "project_tracking"
     MEMORY_EXTRACTION = "memory_extraction"
     MEMORY_EMBEDDING = "memory_embedding"
@@ -293,6 +294,11 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     # consulente rilegge e conferma prima di salvare. Il controllo dei casi e' codice.
     LlmTask.COMPLIANCE_RULE: TaskProfile(
         LlmTask.COMPLIANCE_RULE, reasoning_effort="low", max_output_tokens=2048, scales_with_input=False
+    ),
+    # Gli oggetti, i legami e le regole che le affermazioni gia' estratte contengono.
+    # Un fatto senza la sua frase, o con un nome che la frase non dice, lo scarta il codice.
+    LlmTask.SOURCE_CONCEPTS: TaskProfile(
+        LlmTask.SOURCE_CONCEPTS, reasoning_effort="medium", scales_with_input=True
     ),
     # La lettura di fine turno che aggiorna fase, stato, avanzamento e prossimo
     # passo dell'incarico. Decidere se uno scambio cambia davvero qualcosa e'

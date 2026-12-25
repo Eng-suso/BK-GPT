@@ -72,6 +72,7 @@ cosa porta con sé. La destinazione è quella risolta da `egress.py`.
 |---|---|---|---|
 | `plan_extraction` | `llm_chat` | Testo integrale di interviste e documenti | Estrazione del processo dalle fonti |
 | `source_claims` | `llm_chat` | Porzioni di un file caricato | Affermazioni legate alla fonte |
+| `source_concepts` | `llm_chat` | Affermazioni già estratte, con le parole della fonte | Oggetti, relazioni e regole; i nomi assenti dalla frase li scarta il codice. Nessun dato degli event log |
 | `source_reconcile` | `llm_chat` | Affermazioni di due fonti | Confronto fra fonti |
 | `plan_quality` | `llm_chat` | Piano di processo estratto | |
 | `plan_unification` | `llm_chat` | Piani di più fonti | |

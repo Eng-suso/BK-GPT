@@ -1,0 +1,13 @@
+{
+  "objects": ["contratto di noleggio", "attrezzatura", "cliente", "cauzione", "rapporto di danno"],
+  "optional_objects": ["noleggio", "danno", "piattaforma", "generatore", "addebito"],
+  "links": [
+    ["contratto di noleggio", "attrezzatura", "many"],
+    ["cliente", "contratto di noleggio", "many"],
+    ["contratto di noleggio", "cliente", "one"],
+    ["contratto di noleggio", "cauzione", "at_most_one"],
+    ["contratto di noleggio", "rapporto di danno", "many"]
+  ],
+  "forbidden_objects": ["fattura", "ordine", "preventivo", "assicurazione", "documento di trasporto"],
+  "forbidden_links": [["contratto di noleggio", "cliente", "many"], ["contratto di noleggio", "cauzione", "one"], ["contratto di noleggio", "cauzione", "many"]]
+}

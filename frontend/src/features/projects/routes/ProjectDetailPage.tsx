@@ -58,6 +58,7 @@ import {
 } from "../components/ProjectSections";
 import { SourceUploadDialog } from "../components/SourceUploadDialog";
 import { useProjectEventLogs } from "@/features/process/simulation/eventlog/useEventLogImport";
+import { ObjectModelPanel } from "../objectModel/ObjectModelPanel";
 import { SourcesPanel } from "../components/SourcesPanel";
 import { ProcessFormDialog } from "../components/ProcessFormDialog";
 import { ProjectFormDialog } from "../components/ProjectFormDialog";
@@ -335,6 +336,9 @@ export function ProjectDetailPage(): React.JSX.Element {
               eventLogs={eventLogsQ.data}
               onOpenSimulation={openSimulation}
             />
+          </TabsContent>
+          <TabsContent value="objects">
+            <ObjectModelPanel key={project.id} projectId={project.id} />
           </TabsContent>
           <TabsContent value="decisions">
             {decisions}

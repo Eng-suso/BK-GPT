@@ -23,6 +23,7 @@ type VocabularySelectProps = {
   "aria-describedby"?: string;
   "aria-required"?: boolean;
   "aria-label"?: string;
+  disabled?: boolean;
   className?: string;
 };
 
@@ -41,6 +42,7 @@ export function VocabularySelect({
   options,
   placeholder,
   className,
+  disabled,
   ...aria
 }: VocabularySelectProps): React.JSX.Element {
   const known = options.some((option) => option.value === value);
@@ -48,7 +50,7 @@ export function VocabularySelect({
   const selected = entries.find((option) => option.value === value);
 
   return (
-    <Select value={value} onValueChange={onChange}>
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger {...aria} className={cn("w-full", className)}>
         {/* Solo l'etichetta nel trigger: la definizione serve mentre si sceglie,
             non dopo aver scelto, e in un controllo a riga singola sfonderebbe. */}

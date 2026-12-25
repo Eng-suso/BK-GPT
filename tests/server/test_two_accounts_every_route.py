@@ -77,6 +77,10 @@ class Account:
             data={"roles": '["process_evidence"]', "retention": "persistent"},
         ))
         ids["source_id"] = (source.get("source") or source)["id"]
+        _ok(p.post(f"{W}/projects/{ids['project_id']}/object-model/decisions",
+                   json={"fact": {"kind": "object", "object": f"ordine {spy}"}}))
+        objects = _ok(p.get(f"{W}/projects/{ids['project_id']}/object-model"))["objects"]
+        ids["decision_id"] = objects[0]["decision_id"]
         self._event_log()
         self._next_process()
         self._simulation(model)
@@ -188,6 +192,7 @@ BODIES: dict[str, Body] = {
     "POST /projects/{project_id}/processes": lambda a: {"json": {"name": "Intruso"}},
     "POST /projects/{project_id}/sources": lambda a: {"json": {"name": "intruso.txt"}},
     "POST /projects/{project_id}/decisions": lambda a: {"json": {"title": "Intruso"}},
+    "POST /projects/{project_id}/object-model/decisions": lambda a: {"json": {"fact": {"kind": "object", "object": "intruso"}}},
     "POST /projects/{project_id}/sources/upload": lambda a: _file("intruso.txt"),
     "POST /clients/{client_id}/sources/upload": lambda a: _file("intruso.txt"),
     "PATCH /sources/{source_id}": lambda a: {"json": {"roles": ["context"]}},
