@@ -1,11 +1,13 @@
-"""PROTO-01 e PROTO-02: congela per hash i log holdout, una volta sola, prima di qualsiasi misura.
+"""PROTO-01, PROTO-02 e PROTO-03: congela per hash i log holdout, una volta sola, prima di qualsiasi misura.
 
     uv run python scripts/fetch_datasets.py fetch camargo-2022-reproducibility bpic2015-municipality1 bpic2011-hospital
     uv run python tests/simulation/benchmark/protocol_freeze.py              # primo set (PROTO-01)
     uv run python scripts/fetch_datasets.py fetch bps-quality-framework road-traffic-fines das-rp
     uv run python tests/simulation/benchmark/protocol_freeze.py --set 2      # secondo set (PROTO-02)
+    uv run python scripts/fetch_datasets.py fetch sevilla-shp sevilla-techmaster --open-sealed "congelamento"
+    uv run python tests/simulation/benchmark/protocol_freeze.py --set 3      # sostituti (PROTO-03)
 
-Scrive ``protocol/holdout.lock.json`` (o ``holdout2.lock.json`` con ``--set 2``): per ogni log holdout i file, il loro SHA-256
+Scrive ``protocol/holdout.lock.json`` (``holdout2`` e ``holdout3`` con ``--set``): per ogni log holdout i file, il loro SHA-256
 e la dimensione, la categoria, l'organizzazione e perche' e' indipendente dai log
 di sviluppo. Legge i file solo per l'impronta. Se il lucchetto esiste non lo
 riscrive: cambiare gli holdout e' una decisione di Sohayb, scritta in LOG.md, e
@@ -26,6 +28,7 @@ from scripts import fetch_datasets
 from tests.simulation.benchmark.protocol import (
     COMPLETE,
     LOCK2_PATH,
+    LOCK3_PATH,
     LOCK_PATH,
     PARTIAL,
     SYNTHETIC,
@@ -204,6 +207,42 @@ CONTAINERS_2 = tuple(
 )
 
 
+FROZEN_ON_3 = "2026-12-25"
+#: Aperti per errore durante lo sviluppo della discovery: restano chiusi, ma non contano piu' come prova.
+REPLACED = ("bpic2015_municipality1", "road_traffic_fines", "road_traffic_fines_das")
+_SEVILLA = (
+    "nessun altro log viene da questo autore, mai letto da DeliR; la scheda non nomina l'organizzazione: "
+    "indipendenza di processo, non garantita di organizzazione"
+)
+# Scelti dalle schede pubbliche e dalla sola riga di intestazione (PROTOCOL.md §15).
+HOLDOUTS_3 = (
+    {
+        "id": "sevilla_shp",
+        "title": "SHP (Marquez-Chamorro et al., IEEE Access 2020)",
+        "category": PARTIAL,
+        "dataset": "sevilla-shp",
+        "organization": "non nominata nella scheda pubblica; pubblicato dall'Universita' di Siviglia",
+        "sector": "gestione di segnalazioni",
+        "independent_because": _SEVILLA,
+        "split": "meta' dei casi per inizio",
+        "names": ["shp"],
+        "files": ["shp.csv"],
+    },
+    {
+        "id": "sevilla_techmaster",
+        "title": "Techmaster (Marquez-Chamorro et al., IEEE Access 2020)",
+        "category": PARTIAL,
+        "dataset": "sevilla-techmaster",
+        "organization": "non descritta nella scheda pubblica; pubblicato dall'Universita' di Siviglia",
+        "sector": "gestione di segnalazioni",
+        "independent_because": _SEVILLA,
+        "split": "meta' dei casi per inizio",
+        "names": ["techmaster"],
+        "files": ["techmaster.csv"],
+    },
+)
+
+
 def build(cache_root: Path, specs: tuple[dict, ...] = HOLDOUTS, containers: tuple[dict, ...] = CONTAINERS,
           frozen_on: str = FROZEN_ON, protocol_name: str = "PROTO-01, docs/vpt/PROTOCOL.md") -> dict:
     manifest = fetch_datasets.load_manifest()
@@ -240,9 +279,9 @@ def build(cache_root: Path, specs: tuple[dict, ...] = HOLDOUTS, containers: tupl
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--refreeze", action="store_true", help="riscrive un lucchetto esistente (decisione di Sohayb)")
-    parser.add_argument("--set", type=int, choices=(1, 2), default=1, help="1 = PROTO-01, 2 = secondo set di PROTO-02")
+    parser.add_argument("--set", type=int, choices=(1, 2, 3), default=1, help="1 = PROTO-01, 2 = PROTO-02, 3 = sostituti di PROTO-03")
     args = parser.parse_args(argv)
-    path = LOCK_PATH if args.set == 1 else LOCK2_PATH
+    path = {1: LOCK_PATH, 2: LOCK2_PATH, 3: LOCK3_PATH}[args.set]
     if path.exists() and not args.refreeze:
         print(f"{path} esiste gia': gli holdout sono congelati", file=sys.stderr)
         return 1
@@ -250,9 +289,13 @@ def main(argv: list[str] | None = None) -> int:
         lock = build(fetch_datasets.cache_dir())
     else:
         if not LOCK_PATH.exists():
-            print(f"manca {LOCK_PATH}: il secondo set si congela dopo il primo", file=sys.stderr)
+            print(f"manca {LOCK_PATH}: gli altri set si congelano dopo il primo", file=sys.stderr)
             return 1
-        lock = build(fetch_datasets.cache_dir(), HOLDOUTS_2, CONTAINERS_2, FROZEN_ON_2, "PROTO-02, docs/vpt/PROTOCOL.md §10")
+        if args.set == 2:
+            lock = build(fetch_datasets.cache_dir(), HOLDOUTS_2, CONTAINERS_2, FROZEN_ON_2, "PROTO-02, docs/vpt/PROTOCOL.md §10")
+        else:
+            lock = build(fetch_datasets.cache_dir(), HOLDOUTS_3, (), FROZEN_ON_3, "PROTO-03, docs/vpt/PROTOCOL.md §15")
+            lock["replaces"] = list(REPLACED)
         lock["independent_of"] = f"primo set, lucchetto {lock_digest(LOCK_PATH)}"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(lock, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

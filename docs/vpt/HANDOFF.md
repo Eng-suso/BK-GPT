@@ -108,20 +108,26 @@ Branch `claude/sleepy-galileo-g7a3l5`. Decisioni e limiti in ADR-002 § 9.
 
 ## BENCH-PDC: disegno dai dati oltre lo stato dell'arte (2026-12-24, in corso)
 
-PR #299, branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e negativi almeno al 98% su **tutte** le edizioni del Process
+**Da qui si riparte** (2026-12-25, sera): sul branch, da unire, ci sono i percorsi che ricordano (H8), le combinazioni corrette (H2), la cautela sulla
+sorpresa (H9), i due nuovi log chiusi della simulazione e il pacchetto per il PDC 2027. Numeri e ipotesi: [`DISCOVERY-RESEARCH.md`](./DISCOVERY-RESEARCH.md).
+F: 2016 98,4 · 2017 **97,3** · 2019 **97,0** · 2020 99,7 · 2021 98,8 · 2022 98,8 · 2025 metà B 99,7. Le tabelle qui sotto sono precedenti.
+Poi: 2017 e 2019, tempo sotto i 4 s, 2025 intero sul prodotto, consegna entro l'8 gennaio (scrive Sohayb a Eric Verbeek).
+
+Branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e negativi almeno al 98% su **tutte** le edizioni del Process
 Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**
 
 - Metodo: `backend/eventlog/adaptive.py`. Correzioni minime per caso: `alignment.py`. Misura sul prodotto: `scripts/benchmark_pdc.py`.
 - **Sul prodotto** (2026-12-25, commit `2c39c576`, un log alla volta, nessuno fallito). 2016, 2017 e 2019 sono tutti i loro log; 2020, 2021 e 2022
-  un campione fisso; **2025 intero, 288 su 288**. Pyrrhus sul 2025 è a 91,9.
+  un campione fisso; **2025 intero, 288 su 288**. Sul 2025 il miglior punteggio pubblicato è Xcavator, 92,9.
+  2020 e 2021 sono scesi da 99,9 e 99,0 raddoppiando il campione: il primo era fortunato. Prima di dichiarare un'edizione raggiunta va misurata intera.
 
   | Edizione | F | Positivi | Negativi | Secondi | Log |
   |---|---|---|---|---|---|
   | 2016 | 97,8 | 96,0 | 100,0 | 2,9 | 10 |
   | 2017 | 96,1 | 99,0 | 94,0 | 2,4 | 10 |
   | 2019 | 97,1 | 96,4 | 97,8 | 5,2 | 10 |
-  | 2020 | 99,9 | 100,0 | 99,7 | 4,8 | 9 |
-  | 2021 | 99,0 | 99,0 | 99,1 | 4,9 | 11 |
+  | 2020 | 99,6 | 99,5 | 99,6 | 4,8 | 17 |
+  | 2021 | 98,2 | 98,0 | 98,5 | 5,0 | 21 |
   | 2022 | 97,1 | 97,1 | 97,1 | 1,9 | 11 |
   | 2025 | **98,6** | 98,7 | 98,6 | 4,2 | 288 |
 

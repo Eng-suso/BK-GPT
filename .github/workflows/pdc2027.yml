@@ -1,0 +1,36 @@
+# La consegna al Process Discovery Contest 2027: si costruisce e si prova su Windows, dove girerà.
+name: PDC 2027 package
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "packaging/pdc2027/**"
+      - "scripts/pdc_submission.py"
+      - ".github/workflows/pdc2027.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Build
+        run: uv run --no-project packaging/pdc2027/build.py dist/pdc2027
+      - name: PDC 2025 logs
+        run: dist/pdc2027/python/python.exe scripts/fetch_datasets.py fetch pdc2025
+      - name: Check as the contest will do
+        run: dist/pdc2027/python/python.exe packaging/pdc2027/check.py dist/pdc2027
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: delir-pdc2027
+          path: dist/pdc2027
+          retention-days: 30

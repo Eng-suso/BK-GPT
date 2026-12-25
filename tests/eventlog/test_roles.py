@@ -102,13 +102,17 @@ def test_corrections_are_the_true_minimum_when_a_name_is_repeated(seed):
         assert needed == least if corrections.exact else needed >= least, trace
 
 
-def test_far_cases_are_an_estimate_when_two_parallel_branches_share_a_step():
+def test_far_cases_are_an_estimate_when_a_shared_step_happens_too_many_times():
     def branch(*names: str) -> Block:
         return Block("sequence", 1, children=tuple(Block("step", 1, name) for name in names))
 
     corrections = Corrections(Block("parallel", 1, children=tuple(branch(*(f"{b}{n}" for n in range(6)), "Controlla") for b in "abcd")))
     assert corrections.of((*(f"{b}{n}" for b in "abcd" for n in range(6)), *("Controlla",) * 4)) == 0 and corrections.exact
-    corrections.of(tuple(f"{b}{n}" for n in reversed(range(6)) for b in "abcd"))
+    far = tuple(f"{b}{n}" for n in reversed(range(6)) for b in "abcd")
+    # Con quattro comparse si provano tutti i modi di dividerle fra i rami; con sei sono troppi.
+    corrections.of((*far, *("Controlla",) * 4))
+    assert corrections.exact
+    corrections.of((*far, *("Controlla",) * 6))
     assert not corrections.exact
 
 

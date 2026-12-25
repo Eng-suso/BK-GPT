@@ -48,6 +48,8 @@ ROOT = BENCHMARK.parents[2]
 LOCK_PATH = BENCHMARK / "protocol" / "holdout.lock.json"
 # Il secondo set di holdout (PROTO-02), indipendente dal primo: il primo lucchetto resta com'e'.
 LOCK2_PATH = BENCHMARK / "protocol" / "holdout2.lock.json"
+#: PROTO-03: i sostituti dei log holdout aperti per errore.
+LOCK3_PATH = BENCHMARK / "protocol" / "holdout3.lock.json"
 # Le aziende sintetiche di validazione finale di GT-01, congelate da ground_truth/build.py.
 LOCK_GT_PATH = BENCHMARK / "protocol" / "gt01.lock.json"
 PROTOCOL_DOC = ROOT / "docs" / "vpt" / "PROTOCOL.md"
@@ -91,8 +93,8 @@ def load_lock(path: Path = LOCK_PATH) -> dict:
 
 @cache
 def lock_paths() -> tuple[Path, ...]:
-    """I lucchetti congelati: PROTO-01 e, se ci sono, il secondo set di PROTO-02 e le aziende finali di GT-01."""
-    return tuple(path for path in (LOCK_PATH, LOCK2_PATH, LOCK_GT_PATH) if path.is_file())
+    """I lucchetti congelati: PROTO-01 e, se ci sono, i set di PROTO-02 e PROTO-03 e le aziende finali di GT-01."""
+    return tuple(path for path in (LOCK_PATH, LOCK2_PATH, LOCK3_PATH, LOCK_GT_PATH) if path.is_file())
 
 
 @dataclass(frozen=True, slots=True)

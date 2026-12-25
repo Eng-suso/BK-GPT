@@ -7,10 +7,14 @@ from collections import Counter
 
 import pytest
 
+from backend.eventlog import habits as learned
 from backend.eventlog import split
 from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.alignment import Corrections
+from backend.eventlog.discovery import discover
 from backend.eventlog.habits import learn
+from backend.eventlog.trial import held_out
+from scripts.benchmark_generated import measure
 
 #: Chi entra da «a» esce da «x», chi entra da «b» esce da «y»: il disegno ammette anche gli incroci.
 FAR = Counter({("a", "m", "n", "o", "x"): 500, ("b", "m", "n", "o", "y"): 500})
@@ -104,3 +108,27 @@ def test_a_drawing_is_remembered_without_keeping_the_cases(detail):
 
     assert split._drawn(Counter(dict(reversed(FAR.items()))), detail) is first
     assert all(isinstance(key, bytes) for key in split._DRAWN)
+
+
+def test_two_linked_choices_are_learned_even_from_a_log_with_mistakes():
+    # Un caso su cinque ha un errore, e nessun caso alterato dell'esame viola il legame: prima la regola si spegneva.
+    found = measure(4038)
+
+    assert found["P"] > 0.95
+    assert found["N"] > 0.95
+
+
+def test_the_limit_of_a_combination_is_brought_to_the_number_of_cases_it_is_learned_from(monkeypatch):
+    # La prova cresce con i casi: con il limite scelto su una parte, piu' casi rifiuterebbero piu' casi veri.
+    monkeypatch.setattr(learned, "_proof", lambda trial, accepts: 40.0)
+    log = Counter({("a", "b", "c"): 300, ("b", "a", "c"): 300})
+    trial = held_out(log)
+    assert trial is not None and trial.used.total() == 400
+
+    assert learn(log, drawing=discover(log)).proof == 60.0
+
+
+def test_a_drawing_that_no_case_follows_does_not_switch_the_combinations_on():
+    log = Counter({("a", "b", "x", "d"): 450, ("a", "c", "y", "d"): 450})
+
+    assert learn(log, drawing=discover(Counter({("d", "a"): 1}))).combinations is None

@@ -19,10 +19,11 @@ log: valgono i limiti che distinguono meglio i casi veri tenuti da parte dagli s
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import permutations
-from math import inf, log2
+from math import inf, log2, sqrt
+from statistics import fmean
 
 import numpy as np
 from numpy.typing import NDArray
@@ -30,21 +31,27 @@ from numpy.typing import NDArray
 from backend.eventlog.combinations import Combinations
 from backend.eventlog.discovery import Block
 from backend.eventlog.paths import Paths
-from backend.eventlog.trial import Trial, held_out, worth
+from backend.eventlog.trial import FALSE_ALARM, Trial, held_out, worth
 from backend.eventlog.unfinished import finished
 
 Trace = tuple[str, ...]
 
-#: Quote provate di casi che possono rompere un'abitudine: gli errori di registrazione. ``None``: nessuna regola.
-_EXCEPTIONS = (0.003, 0.0, 0.01, 0.03, None)
+#: Quota di casi registrati male che ci si aspetta in ogni log.
+_RECORDING_ERRORS = 0.003
+#: Quote provate di casi che possono rompere un'abitudine. ``None``: nessuna regola.
+_EXCEPTIONS = (_RECORDING_ERRORS, 0.0, 0.01, 0.03, None)
 #: Sorprese provate, in bit: a 10 un passo e' successo circa una volta su mille in quel punto.
 _LIMITS = (inf, 14.0, 12.5, 11.0, 10.0, 9.3, 8.7, 7.9, 7.2, 6.5, 5.8, 5.0, 4.3, 3.6)
 #: Prove che bastano a dire che una combinazione non capita mai (``Combinations.against``).
 _PROOFS = (60.0, 40.0, 30.0, 24.0)
+#: Dove tanti casi veri sono rifiutati dal resto il log ha errori: per ognuno, quanti ammessi sono errori anche loro.
+_MISTAKEN = 0.05
 #: Casi che servono per dire che e' un'abitudine e non una coincidenza.
 _MIN_CASES = 15
 #: Casi tenuti da parte che servono per scegliere i limiti.
 _MIN_COMPARED = 5
+#: Quante volte si tengono da parte casi diversi: con una sola, i limiti dipendono da quali casi escono.
+_TURNS = 3
 #: Le sequenze piu' frequenti bastano a impararle.
 _MAX_VARIANTS = 20_000
 #: Le regole crescono con il quadrato dei passi: oltre, valgono fra i piu' frequenti.
@@ -141,50 +148,92 @@ def learn(variants: Counter[Trace], *, drawing: Block | None = None) -> Habits:
     paralleli dicono quali passi vanno letti insieme. Senza, su tutti i casi e tutti i passi. Le pratiche interrotte non insegnano niente.
     """
     cases = finished(variants)
-    trial = held_out(cases)
-    if trial is None or len(trial.real) < _MIN_COMPARED:
+    trials = [trial for turn in range(_TURNS) if (trial := held_out(cases, turn=turn)) and len(trial.real) >= _MIN_COMPARED]
+    if not trials:
         return _learned(cases, (_EXCEPTIONS[0],), inf)[0]
     accepted: Callable[[Trace], bool] = Paths(drawing).admits if drawing is not None else (lambda case: True)
-    exceptions, limit = _limits(trial, accepted)
+    exceptions, limit = _limits(trials, accepted)
     habits = _learned(cases, (exceptions,), limit)[0]
     if drawing is not None:
         habits = replace(habits, branches=tuple(_Branch.learned(own, others, cases) for own, others in _side_by_side(drawing)))
     # Le combinazioni costano di piu' da imparare: si aggiungono solo se servono oltre a tutto il resto.
-    proof = _proof(trial, lambda case: accepted(case) and not habits.unusual(case))
+    proof = _proof(trials, lambda case: accepted(case) and not habits.unusual(case))
     if proof is None:
         return habits
-    return replace(habits, combinations=Combinations.of(Counter(dict(cases.most_common(_MAX_VARIANTS)))), proof=proof)
+    usual = Counter(dict(cases.most_common(_MAX_VARIANTS)))
+    # La prova cresce con i casi: il limite scelto su una parte va riportato a tutti.
+    return replace(habits, combinations=Combinations.of(usual), proof=proof * usual.total() / fmean(trial.used.total() for trial in trials))
 
 
-def _proof(trial: Trial, accepts: Callable[[Trace], bool]) -> float | None:
-    """Quanta prova chiedere a una combinazione; ``None`` se non aiutano a distinguere i casi veri dagli alterati."""
-    combinations = Combinations.of(trial.used)
-    against = [
-        (len(cases), np.array([combinations.against(case) for case in cases if accepts(case)]))
-        for cases in (trial.real, trial.altered)
-    ]
-    best, chosen = worth(*(len(found) / size for size, found in against)), None
+def _proof(trials: Sequence[Trial], accepts: Callable[[Trace], bool]) -> float | None:
+    """Quanta prova chiedere a una combinazione; ``None`` se rifiuterebbero casi veri senza niente in cambio.
+
+    A pari valore si tengono: i casi alterati quasi mai violano una combinazione, e il loro silenzio non la smentisce.
+    """
+    real, altered = _all(trials)
+    usual: list[float] = []
+    unseen: list[float] = []
+    for trial in trials:
+        combinations = Combinations.of(trial.used)
+        usual += [combinations.against(case) for case in trial.real if accepts(case)]
+        unseen += [combinations.against(case) for case in trial.altered if accepts(case)]
+    if not usual:
+        return None  # Nessun caso vero segue il resto: non c'e' niente su cui provarle.
+    best, chosen = worth(len(usual) / real, len(unseen) / altered), None
+    mistaken = _MISTAKEN * (real - len(usual))
     for proof in _PROOFS:
-        value = worth(*(int((found <= proof).sum()) / size for size, found in against))
-        if value > best:
+        kept = min(sum(found <= proof for found in usual) + mistaken, len(usual))
+        value = worth(kept / real, sum(found <= proof for found in unseen) / altered)
+        if value >= best:
             best, chosen = value, proof
     return chosen
 
 
-def _limits(trial: Trial, follows: Callable[[Trace], bool]) -> tuple[float | None, float]:
-    best = 0.0
-    chosen: tuple[float | None, float] = (_EXCEPTIONS[0], inf)
-    # La sorpresa non dipende dalle eccezioni: si calcola una volta.
-    tried = _learned(trial.used, _EXCEPTIONS, inf)
-    groups = [(len(cases), [case for case in cases if follows(case)]) for cases in (trial.real, trial.altered)]
-    peaks = [np.array([max(tried[0]._surprises(case)) for case in admitted]) for _, admitted in groups]
-    for exceptions, habits in zip(_EXCEPTIONS, tried, strict=True):
-        broken = [np.array([habits._rules_broken(case) > 0 for case in admitted], bool) for _, admitted in groups]
+def _limits(trials: Sequence[Trial], follows: Callable[[Trace], bool]) -> tuple[float | None, float]:
+    """Quali eccezioni e quanta sorpresa accettare: le eccezioni della scelta migliore, e la sorpresa piu' larga fra le pari.
+
+    Pari vuol dire entro un errore standard (Breiman, 1984): su pochi casi da parte un vantaggio piu' piccolo e' fortuna,
+    e un limite alla sorpresa costa casi veri. Le regole no: sono gia' provate dalle eccezioni che ammettono.
+    """
+    sizes = _all(trials)
+    # Per i casi veri e per gli alterati: la sorpresa piu' alta di ognuno, e con quali eccezioni rompe una regola.
+    peaks: tuple[list[float], list[float]] = ([], [])
+    broken: tuple[list[list[np.bool_]], list[list[np.bool_]]] = ([], [])
+    for trial in trials:
+        tried = _learned(trial.used, _EXCEPTIONS, inf)
+        rules = np.stack([habits.rules for habits in tried])
+        for cases, highest, breaking in zip((trial.real, trial.altered), peaks, broken, strict=True):
+            for case in filter(follows, cases):
+                # La sorpresa e le relazioni smentite non dipendono dalle eccezioni: si calcolano una volta.
+                highest.append(max(tried[0]._surprises(case)))
+                breaking.append(list((rules & _broken(case, tried[0].known)[0]).any(axis=(1, 2, 3))))
+    groups = [
+        (np.array(highest), np.array(breaking, bool).reshape(-1, len(_EXCEPTIONS)), size)
+        for highest, breaking, size in zip(peaks, broken, sizes, strict=True)
+    ]
+    choices: list[tuple[float, float, int, int, float | None, float]] = []
+    for at, exceptions in enumerate(_EXCEPTIONS):
         for limit in _LIMITS:
-            usual = (int((~(b | (p > limit))).sum()) / size for b, p, (size, _) in zip(broken, peaks, groups, strict=True))
-            if (value := worth(*usual)) > best:
-                best, chosen = value, (exceptions, limit)
-    return chosen
+            usual, unseen = (int((~(breaking[:, at] | (highest > limit))).sum()) for highest, breaking, _ in groups)
+            # Pochi casi veri rifiutati sono errori di registrazione: non smentiscono un'abitudine.
+            kept = min(usual + _RECORDING_ERRORS * sizes[0], len(peaks[0]))
+            choices.append((worth(kept / sizes[0], unseen / sizes[1]), kept, usual, unseen, exceptions, limit))
+    best, _, most_usual, most_unseen, best_exceptions, _ = max(choices, key=lambda found: found[0])
+    if best <= 0:
+        return _EXCEPTIONS[0], inf
+
+    def even(value: float, real: int, altered: int) -> bool:
+        """Se la distanza dalla migliore sta nella fortuna dei casi su cui le due scelte non sono d'accordo."""
+        reals, others = abs(real - most_usual) / max(most_usual, 1) ** 2, abs(altered - most_unseen) / max(sizes[1] - most_unseen, 1) ** 2
+        return value >= best * (1 - sqrt(FALSE_ALARM**2 * reals + others))
+
+    evens = (found for found in choices if found[4] == best_exceptions and even(found[0], *found[2:4]))
+    return max(evens, key=lambda found: (found[1], found[0]))[4:]
+
+
+def _all(trials: Sequence[Trial]) -> tuple[int, int]:
+    """Quanti casi veri e quanti alterati in tutto."""
+    return sum(len(trial.real) for trial in trials), sum(len(trial.altered) for trial in trials)
 
 
 def _learned(variants: Counter[Trace], exceptions: tuple[float | None, ...], limit: float) -> list[Habits]:

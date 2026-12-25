@@ -2135,7 +2135,7 @@
    }
   },
   "drawing": {
-   "sha256": "363a2763e860516f57c2102cccf535e7d5027651ee02281704c6baf3f00ee4e5",
+   "sha256": "0e91a58d952b54f771d5e51585fae38312af5104e9c72e5efee8adb61da369d0",
    "values": {
     "block": {
      "kind": "sequence",
@@ -3114,28 +3114,28 @@
   "resources": 144
  },
  "run": {
-  "commit": "5d60c8e443c5e1cf7a9d317ddd8c187ea357d85f",
+  "commit": "03595696063140dc7d7aed2b4817780d207af12a",
   "engine_changes": false,
-  "ran_at": "2026-12-25T13:35:06+00:00",
+  "ran_at": "2026-12-25T20:30:35+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 1216,
+  "peak_mb": 1207,
   "seconds": {
-   "compress": 2.61,
-   "read": 14.56,
-   "map": 14.22,
+   "compress": 7.63,
+   "read": 37.1,
+   "map": 24.29,
    "mapping": 0.0,
-   "kpi": 6.63,
-   "comparisons": 4.02,
-   "timings": 1.34,
-   "diagnostics": 9.96,
-   "documents": 3.6,
-   "rules": 2.98,
-   "codes": 1.38,
-   "groups": 8.55,
-   "drawing": 26.01
+   "kpi": 7.42,
+   "comparisons": 4.24,
+   "timings": 1.49,
+   "diagnostics": 11.34,
+   "documents": 4.38,
+   "rules": 3.43,
+   "codes": 1.89,
+   "groups": 20.49,
+   "drawing": 72.85
   }
  }
 }

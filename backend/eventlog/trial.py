@@ -23,7 +23,7 @@ _ALTERATIONS = 4
 #: Per l'esame piu' largo: casi gia' visti e alterazioni di ognuno.
 _WIDER_CASES, _WIDER_ALTERATIONS = 1_500, 2
 #: Un caso vero rifiutato pesa come due casi alterati non visti.
-_FALSE_ALARM = 2
+FALSE_ALARM = 2
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ class Trial:
         """
         verdicts, reals, altered = self._judging
         # Mezzo caso di margine: un arrotondamento non deve decidere fra due disegni pari.
-        too_many = len(self.real) * (1 - beat ** (1 / _FALSE_ALARM)) + 0.5 if beat > 0 else inf
+        too_many = len(self.real) * (1 - beat ** (1 / FALSE_ALARM)) + 0.5 if beat > 0 else inf
         real = verdicts.admitted(drawing, reals, refusing=too_many) / len(self.real)
         if (best := worth(real, 0)) <= beat:
             return best
@@ -76,18 +76,21 @@ class Trial:
 
 def worth(real: float, altered: float) -> float:
     """Il valore di una scelta che accetta queste quote di casi veri e di casi alterati."""
-    return real**_FALSE_ALARM * (1 - altered)
+    return real**FALSE_ALARM * (1 - altered)
 
 
-def held_out(log: Counter[Trace]) -> Trial | None:
+def held_out(log: Counter[Trace], *, turn: int = 0) -> Trial | None:
     """Una parte dei casi per imparare e gli altri per giudicare; ``None`` se sono troppo pochi.
 
-    Lo stesso log da' sempre la stessa divisione.
+    Lo stesso log da' sempre la stessa divisione. ``turn``: un altro gruppo di casi da parte, mai due volte lo stesso caso.
     """
     draw = random.Random(0)  # noqa: S311 - un campione ripetibile, non un segreto
     cases = [trace for trace in sorted(log) if trace for _ in range(log[trace])]
     draw.shuffle(cases)
     cases = cases[:_TRIED_CASES]
+    # Il gruppo da tenere da parte va davanti.
+    skipped = turn * min(_HELD_OUT, len(cases) // 3)
+    cases = cases[skipped:] + cases[:skipped]
     # Casi lunghi si confrontano piu' lentamente: se ne tengono meno, a parita' di eventi.
     events = list(accumulate(map(len, cases[:min(_HELD_OUT, len(cases) // 3)])))
     held = cases[:max(sum(total <= _HELD_OUT_EVENTS for total in events), min(1, len(events)))]
