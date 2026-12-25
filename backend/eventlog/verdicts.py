@@ -53,6 +53,7 @@ class _Verdict:
 
     def __init__(self, block: Block, children: list[_Verdict]) -> None:
         self._block, self._children = block, children
+        self._moves: dict[tuple[frozenset[int], str], frozenset[int]] = {}
         self.steps: frozenset[str] = frozenset({block.name}) if block.kind == "step" else frozenset().union(
             *(child.steps for child in children))
         #: Un passo che sta in due figli non dice in quale dei due e' il caso.
@@ -101,16 +102,29 @@ class _Verdict:
 
     def _side_by_side(self, trace: Trace) -> bool:
         """Rami con un passo in comune: si seguono insieme, provando per ogni comparsa il ramo di cui puo' essere."""
-        paths = [child._paths for child in self._children]
-        reached = {tuple(path.start for path in paths)}
+        reached = {tuple(child._paths.start for child in self._children)}
         for step in trace:
             reached = {
                 (*state[:at], after, *state[at + 1:])
-                for at in self._owners[step] for state in reached if (after := paths[at].step(state[at], step))
+                for at in self._owners[step] for state in reached if (after := self._children[at]._after(state[at], step))
             }
             if not reached:
                 return False
-        return any(all(path.may_end(at) for path, at in zip(paths, state, strict=True)) for state in reached)
+        return any(all(child._paths.may_end(at) for child, at in zip(self._children, state, strict=True)) for state in reached)
+
+    def _step_by_step(self, trace: Trace) -> bool:
+        state = self._paths.start
+        for step in trace:
+            if not (state := self._after(state, step)):
+                return False
+        return self._paths.may_end(state)
+
+    def _after(self, state: frozenset[int], step: str) -> frozenset[int]:
+        """Dove si arriva con un passo. Si ricorda: lo chiedono tutti i casi, per ogni disegno con lo stesso ramo."""
+        found = self._moves.get((state, step))
+        if found is None:
+            found = self._moves[state, step] = self._paths.step(state, step)
+        return found
 
     def _in_order(self, trace: Trace) -> bool:
         begin = 0
@@ -140,6 +154,8 @@ class _Verdict:
         """Se il caso si divide in visite ai figli, una dopo l'altra come dicono i collegamenti."""
         if not trace:
             return self._onward[None].out
+        if all(child._block.kind == "step" for child in self._children):
+            return self._step_by_step(trace)
         size = len(trace)
         # In quali figli si puo' entrare a ogni punto del caso.
         doors: list[set[int]] = [set() for _ in trace]
