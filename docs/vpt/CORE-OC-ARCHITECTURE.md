@@ -64,7 +64,7 @@ file CSV/XES ─ readers ─► Table ─ mapping(case_id obbligatorio) ─► E
 
 1. Il ciclo di vita: fatto in OC-M2 (`lifecycle.py`). Sospensioni, riprese, annullamenti e attività mai iniziate si leggono e si contano.
 2. Il formato: fatto in OC-M2. OCEL 2.0 in entrata e in uscita (`ocel*.py`), più tabelle collegate (`linked_tables.py`).
-3. La dimensione: 200 MB per ogni log caricato. BPI 2017 e BPI 2019 interi in OCEL (2,4 e 3,5 GB) si misurano con gli stessi motori, ma fuori dal
+3. La dimensione: 200 MB per ogni log OCEL caricato. BPI 2017 e BPI 2019 interi in OCEL (2,4 e 3,5 GB) si misurano con gli stessi motori, ma fuori dal
    caricamento.
 4. I legami nel tempo: né il log né il grafo li datano.
 

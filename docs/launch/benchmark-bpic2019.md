@@ -5,7 +5,8 @@ schermate, su acquisti veri e pubblici. Abbiamo poi rifatto i conti da zero con 
 altro programma. **187 valori su 187 coincidono**: 173 letti a schermo, 14 controllati anche prima
 dell'arrotondamento.
 
-Prova del 22 dicembre 2026. Chiunque può ripeterla: i comandi sono in fondo.
+Prova del 22 dicembre 2026. Chiunque può ripeterla: i comandi sono in fondo. Dal 25 dicembre le righe uguali in ogni
+colonna restano nel conto finché il consulente non sceglie di toglierle: per ritrovare questi numeri va scelto «tieni una sola».
 
 ## Cosa abbiamo fatto
 
@@ -198,7 +199,8 @@ Risponde in circa 4 secondi; ogni riga si apre sugli ordini e sulle righe del fi
   gli altri passi a cui i casi si fermano e chiede.
 - **Un passo ripetuto non è per forza uno spreco**: può essere una consegna parziale
   prevista. DeliR conta le ripetizioni; quali sono rilavorazioni lo sa il cliente.
-- **Non carica CSV oltre 200 MB, XES oltre 25 MB**, né Excel.
+- **Non carica file oltre i limiti di ogni formato**: 1 GB per CSV e XES sulla macchina da 32 GB. Le misure stanno in
+  [benchmark-file-grandi.md](benchmark-file-grandi.md).
 - **Non misura attese e costi** se l'export non li contiene.
 
 ## Cosa non sosteniamo
