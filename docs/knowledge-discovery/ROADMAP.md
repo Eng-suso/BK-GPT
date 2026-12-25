@@ -5,7 +5,7 @@ modello linguistico. Roadmap di Sohayb del 2026-12-25, da KD-M0 a KD-M10.
 
 | Milestone | Contenuto | Stato |
 | --- | --- | --- |
-| KD-M0 | repository, miner, pipeline, componenti riusabili | in corso |
+| KD-M0 | repository, miner, pipeline, componenti riusabili | fatto: [M0-ARCHITETTURA.md](./M0-ARCHITETTURA.md) |
 | KD-M1 | dataset, provenienza, divisioni A/B/C, protocollo | in corso |
 | KD-M2 | benchmark KDB: metriche, comportamento, test dell'evaluator | da fare |
 | KD-M3 | baseline congelate del prodotto e dello stato dell'arte | da fare |
