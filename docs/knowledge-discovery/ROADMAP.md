@@ -29,3 +29,9 @@ modello linguistico. Roadmap di Sohayb del 2026-12-25, da KD-M0 a KD-M10.
 Il motore non si ottimizza prima che esista una misura affidabile. Le metriche non cambiano dopo aver visto i risultati. Il
 set C resta chiuso fino al congelamento dell'algoritmo. Le edizioni 2023 e 2024 del Process Discovery Contest non si aprono. Il
 ramo dell'agente PDC si legge e non si tocca.
+
+## Difetti del prodotto trovati misurando
+
+| Trovato in | Difetto | Dove si corregge |
+| --- | --- | --- |
+| KD-M3 | Un piano con più pool e un collegamento di sequenza fra due pool fa cadere il disegno (`canvas_layout/normalizer.py`). Successo a 24 piani su 53 nella prima corsa: il consulente vede «La compilazione del BPMN dal piano non è riuscita» | KD-M4. Le baseline si congelano col difetto dentro |
