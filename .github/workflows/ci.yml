@@ -293,6 +293,9 @@ jobs:
       POSTGRES_PORT: "5432"
       WORKSPACE_DATABASE_URL: postgresql+psycopg://delir_workspace_app:ci-workspace-app@127.0.0.1:5432/workspace
       WORKSPACE_MIGRATOR_URL: postgresql+psycopg://delir_workspace:ci-workspace@127.0.0.1:5432/workspace
+      # Il modello a oggetti sta nel database della conoscenza, come in produzione.
+      CANONICAL_DATABASE_URL: postgresql+psycopg://delir_app:ci-app@127.0.0.1:5432/delir
+      CANONICAL_MIGRATOR_URL: postgresql+psycopg://delir_migrator:ci-migrator@127.0.0.1:5432/delir
       # Nessuna chiamata al modello, in nessun ramo: lo stub deterministico
       # risponde al posto suo (invariante L6, docs/llm-spend-status.md).
       DELIR_FAKE_LLM: "1"
@@ -359,8 +362,10 @@ jobs:
           EOF
           docker compose -f ops/docker-compose.yml up -d --wait --wait-timeout 240 postgres
 
-      # Lo schema lo porta a head il seed stesso, quindi qui non serve alembic:
-      # un passo in meno da tenere allineato.
+      - name: Migrate the knowledge database
+        run: uv run alembic upgrade head
+
+      # Lo schema del workspace lo porta a head il seed stesso.
       - name: Seed the workspace
         run: npm run seed:e2e
 
