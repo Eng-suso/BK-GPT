@@ -56,8 +56,9 @@ file CSV/XES ─ readers ─► Table ─ mapping(case_id obbligatorio) ─► E
 | `EventLogPanel.tsx` e passi, `SourceUploadDialog.tsx` | Estendi | M2, M5 | scelta del punto di vista; colonne riconosciute come oggetti |
 | `eventLogMapping.ts`, `eventLogIntake.ts` | Estendi | M2 | bozza con più entità invece del solo `caseId` |
 | `ProcessPassages.tsx`, `processLinks.ts` | Riusa | M5 | i passaggi confermati fra processi (ADR-002) |
-| `kg_entity`, `kg_relation`, `kg_claim`, `catalog.py`, `entity_resolution.py` | Estendi | M4 | tipo di oggetto, cardinalità, ciclo di vita; validità nel tempo |
-| `process_understanding.py` | Estendi | M4 | `ProcessDataObject` e `multiplicity` dicono già che cosa scorre e quante volte |
+| `kg_claim` | Esteso in M4 | M4 | la colonna `concepts` porta i fatti che la frase dice: oggetti, relazioni, cardinalità, stati, regole. Le scelte del consulente sono sue affermazioni |
+| `kg_entity`, `kg_relation`, `catalog.py`, `entity_resolution.py` | Riusa | — | restano per la ricerca nel grafo. Il modello a oggetti non ci scrive: § 5 |
+| `process_understanding.py` | Riusa | — | riguarda un processo solo, il modello a oggetti tutto il progetto. `ProcessDataObject` e `multiplicity` dicono già che cosa scorre e quante volte |
 | Fonti, evidenze, RAG, confini per cliente | Riusa | M4 | prove e frasi citate |
 | appiattimento a mano di due OCEL | Eliminato in M2 | — | lo sostituisce la proiezione vera |
 | `backend/financial` (PR #305, non unita) | Riusa | M11 | non si scrive un secondo motore economico |
@@ -74,3 +75,22 @@ file CSV/XES ─ readers ─► Table ─ mapping(case_id obbligatorio) ─► E
 
 Isolamento per cliente con RLS, processo isolato per leggere i file, risposte ripetibili dallo stesso file, numeri con la loro origine
 (dichiarato, osservato, dedotto, simulato), nessuna riga scartata senza dirlo.
+
+## 5. Il modello a oggetti dichiarato (OC-M4)
+
+```
+interviste, documenti ─► kg_claim (frase, citazione, fonte) ─ reading.py ─► kg_claim.concepts
+consulente ─► kg_claim (created_by = 'consultant') ──────────────┐             │
+                                                                 ▼             ▼
+event log ─ seen_objects.py ─► comparison.py ◄── model.py (ricomposto a ogni lettura) ─► scheda «Modello a oggetti»
+```
+
+- **Un posto solo.** Un fatto sta accanto alla frase che lo prova: se la fonte si cancella o si rilegge, il fatto la segue. Il modello non si salva,
+  quindi non può restare indietro. `kg_entity` e `kg_relation` non hanno un verso con la cardinalità né la frase di ogni affermazione: scriverci
+  avrebbe creato una seconda copia da tenere allineata.
+- **Niente senza una frase.** Il modello linguistico propone; il codice scarta ogni nome che la frase non contiene (`reading.py`).
+- **Il consulente prevale.** La sua scelta copre le fonti, che restano visibili accanto; la precedente resta nella storia. Se un collega ha cambiato lo
+  stesso punto, il server risponde 409.
+- **I dati si contano, non si interpretano.** Un legame conta se il file lo scrive, o se due codici soli stanno nella stessa riga. «Più di uno» mai visto
+  si dice, ma non è una contraddizione.
+- I nomi del cliente restano in Postgres: a Neo4j non arrivano né i fatti né le scelte tolte.

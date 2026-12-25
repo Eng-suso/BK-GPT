@@ -15,6 +15,9 @@ finche' ``docs/vpt/PROTOCOL.md`` non la dichiara.
 Un log chiuso o tenuto per la prova finale (``split`` in ``datasets/registry.json``) si scarica solo dicendo
 perche', con ``--open-sealed "motivo"``: la riga resta in ``datasets/access_log.jsonl``, da mettere nel commit.
 
+Le voci ``sealed`` sono holdout chiusi: nessun comando le scarica senza
+``--open-holdout``, che si usa solo dopo il congelamento dell'algoritmo.
+
 Uso:
     uv run python scripts/fetch_datasets.py list
     uv run python scripts/fetch_datasets.py verify
@@ -33,6 +36,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
 import zipfile
 from datetime import UTC, datetime
@@ -147,10 +151,25 @@ def _fetch_git(entry: dict, target: Path) -> None:
             raise DatasetError(f"{entry['id']}/{name}: MD5 {got}, atteso {md5}")
 
 
+def _extract(archive: Path, target: Path) -> bool:
+    """Estrae uno zip o un tar dentro ``target``; ``False`` se non e' un archivio."""
+    if zipfile.is_zipfile(archive):
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(target)
+        return True
+    if tarfile.is_tarfile(archive):
+        with tarfile.open(archive) as bundle:
+            bundle.extractall(target, filter="data")  # niente percorsi fuori da target
+        return True
+    return False
+
+
 def fetch(
-    entry: dict, *, allow_noncommercial: bool = False, open_sealed: str | None = None
+    entry: dict, *, allow_noncommercial: bool = False, open_sealed: str | None = None, open_holdout: bool = False
 ) -> Path:
     mode = entry["mode"]
+    if entry.get("sealed") and not open_holdout:
+        raise DatasetError(f"{entry['id']}: holdout chiuso, serve --open-holdout")
     if mode == "vendored":
         return verify(entry)
     if mode == "academic" and not allow_noncommercial:
@@ -168,12 +187,10 @@ def fetch(
     for item in files:
         archive = target / item["file"]
         _download(item["url"], archive, item["md5"])
-        if item.get("extract", entry.get("extract")) and zipfile.is_zipfile(archive):
+        if item.get("extract", entry.get("extract")):
             marker = target / f".{item['file']}.extracted"
             done = marker.read_text(encoding="utf-8") if marker.exists() else ""
-            if done != item["md5"]:
-                with zipfile.ZipFile(archive) as bundle:
-                    bundle.extractall(target)
+            if done != item["md5"] and _extract(archive, target):
                 marker.write_text(item["md5"], encoding="utf-8")
     return target
 
@@ -196,6 +213,9 @@ def main(argv: list[str] | None = None) -> int:
     p_fetch.add_argument("ids", nargs="*")
     p_fetch.add_argument("--all", action="store_true")
     p_fetch.add_argument("--allow-noncommercial", action="store_true")
+    p_fetch.add_argument(
+        "--open-holdout", action="store_true", help="scarica anche gli holdout chiusi"
+    )
     p_fetch.add_argument(
         "--collection", help="tutte le voci scaricabili di una collezione (es. radar)"
     )
@@ -239,7 +259,9 @@ def main(argv: list[str] | None = None) -> int:
     ids = [
         i
         for i, e in manifest.items()
-        if e["mode"] in wanted and e.get("collection") in collections
+        if e["mode"] in wanted
+        and e.get("collection") in collections
+        and (args.open_holdout or not e.get("sealed"))
     ] + args.ids
     if not ids:
         parser.error("indica gli id, --all o --collection")
@@ -254,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
                 manifest[dataset_id],
                 allow_noncommercial=args.allow_noncommercial,
                 open_sealed=args.open_sealed,
+                open_holdout=args.open_holdout,
             )
             print(f"ok  {dataset_id}: {path}")
         except (DatasetError, OSError, subprocess.CalledProcessError) as exc:

@@ -35,6 +35,7 @@ ALLOWED = {
     "tests/simulation/benchmark/protocol_freeze.py",
     "tests/simulation/benchmark/protocol/holdout.lock.json",
     "tests/simulation/benchmark/protocol/holdout2.lock.json",
+    "tests/simulation/benchmark/protocol/holdout3.lock.json",
     "tests/simulation/benchmark/ground_truth/build.py",  # GT-01: costruisce e congela le aziende finali
     "tests/simulation/benchmark/protocol/gt01.lock.json",
     "tests/simulation/benchmark/test_protocol.py",

@@ -15,8 +15,6 @@ Non si conoscono ordini ne' fatture: solo le parole con cui si dice «codice» i
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -25,6 +23,8 @@ from itertools import pairwise
 from typing import Literal
 
 from backend.eventlog.codes import CODE_SHARE, LONGEST, MIN_SHARED, could_be_codes, looks_like_codes, same_code
+from backend.eventlog.names import CODE_WORDS, likeness, same_word
+from backend.eventlog.names import words as words_of
 
 #: Quota dei codici che si devono trovare nell'altra tabella perche' il legame sia certo: gli altri sono codici che mancano.
 CERTAIN_SHARE = 0.9
@@ -42,12 +42,8 @@ MIN_SPREAD = 0.5
 MIN_NAMED = 0.1
 _EXAMPLES = 5
 
-#: Come si dice «codice» in un'intestazione: da sole non dicono di che cosa.
-_CODE_WORDS = frozenset("id ids codice cod code key chiave numero num number nr no n rif ref riferimento reference".split())
 #: Queste dicono «codice» di qualcos'altro: non sono il nome del codice della propria tabella.
 _REFERENCE_WORDS = frozenset(("rif", "ref", "riferimento", "reference"))
-_WORD = re.compile(r"[^\W\d_]+")
-_CAMEL = re.compile(r"(?<=[a-z])(?=[A-Z])")
 
 Doubt = Literal[
     "several",  # i codici si trovano in piu' tabelle
@@ -202,14 +198,14 @@ class _Profile:
     def __init__(self, number: int, table: SourceTable) -> None:
         self.number = number
         self.table = table
-        self.words = _words(table.name)
+        self.words = words_of(table.name)
         self.codes = {
             at: _Codes(table, (at,)) for at in range(len(table.header)) if could_be_codes(row[at] for row in table.rows)
         }
 
     def tells(self, key: _Codes) -> bool:
-        words = _words(key.columns[0])
-        return looks_like_codes(row[key.positions[0]] for row in self.table.rows) or _named(words, self.words) > 0 or not words - _CODE_WORDS
+        words = words_of(key.columns[0])
+        return looks_like_codes(row[key.positions[0]] for row in self.table.rows) or likeness(words, self.words) > 0 or not words - CODE_WORDS
 
     def lines(self) -> _Codes | None:
         """La chiave di due colonne: un numero di riga che riparte per ogni valore dell'altra."""
@@ -228,7 +224,7 @@ class _Profile:
 
 
 def _same_objects(one: _Codes, other: _Codes) -> bool:
-    alike = other.chance <= MAX_CHANCE or _named(_words(one.columns[0]), _words(other.columns[0])) == 1
+    alike = other.chance <= MAX_CHANCE or likeness(words_of(one.columns[0]), words_of(other.columns[0])) == 1
     return alike and one.share_in(other) >= CERTAIN_SHARE
 
 
@@ -258,35 +254,6 @@ def _restarts(above: Sequence[str], lines: Sequence[str]) -> bool:
 
 
 # --------------------------------------------------------------------------- #
-# I nomi
-# --------------------------------------------------------------------------- #
-
-
-def _words(text: str) -> frozenset[str]:
-    plain = unicodedata.normalize("NFKD", _CAMEL.sub(" ", text)).encode("ascii", "ignore").decode()
-    return frozenset(_WORD.findall(plain.casefold().replace("_", " ")))
-
-
-def _same_word(one: str, other: str) -> bool:
-    """«ordine» e «ordini», «ord» e «ordine»: la fine cambia con il numero o si taglia."""
-    shared = 0
-    for here, there in zip(one, other, strict=False):
-        if here != there:
-            break
-        shared += 1
-    return shared >= 3 and shared >= min(len(one), len(other)) - 1
-
-
-def _named(column: frozenset[str], table: frozenset[str]) -> float:
-    """Quanto il nome di una colonna e' quello di una tabella: 1 se dicono la stessa cosa, 0 se niente."""
-    said, wanted = column - _CODE_WORDS, table - _CODE_WORDS
-    if not said or not wanted:
-        return 0.0
-    matched = sum(any(_same_word(one, other) for other in wanted) for one in said)
-    return matched / (len(said) + len(wanted) - matched)
-
-
-# --------------------------------------------------------------------------- #
 # Le chiavi
 # --------------------------------------------------------------------------- #
 
@@ -312,12 +279,12 @@ def _keys(profiles: Sequence[_Profile]) -> list[_Codes | None]:
 
 def _said(profile: _Profile, codes: _Codes, profiles: Sequence[_Profile]) -> float:
     """Che cosa dice il nome: positivo se e' il codice della sua tabella, negativo se e' quello di un'altra, 0 se non dice."""
-    words = _words(" ".join(codes.columns))
-    if here := _named(words, profile.words):
+    words = words_of(" ".join(codes.columns))
+    if here := likeness(words, profile.words):
         return here
-    if words and words <= _CODE_WORDS - _REFERENCE_WORDS:
+    if words and words <= CODE_WORDS - _REFERENCE_WORDS:
         return MIN_NAMED
-    return -max((_named(words, other.words) for other in profiles if other is not profile), default=0.0)
+    return -max((likeness(words, other.words) for other in profiles if other is not profile), default=0.0)
 
 
 def _own(profile: _Profile, codes: _Codes, rivals: int, profiles: Sequence[_Profile]) -> tuple[float, ...]:
@@ -330,8 +297,8 @@ def _belongs(codes: _Codes, profile: _Profile, key: _Codes, owner: _Profile) -> 
     """Se la colonna porta il codice dell'altra tabella, e quindi non e' quello della sua."""
     if len(codes.positions) != len(key.positions) or codes.share_in(key) < CERTAIN_SHARE:
         return False
-    words = _words(" ".join(codes.columns))
-    there, here = _named(words, owner.words), _named(words, profile.words)
+    words = words_of(" ".join(codes.columns))
+    there, here = likeness(words, owner.words), likeness(words, profile.words)
     return there > here or (key.chance <= MAX_CHANCE and here <= there)
 
 
@@ -344,7 +311,7 @@ def _relations(profile: _Profile, profiles: Sequence[_Profile], keys: Sequence[_
     own = keys[profile.number]
     singles = [(owner, key) for owner, key in zip(profiles, keys, strict=True) if key is not None and len(key.positions) == 1]
     for codes in profile.codes.values():
-        if codes.distinct and (own is None or codes.columns != own.columns or not _named(_words(own.columns[0]), profile.words)):
+        if codes.distinct and (own is None or codes.columns != own.columns or not likeness(words_of(own.columns[0]), profile.words)):
             yield from _targets(profile, codes, own, singles, profiles)
     for owner, key in zip(profiles, keys, strict=True):
         if key is not None and len(key.positions) == 2 and owner is not profile:
@@ -372,18 +339,18 @@ def _targets(
     profile: _Profile, codes: _Codes, own: _Codes | None, keys: Sequence[tuple[_Profile, _Codes]], profiles: Sequence[_Profile]
 ) -> Iterator[Relation]:
     """Le tabelle a cui la colonna puo' portare: una, se e' certo; tutte quelle possibili, se non lo e'."""
-    words = _words(codes.columns[0])
+    words = words_of(codes.columns[0])
     offered = [
         (owner, key, share) for owner, key in keys
         # Fra progressivi se ne trova sempre una parte: meno di quasi tutti non fa pensare a niente.
-        if (share := codes.share_in(key)) >= (OFFERED_SHARE if key.chance <= MAX_CHANCE or _named(words, owner.words) else CERTAIN_SHARE)
+        if (share := codes.share_in(key)) >= (OFFERED_SHARE if key.chance <= MAX_CHANCE or likeness(words, owner.words) else CERTAIN_SHARE)
         and key is not codes
         # Un «id» che conta da 1 e' il codice della sua tabella, non di tutte le altre che contano da 1.
-        and (codes is not own or key.chance <= MAX_CHANCE or words - _CODE_WORDS)
+        and (codes is not own or key.chance <= MAX_CHANCE or words - CODE_WORDS)
     ]
     if not offered:
         return
-    names = {owner.number: _named(words, owner.words) for owner, _ in keys}
+    names = {owner.number: likeness(words, owner.words) for owner, _ in keys}
     best = max(names.values(), default=0.0)
     called = [number for number, name in names.items() if name == best] if best else []
     doubts: dict[int, Doubt | None] = {}
@@ -425,7 +392,7 @@ def _doubt(
 
 def _only_about(column: frozenset[str], table: frozenset[str]) -> bool:
     """Se il nome della colonna non dice altro che la tabella: «id ordine» si', «ordine priorità» no."""
-    return all(any(_same_word(one, other) for other in table) for one in column - _CODE_WORDS)
+    return all(any(same_word(one, other) for other in table) for one in column - CODE_WORDS)
 
 
 def _by_line(profile: _Profile, own: _Codes | None, owner: _Profile, key: _Codes) -> Iterator[Relation]:
@@ -442,8 +409,8 @@ def _by_line(profile: _Profile, own: _Codes | None, owner: _Profile, key: _Codes
             if both.share_in(key) < CERTAIN_SHARE or (own is not None and own.columns == both.columns):
                 continue
             # Una quantita' somiglia a un numero di riga: lo distingue solo il nome.
-            alike = _named(_words(other.columns[0]), _words(table.header[line.positions[0]])) == 1
-            parent = above.chance <= MAX_CHANCE or _named(_words(one.columns[0]), _words(table.header[above.positions[0]])) == 1
+            alike = likeness(words_of(other.columns[0]), words_of(table.header[line.positions[0]])) == 1
+            parent = above.chance <= MAX_CHANCE or likeness(words_of(one.columns[0]), words_of(table.header[above.positions[0]])) == 1
             yield _relation(profile, both, own, owner, key, None if alike and parent else "small_numbers")
 
 

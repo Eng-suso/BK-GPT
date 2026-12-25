@@ -599,5 +599,124 @@
     "restore": "Ripristina",
     "rejected": "Collegamento rifiutato: {{from}} → {{to}}.",
     "savedFailed": "Impossibile leggere i collegamenti confermati"
+  },
+  "objectModel": {
+    "tab": "Modello a oggetti",
+    "intro": "Oggetti di lavoro, relazioni e regole ricavati da interviste e documenti, con le frasi che li dichiarano. Con un event log, le dichiarazioni si confrontano con i dati.",
+    "loadFailed": "Impossibile leggere il modello a oggetti.",
+    "comparisonFailed": "Confronto con i dati non riuscito",
+    "retry": "Riprova",
+    "saveFailed": "Modifica non salvata: riprova.",
+    "summary": {
+      "objects_one": "{{count}} oggetto",
+      "objects_other": "{{count}} oggetti",
+      "links_one": "{{count}} relazione",
+      "links_other": "{{count}} relazioni",
+      "broken_one": "{{count}} scostamento dai dati",
+      "broken_other": "{{count}} scostamenti dai dati",
+      "disputed_one": "{{count}} dichiarazione discordante",
+      "disputed_other": "{{count}} dichiarazioni discordanti"
+    },
+    "read": {
+      "action_one": "Analizza {{count}} affermazione",
+      "action_other": "Analizza {{count}} affermazioni",
+      "running_one": "Analisi in corso: {{count}} affermazione rimanente",
+      "running_other": "Analisi in corso: {{count}} affermazioni rimanenti",
+      "pending_one": "{{count}} affermazione delle fonti da analizzare",
+      "pending_other": "{{count}} affermazioni delle fonti da analizzare",
+      "failed": "Analisi interrotta"
+    },
+    "empty": {
+      "title": "Nessun oggetto definito",
+      "description": "Analizza le fonti del progetto o aggiungi gli oggetti manualmente."
+    },
+    "links": {
+      "title": "Relazioni",
+      "empty": "Nessuna relazione dichiarata.",
+      "per": "{{other}} per ogni {{object}}",
+      "quantity": "Numero di {{other}} per ogni {{object}}",
+      "undeclared": "Non dichiarato",
+      "toChoose": "Da scegliere"
+    },
+    "quantity": {
+      "one": "Esattamente 1",
+      "at_most_one": "0 o 1",
+      "at_least_one": "1 o più",
+      "many": "Anche più di 1"
+    },
+    "finding": {
+      "holds": "Confermato dai dati",
+      "broken": "In contrasto con i dati",
+      "never_more": "Nei dati mai più di 1",
+      "unstated": "Rilevato nei dati, non dichiarato",
+      "disputed": "Fonti discordanti"
+    },
+    "evidence": {
+      "objects": "{{object}}: {{count}} nei dati",
+      "without": "{{count}} senza {{other}}",
+      "several": "{{count}} con più di 1 {{other}}",
+      "examples": "Esempi: {{codes}}",
+      "always": "sempre 1 {{other}}",
+      "range": "{{other}}: da {{least}} a {{most}}"
+    },
+    "sources_one": "{{count}} dichiarazione",
+    "sources_other": "{{count}} dichiarazioni",
+    "byConsultant": "Definito dal consulente",
+    "undo": "Ripristina le fonti",
+    "objects": {
+      "title": "Oggetti",
+      "otherNames": "Anche: {{names}}",
+      "edit": "Modifica {{name}}",
+      "remove": "Rimuovi {{name}}",
+      "dataType": "Tipo di oggetto nei dati",
+      "dataTypeAuto": "Abbinamento automatico",
+      "matched": "Nei dati: {{type}} ({{count}})",
+      "unmatched": "Nessun abbinamento nei dati",
+      "noDetails": "Nessuna attività, stato o regola dichiarata."
+    },
+    "kind": {
+      "object": "Oggetto",
+      "activity": "Attività",
+      "role": "Ruoli e responsabilità",
+      "state": "Stati",
+      "rule": "Regole e vincoli",
+      "exception": "Eccezioni",
+      "link": "Relazione"
+    },
+    "after": "dopo «{{state}}»",
+    "undeclared": {
+      "title": "Tipi di oggetto presenti solo nei dati",
+      "item": "{{type}} ({{count}}) · {{log}}"
+    },
+    "unreadable": "Event log «{{name}}» non leggibile",
+    "removed": {
+      "title_one": "{{count}} elemento rimosso",
+      "title_other": "{{count}} elementi rimossi",
+      "restore": "Ripristina"
+    },
+    "joined": {
+      "label": "Nomi unificati",
+      "split": "Separa {{name}}"
+    },
+    "add": {
+      "object": "Aggiungi oggetto",
+      "link": "Aggiungi relazione",
+      "detail": "Aggiungi dettaglio",
+      "submit": "Aggiungi",
+      "name": "Nome",
+      "from": "Per ogni",
+      "to": "Oggetto collegato",
+      "quantity": "Quantità",
+      "kind": "Tipo di dettaglio",
+      "text": "Descrizione",
+      "responsibility": "Responsabilità",
+      "previous": "Stato precedente"
+    },
+    "edit": {
+      "title": "Modifica oggetto",
+      "name": "Nome",
+      "nameHint": "Con il nome di un oggetto esistente i due oggetti si unificano.",
+      "save": "Salva"
+    }
   }
 }

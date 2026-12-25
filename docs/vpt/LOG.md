@@ -29,6 +29,50 @@ Modello:
 - Decisione aperta per Sohayb: se i due log aperti restano prova della simulazione.
 - Prossimo passo: i casi veri che H2 rifiuta sul 2021, poi gli ordini parziali.
 
+## 2026-12-25 — KD-M0, M1, M2: banco di misura della Knowledge Discovery — fatto
+
+- Branch / PR: `claude/pensive-noether-ofn1bn`, #312. Roadmap di Sohayb: battere lo stato dell'arte, non solo la versione precedente di DeliR.
+- Meta: una misura affidabile prima di toccare il motore. Ogni riferimento PMo contro se stesso vale 1; 1.862 sequenze concordi con PM4Py su
+  35 modelli; numeri pubblicati su PET entro 0,01; i 20 modelli di verità di Kourani identici ai pubblicati.
+- Trovato: due persone sullo stesso testo si somigliano poco (attività 0,56, flusso 0,16, comportamento 0,10). Un riferimento solo non basta a dire
+  chi è migliore: contano le differenze a coppie. PMo prende 18 riferimenti da uno dei modelli umani: la copia è esclusa.
+- Esperimento precedente riprodotto: passi persi 53 / 9 / 9 / 9, gateway 54 / 148 / 218 / 244 (oggi, legami uniti, miner di `main`, miner PDC).
+- Scartato: Gemma 31B per le corse dal vivo (JSON degenere); GloVe, vettori medi e Levenshtein per abbinare le etichette (peggio delle radici).
+- Review: `code-review`, 7 difetti corretti con una prova. Il più serio: B2 leggeva il miner del checkout e sarebbe cambiato da solo.
+  Sicurezza: nessun rilievo.
+- Skill: code-review, security-review. Nessuna schermata toccata.
+- Prossimo: KD-M3, tabelle delle baseline sulle corse dal vivo.
+
+## 2026-12-25 — OC-M4 interviste e Knowledge Graph — costruito, due prove aperte
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Da interviste e documenti DeliR ricava oggetti, relazioni, quantità, attività, ruoli, stati, regole ed
+  eccezioni del progetto, ognuno con la frase che lo dice. Quando arriva un event log, dice quali dichiarazioni tornano e quali no, con quanti e quali
+  oggetti. Il consulente aggiunge, cambia, toglie e rimette tutto, anche senza dati.
+- **Aperto**: 1) la lettura con il modello vero (meta: precisione 0,90, richiamo 0,80, nessun fatto vietato) non è misurata, il progetto OpenAI ha
+  raggiunto il limite di spesa: `python -m scripts.concept_truth` quando è alzato; 2) la prova con un consulente vero, di Sohayb.
+- Meta → misura: contraddizioni con i dati uguali al conteggio fatto a parte su 60 ordini, stessi codici; 1,59 milioni di eventi con le dimensioni di
+  BPI 2019 contati in 4,3 s con 221 MB (`CORE-OC-BENCHMARK.md` § 8).
+- Decisione: nessuna tabella nuova. I fatti stanno nell'affermazione che li dice (`kg_claim.concepts`), il modello si ricompone a ogni lettura
+  (`CORE-OC-ARCHITECTURE.md` § 5).
+- Prove di chiusura:
+  1. unità: `tests/concepts/` e `test_seen_objects.py`; frontend 1.253;
+  2. integrazione con Postgres: tutta la suite, 6.879 prove passate; le tre della coda di simulazione cadono con i gruppi in parallelo e passano da sole;
+  3. sicurezza: rotte senza accesso e con il progetto di un'altra azienda (404), nomi ostili trattati come testo, nessun nome del cliente verso Neo4j;
+  4. end-to-end: 33 prove full-stack su 33, con `object-model` nuova;
+  5. frontend e backend: le stesse prove usano le rotte vere;
+  6. persistenza: modello, scelte e confronto identici dopo il riavvio del server;
+  7. più consulenti: sullo stesso punto passa una scelta e l'altro riceve 409; su punti diversi si salvano tutte; due aziende insieme restano separate;
+     due letture insieme non scrivono due volte.
+- Review: `code-review`, 14 rilievi, tutti corretti con una prova. I più seri: dopo aver unificato due nomi una scelta non si poteva più cambiare; un
+  oggetto tolto non si poteva riaggiungere; ogni correzione rileggeva tutti gli event log. Qualità e sicurezza riviste a mano, regole ast-grep pulite.
+- Trovato dalla suite: il nuovo compito mancava dal documento dei fornitori AI. Aggiunto.
+- Trovato dalla CI: senza il database della conoscenza la scheda rispondeva 500. Ora dice il motivo (503), e il job full-stack ha quel database.
+- Resta aperto: un codice dentro un testo libero («vedi ordine 45») non si riconosce.
+- Gate UX: `ux/OC-M4/`, desktop e mobile, aperte e lette.
+- Skill: frontend-dev-guidelines, ui-ux-designer, react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review,
+  simplify.
+- Prossimo: OC-M5, disegno a oggetti.
+
 ## 2026-12-25 — OC-M3 entità e legami — fatto
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Caricate più tabelle, DeliR trova nei dati il codice di ognuna e i collegamenti con le altre. Quelli dimostrati
