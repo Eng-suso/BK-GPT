@@ -152,7 +152,7 @@ def _trial(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0
     return _harmonic(max(covered, 0.0), precision)
 
 
-def _starts_as_usual(paths: Paths, known: frozenset[str], log: Counter[tuple[str, ...]]) -> bool:
+def _starts_as_usual(paths: Paths, known: Collection[str], log: Counter[tuple[str, ...]]) -> bool:
     """Se il disegno ammette l'inizio piu' frequente.
 
     La precision non guarda piu' un caso da dove esce dal disegno: tagliare via l'inizio di quasi tutti la farebbe salire.
