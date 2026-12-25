@@ -123,18 +123,7 @@ class Reading:
 
     def looping(self) -> set[str]:
         """Le attivita' che il processo puo' ripetere: quelle da cui si torna a se stesse."""
-        found = set()
-        for activity in self.model.activities:
-            seen: set[str] = set()
-            stack = list(self.forward[activity.id])
-            while stack:
-                node = stack.pop()
-                if node not in seen:
-                    seen.add(node)
-                    stack.extend(self.forward[node])
-            if activity.id in seen:
-                found.add(self.names[activity.id])
-        return found
+        return {self.names[a.id] for a in self.model.activities if a.id in self.model.reachable(a.id)}
 
 
 def _jaccard(left: frozenset[str], right: frozenset[str]) -> float:

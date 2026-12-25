@@ -89,22 +89,8 @@ def told_order(plan: dict, model: Model) -> dict:
         for edge in plan.get("flow_edges") or []
         if edge.get("kind", "sequence") == "sequence" and edge["source_id"] in steps and edge["target_id"] in steps
     ]
-    successors = model.successors()
-
-    def reaches(source: str | None, target: str | None) -> bool:
-        if source is None or target is None:
-            return False
-        seen, stack = set(), list(successors[source])
-        while stack:
-            node = stack.pop()
-            if node == target:
-                return True
-            if node not in seen:
-                seen.add(node)
-                stack.extend(successors[node])
-        return False
-
-    kept = sum(reaches(steps[source], steps[target]) for source, target in edges)
+    after = {node: model.reachable(node) for node in {steps[source] for source, _ in edges} if node}
+    kept = sum(steps[target] in after.get(steps[source] or "", ()) for source, target in edges)
     return {
         "steps": len(steps),
         "steps_lost": sum(node is None for node in steps.values()),

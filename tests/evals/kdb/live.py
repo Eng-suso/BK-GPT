@@ -137,8 +137,9 @@ CHUNK = 60
 
 def labels_of(plan: dict, xmls: Iterable[str]) -> list[str]:
     """Ogni testo che il valutatore confrontera' con un riferimento inglese."""
-    found = {text for xml in xmls for node in read_model(xml).nodes.values() for text in (node.name, node.lane)}
-    found |= {text for xml in xmls for text in read_model(xml).pool_names.values()}
+    found: set[str | None] = set()
+    for model in map(read_model, xmls):
+        found |= {text for node in model.nodes.values() for text in (node.name, node.lane)} | {*model.pool_names.values()}
     for kind in ("steps", "events", "actors", "data_objects", "decisions"):
         for item in plan.get(kind) or []:
             found |= {item.get(name) for name in ("label", "name", "question") if isinstance(item.get(name), str)}

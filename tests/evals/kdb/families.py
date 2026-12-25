@@ -136,20 +136,7 @@ def structural_class(bpmn: str) -> str:
     model = parse(bpmn)
     kinds = {gateway.gateway_kind for gateway in model.gateways}
     traits = [name for kind, name in (("XOR", "choice"), ("AND", "parallel"), ("OR", "inclusive")) if kind in kinds]
-    successors = model.successors()
-
-    def returns(start: str) -> bool:
-        seen, stack = set(), list(successors[start])
-        while stack:
-            node = stack.pop()
-            if node == start:
-                return True
-            if node not in seen:
-                seen.add(node)
-                stack.extend(successors[node])
-        return False
-
-    if any(returns(node) for node in successors):
+    if any(node in model.reachable(node) for node in model.nodes):
         traits.append("loop")
     if len(model.processes) > 1 or model.message_flows:
         traits.append("collaboration")

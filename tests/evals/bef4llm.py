@@ -173,6 +173,11 @@ class Model:
                 result[node.attached_to].append(node.id)
         return result
 
+    def reachable(self, start: str) -> set[str]:
+        """Dove si puo' arrivare da qui; `start` c'e' solo se ci si puo' tornare."""
+        successors = self.successors()
+        return {node for first in successors[start] for node in _reachable(successors, first)}
+
 
 def _local(tag: object) -> str:
     return str(tag).split("}")[-1]

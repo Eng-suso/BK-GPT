@@ -61,12 +61,13 @@ class Net:
         self.symbols = symbols
         self.into: dict[str, list[str]] = {node: [] for node in model.nodes}
         self.out: dict[str, list[str]] = {node: [] for node in model.nodes}
+        self.source: dict[str, str] = {}
         self.target: dict[str, str] = {}
         for number, (source, target) in enumerate(model.sequence_flows):
             flow = f"f{number}"
             self.out[source].append(flow)
             self.into[target].append(flow)
-            self.target[flow] = target
+            self.source[flow], self.target[flow] = source, target
         self.boundary: dict[str, list[Node]] = {}
         for node in model.nodes.values():
             if node.attached_to:
@@ -90,8 +91,7 @@ class Net:
                 seen: set[str] = set()
                 stack = [flow]
                 while stack:
-                    current = stack.pop()
-                    source = next(n for n, flows in self.out.items() if current in flows)
+                    source = self.source[stack.pop()]
                     host = self.model.nodes[source].attached_to or source
                     if host == node.id:
                         continue
