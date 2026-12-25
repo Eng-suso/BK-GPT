@@ -89,6 +89,20 @@ stanno in un file a parte che il motore non riceve. Sei versioni di ogni log: co
 Esito in [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 7: tutti e sei rispettati. BPI 2017 e BPI 2019 sono una tabella sola e senza legami da scoprire:
 servono da regressione.
 
+## OC-M4, criteri di accettazione
+
+Scritti prima di misurare. I casi sintetici stanno in `tests/golden/oggetti/`: le interviste da una parte, la verità in un file che il motore non riceve.
+
+1. **Niente senza una frase**: ogni tipo, legame, attività, ruolo, stato, regola ed eccezione porta l'affermazione e la citazione da cui viene.
+   Un nome che la frase non contiene si scarta. Senza dati non compaiono mai codici, eventi o conteggi.
+2. Il modello si legge, si corregge e si completa **senza dati**. All'arrivo di un log le scelte del consulente restano e il confronto si aggiunge.
+3. Cardinalità dichiarata contro osservata: ogni contraddizione è uguale al conteggio fatto a parte, con quanti oggetti la causano e quali. «Più di uno»
+   mai visto nei dati si dice, ma non è una contraddizione.
+4. Due fonti che dicono quantità diverse restano visibili tutte e due, finché il consulente non sceglie.
+5. Nessuna tabella parallela: le letture e le scelte stanno in `kg_claim`, con autore, storia e isolamento che ha già.
+6. Lettura delle interviste sintetiche con il modello vero: almeno 0,90 di precisione e 0,80 di richiamo su tipi e cardinalità; zero fatti fra quelli vietati.
+7. Una prova con un consulente vero, che resta a Sohayb.
+
 ## Riferimenti
 
 | Tema | Lavoro | A che cosa serve |
