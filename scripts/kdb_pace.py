@@ -16,6 +16,8 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -43,12 +45,16 @@ class Pace:
 
 
 @contextmanager
-def paced(host: str, file: Path, gap: float) -> Iterator[Pace]:
-    """Ogni richiesta sincrona verso `host` aspetta il suo turno, per la durata del blocco."""
-    pace, send = Pace(file, gap), httpx.Client.send
+def paced(host: str, file: Path, gap: float, session: Any = httpx.Client) -> Iterator[Pace]:
+    """Ogni richiesta sincrona verso `host` aspetta il suo turno, per la durata del blocco.
 
-    def in_turn(client: httpx.Client, request: httpx.Request, **options) -> httpx.Response:
-        if request.url.host != host:
+    `session` e' la classe che spedisce: `httpx.Client`, o `requests.Session`
+    per chi usa l'altra libreria. Hanno la stessa `send(richiesta, ...)`.
+    """
+    pace, send = Pace(file, gap), session.send
+
+    def in_turn(client: Any, request: Any, **options: Any) -> Any:
+        if urlsplit(str(request.url)).hostname != host:
             return send(client, request, **options)
         pace.turn()
         answer = send(client, request, **options)
@@ -61,8 +67,8 @@ def paced(host: str, file: Path, gap: float) -> Iterator[Pace]:
             answer = send(client, request, **options)
         return answer
 
-    httpx.Client.send = in_turn  # type: ignore[method-assign,assignment]
+    session.send = in_turn
     try:
         yield pace
     finally:
-        httpx.Client.send = send  # type: ignore[method-assign]
+        session.send = send

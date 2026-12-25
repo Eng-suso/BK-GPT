@@ -7,7 +7,7 @@ gira in un ambiente a parte e qui se ne conservano solo i BPMN prodotti.
 Esegue il codice Python che il modello scrive. Va lanciato con un ambiente
 pulito, senza credenziali e fuori dal repository:
 
-    env -i PATH="$PATH" HOME=/tmp/promoai HTTPS_PROXY="$HTTPS_PROXY" SSL_CERT_FILE="$SSL_CERT_FILE" \
+    env -i PATH="$PATH" HOME=/tmp/promoai HTTPS_PROXY="$HTTPS_PROXY" REQUESTS_CA_BUNDLE="$REQUESTS_CA_BUNDLE" \
         uv run --no-project --python 3.12 --with promoai \
         python scripts/kdb_promoai.py lavori.json esiti/ --url https://... --model ...
 
@@ -30,6 +30,7 @@ from kdb_pace import paced
 
 
 def generate(job: dict, target: Path, url: str, model: str, gap: float, turns: Path) -> str:
+    import requests
     from promoai.main import generate_model_from_text
 
     path = target / f"{job['id'].replace(':', '_')}.json"
@@ -39,7 +40,7 @@ def generate(job: dict, target: Path, url: str, model: str, gap: float, turns: P
     waited = 0.0
     try:
         # AZURE e' l'unico fornitore di ProMoAI che accetta un indirizzo qualunque.
-        with paced(urlsplit(url).hostname or "", turns, gap) as pace:
+        with paced(urlsplit(url).hostname or "", turns, gap, requests.Session) as pace:
             try:
                 found = generate_model_from_text(job["text"], "dummy", model, "Azure", llm_args={"END_POINT": url})
             finally:
