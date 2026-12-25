@@ -267,6 +267,22 @@ def run[T](
     return _benches.of(file).run(file, mapping, work, kwargs, follow or ticket())
 
 
+def aside[T](heavy: bool, work: Callable[..., T], *args: Any) -> T:
+    """``work(*args)`` in un processo tutto suo se e' un lavoro grande, sul posto altrimenti. Non tocca i log aperti.
+
+    Raises:
+        WorkbenchLost: il processo si e' interrotto.
+    """
+    if not heavy:
+        return work(*args)
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(1, mp_context=context, initializer=_start, initargs=(context.Array("d", 3),)) as pool:
+        try:
+            return pool.submit(work, *args).result()
+        except BrokenProcessPool as exc:
+            raise WorkbenchLost from exc
+
+
 def _at_hand(file: LogFile, mapping: ColumnMapping | None) -> Prepared:
     """Un file piccolo, letto e mappato una volta per tutte le domande che si fanno di seguito."""
     if mapping is None:

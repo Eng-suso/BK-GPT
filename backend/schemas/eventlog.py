@@ -17,6 +17,7 @@ from backend.eventlog.lifecycle import Phase
 from backend.eventlog.links import Order as LinkOrder
 from backend.eventlog.linked_tables import LinkedTables
 from backend.eventlog.mapping import ColumnMapping, IssueCode
+from backend.eventlog.relations import Doubt
 
 EventLogStatus = Literal["uploaded", "mapped"]
 JobStatus = Literal["running", "failed"]
@@ -121,6 +122,45 @@ class TableColumnsResponse(BaseModel):
     sheet: str | None = None
     columns: list[str]
     sample_rows: list[list[str]]
+
+
+class TableKeyResponse(BaseModel):
+    """Le colonne che identificano una riga: una, o il codice e il numero di riga."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    columns: list[str]
+    # Falso: e' solo una colonna senza ripetizioni, da confermare.
+    certain: bool
+    # Righe con un codice gia' visto, quante di queste hanno altri dati, e i codici.
+    repeated: int
+    conflicting: int
+    examples: list[str]
+    without_code: int
+
+
+class TableRelationResponse(BaseModel):
+    """Le colonne che portano a un'altra tabella, con la prova: quante righe trovano il loro codice."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    columns: list[str]
+    # La posizione dell'altra tabella nella risposta.
+    target: int
+    rows: int
+    missing_rows: int
+    examples: list[str]
+    # Piu' righe portano allo stesso oggetto.
+    many: bool
+    # Vuoto: provato. Altrimenti il motivo per cui decide il consulente.
+    doubt: Doubt | None
+
+
+class TableRelationsResponse(BaseModel):
+    file: str
+    sheet: str | None = None
+    key: TableKeyResponse | None
+    relations: list[TableRelationResponse]
 
 
 class LinkedTablesResponse(BaseModel):

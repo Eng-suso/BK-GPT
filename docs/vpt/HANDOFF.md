@@ -10,21 +10,23 @@ Branch `claude/blissful-ptolemy-pnwde4`. Excel vale come un CSV, il file si cons
   `LongAnswerMiddleware` in `api/http_guards.py` (risposte oltre 30 s). Migrazione workspace `0062_event_log_compact`.
 - **Macchina**: `ops/docker-compose.32gb.yml` sopra la configurazione di produzione, `MACHINE_MEMORY_GB=32`. Senza, vale quella da 16. Passi in `ops/aws.md`.
 - **Da fare sulla macchina vera**: rifare i tempi al primo avvio di `r7g.xlarge`; qui si è misurato solo su x86.
-- **BPI 2019 intero** è la prova permanente: `.github/workflows/bpi2019.yml`, ogni domenica e a richiesta. Non è ancora mai girato su GitHub.
+- **BPI 2019 intero** è la prova permanente: `.github/workflows/bpi2019.yml`, ogni domenica e a richiesta. Primo giro su GitHub: verde (2026-12-25).
 - **Regola sui doppioni**: righe uguali restano finché il consulente non sceglie di escluderle, e il report le conta.
 
-## Log a oggetti: OC-M2 fatta, prossima OC-M3 (2026-12-25)
+## Log a oggetti: OC-M3 fatta, prossima OC-M4 (2026-12-25)
 
-Branch `claude/blissful-ptolemy-pnwde4`. Entrano OCEL 2.0 (JSON, XML, SQLite), più tabelle collegate e il ciclo di vita intero; esce OCEL 2.0.
+Branch `claude/blissful-ptolemy-pnwde4`. I collegamenti fra le tabelle si trovano nei dati; quelli dubbi li conferma il consulente.
 
-- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, prove di chiusura), [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6 (numeri),
-  [ADR-003](../architecture/adr-003-object-centric-log.md) (decisioni, con le precisazioni di OC-M1 e OC-M2).
-- **Codice** (`backend/eventlog/`): `ocel.py` (contenuto e regole), `ocel_reading.py`, `ocel_writing.py`, `linked.py` (log a oggetti come tabella),
-  `linked_tables.py` (più tabelle), `lifecycle.py` (stati), `formats.py`. Nessuna migrazione nuova.
-- **Schermate** (`simulation/eventlog/`): `LinkedTables.tsx`, `ProjectLogs.tsx`, `ObjectLog.tsx`, `LifecycleStates.tsx`. Schermate: `ux/OC-M2/`.
-- **Primo passo di OC-M3**: scoprire i legami fra tabelle e misurarli su Order Management e Procure to Pay, dove la verità è scritta nel file e si
-  nasconde al motore. Poi la tabella dei legami confermati (`CORE-OC-MIGRATION.md`, passo 7). Oggi i legami li indica solo il consulente.
-- **Limiti aperti**: 200 MB per log OCEL; un processo creato da un gruppo può pesare circa 12 volte le tabelle da cui viene, e oltre 200 MB si rifiuta.
+- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, prove di chiusura), [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6 e § 7,
+  [ADR-003](../architecture/adr-003-object-centric-log.md).
+- **Codice** (`backend/eventlog/`): `relations.py` (chiavi, legami, dubbi), `codes.py` (quando due codici sono lo stesso), `linked_tables.py` (il log dalle
+  scelte), `amounts.py`, `vocabulary.json`; di OC-M2 `ocel*.py`, `linked.py`, `lifecycle.py`. Nessuna migrazione.
+- **Schermate** (`simulation/eventlog/`): `LinkedTables.tsx`, `linkedTables.ts`. Immagini: `ux/OC-M3/`.
+- **Chi tocca i legami** rilancia `scripts/link_truth.py --write`: un legame certo e sbagliato fa fallire la suite.
+- **I log salvati non cambiano**: una regola nuova di lettura si scrive nel pacchetto (`codes_alike`), così quelli di prima rispondono com'erano.
+- **Primo passo di OC-M4**: audit di `memory/knowledge_graph/` e `process_understanding.py`, poi tipi, cardinalità dichiarate e regole dalle interviste,
+  da confrontare con le cardinalità che `relations.py` misura.
+- **Limiti aperti**: un codice dentro un testo libero («vedi ordine 45») non si riconosce, è di OC-M4; 200 MB per log OCEL, 75 o 200 MB per le tabelle collegate.
 - **Trappole**: gli e2e full-stack vogliono un database con i soli dati di `npm run seed:e2e`:
   sul database usato per altre prove `every-screen` e `chat-turn` falliscono.
 - **Chi cambia il disegno dai dati** cambia `drawing` e `groups`: li ricongela nella stessa PR. Kubernetes BPI 2027 è holdout: non scaricarlo.

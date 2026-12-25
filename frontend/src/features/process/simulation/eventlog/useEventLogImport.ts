@@ -16,10 +16,12 @@ import {
   fetchEventLogDiagnostics,
   fetchEventLogTimings,
   fetchEventLogTemplates,
+  fetchLinkedRelations,
   fetchLinkedTables,
   fetchMeasuredParameters,
   fetchEventLogLimits,
   fetchTableColumns,
+  fetchTableRelations,
   fetchProjectEventLogs,
   saveEventLogTemplate,
   shareEventLog,
@@ -191,10 +193,24 @@ export function useReadSheets() {
   return useMutation({ mutationFn: (file: File) => fetchTableColumns([file]) });
 }
 
+const linkedKey = (what: string, source: LinkedSource) =>
+  ["workspace", what, "files" in source ? source.files.map((file) => [file.name, file.size, file.lastModified]) : source.log.id];
+
+/** I codici e i legami che i valori dimostrano. Legge i file interi: arriva dopo le colonne, e non ferma le scelte. */
+export function useTableRelations(source: LinkedSource) {
+  return useQuery({
+    queryKey: linkedKey("linked-relations", source),
+    queryFn: () => ("files" in source ? fetchTableRelations(source.files) : fetchLinkedRelations(source.log.id)),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
 /** Le colonne delle tabelle da collegare e, di un log già caricato, le scelte da cui ripartire. */
 export function useTableColumns(source: LinkedSource) {
   return useQuery({
-    queryKey: ["workspace", "linked-tables", "files" in source ? source.files.map((file) => [file.name, file.size, file.lastModified]) : source.log.id],
+    queryKey: linkedKey("linked-tables", source),
     queryFn: async () => ("files" in source ? { tables: await fetchTableColumns(source.files), choices: null } : fetchLinkedTables(source.log.id)),
     // Mentre si sceglie non deve cambiare niente sotto le mani.
     staleTime: Infinity,

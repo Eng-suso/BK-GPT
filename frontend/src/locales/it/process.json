@@ -1712,7 +1712,8 @@
         "out_of_sequence": "cambi di stato senza un'attività in corso a cui riferirsi, ignorati",
         "row_without_id": "righe di una tabella senza il codice dell'oggetto, ignorate",
         "event_without_activity": "date senza il nome dell'attività, ignorate",
-        "event_without_date": "date non leggibili con il formato indicato, eventi non creati"
+        "event_without_date": "date non leggibili con il formato indicato, eventi non creati",
+        "before_linked": "righe con date tutte precedenti all'oggetto collegato, tenute e da verificare"
       },
       "kpis": "Tempi e costi osservati",
       "noKpis": "Nessun evento valido: i KPI non si possono calcolare. Controlla il report di qualità.",
@@ -2505,7 +2506,7 @@
       },
       "linked": {
         "title": "Collega le tabelle",
-        "intro": "Le tabelle diventano un solo log: per ognuna indicare che cosa descrive una riga, i codici che la collegano alle altre e le date degli eventi.",
+        "intro": "Le tabelle diventano un solo log: per ognuna indicare che cosa descrive una riga, i codici che la collegano alle altre e le date degli eventi. I codici e i collegamenti dimostrati dai dati sono già compilati.",
         "unreadable": "Le tabelle non si leggono",
         "failed": "Le tabelle non sono state collegate",
         "save": "Collega e continua",
@@ -2517,6 +2518,39 @@
         "type": "Oggetto descritto da ogni riga",
         "typeExample": "Es. Ordine",
         "id": "Codice dell'oggetto",
+        "line": "Numero di riga",
+        "lineHint": "Solo se il codice si ripete e ogni riga ha un proprio numero.",
+        "searching": "Ricerca dei codici e dei collegamenti nei dati…",
+        "notSearched": "Collegamenti non ricercati nei dati",
+        "notSearchedHint": "I collegamenti si possono comunque indicare a mano.",
+        "toConfirm_one": "{{count}} collegamento da confermare",
+        "toConfirm_other": "{{count}} collegamenti da confermare",
+        "evidence": {
+          "found": "Codice trovato in {{table}} per {{found}} righe su {{rows}}.",
+          "missing": "Codici assenti: {{codes}}.",
+          "many": "Più righe per lo stesso oggetto.",
+          "one": "Una riga per ogni oggetto.",
+          "repeated_one": "{{count}} riga con un codice già presente.",
+          "repeated_other": "{{count}} righe con un codice già presente.",
+          "conflicting_one": "{{count}} di queste ha dati diversi: {{codes}}.",
+          "conflicting_other": "{{count}} di queste hanno dati diversi: {{codes}}.",
+          "withoutCode_one": "{{count}} riga senza codice.",
+          "withoutCode_other": "{{count}} righe senza codice."
+        },
+        "open": {
+          "title": "Collegamenti da confermare",
+          "hint": "Colonne che possono contenere il codice di un'altra tabella. Restano fuori dal log finché non vengono collegate.",
+          "link": "Collega",
+          "linkTo": "Collega «{{column}}» a {{table}}"
+        },
+        "doubt": {
+          "several": "Codici presenti in più tabelle.",
+          "small_numbers": "Numeri progressivi, comuni a più tabelle.",
+          "few": "Pochi codici per una verifica.",
+          "missing": "Una parte dei codici non si trova.",
+          "either_way": "Le due tabelle elencano gli stessi codici.",
+          "other_name": "Il nome della colonna indica un'altra tabella."
+        },
         "links_zero": "nessun collegamento",
         "links_one": "{{count}} collegamento",
         "links_other": "{{count}} collegamenti",
@@ -2538,6 +2572,7 @@
           "id": "codice dell'oggetto",
           "about": "oggetto descritto da ogni riga, o almeno un oggetto collegato",
           "linkType": "nome dell'oggetto indicato da «{{column}}»",
+          "linkLine": "numero di riga di «{{column}}», indicato in una sola delle due tabelle",
           "activity": "nome dell'attività per «{{column}}»",
           "dateFormat": "formato di «{{column}}»",
           "attributeName": "nome dell'attributo «{{column}}»",

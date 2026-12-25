@@ -67,14 +67,13 @@ test('un Excel con più fogli si analizza, si collega e resta dopo la ricarica',
     };
     await open(orders);
     await orders.getByLabel('Oggetto descritto da ogni riga').fill('Ordine');
-    await orders.getByLabel("Codice dell'oggetto").selectOption('Numero');
+    await expect(orders.getByLabel("Codice dell'oggetto")).toHaveValue('Numero');
     await orders.getByLabel('Aggiungi una data').selectOption('Creato');
     await orders.getByLabel('Attività', { exact: true }).fill('Crea ordine');
     await open(invoices);
     await invoices.getByLabel('Oggetto descritto da ogni riga').fill('Fattura');
-    await invoices.getByLabel("Codice dell'oggetto").selectOption('Fattura');
-    await invoices.getByLabel('Aggiungi un oggetto collegato').selectOption('Ordine');
-    await invoices.getByLabel('Nome', { exact: true }).fill('Ordine');
+    await expect(invoices.getByLabel("Codice dell'oggetto")).toHaveValue('Fattura');
+    await expect(invoices.getByLabel('Nome', { exact: true })).toHaveValue('Ordine');
     await invoices.getByLabel('Aggiungi una data').selectOption('Emessa');
     await invoices.getByLabel('Attività', { exact: true }).fill('Emetti fattura');
     await dock(page).getByRole('button', { name: 'Collega e continua' }).click();

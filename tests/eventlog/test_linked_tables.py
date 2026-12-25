@@ -102,7 +102,18 @@ def test_the_same_code_in_two_tables_is_two_objects():
 def test_the_files_stay_as_they_were_and_the_package_is_the_same_every_time():
     package = packed(FILES, _choices())
     assert package == packed(FILES, _choices())
-    assert unpacked(package) == (_choices(), FILES)
+    assert unpacked(package) == (_choices(codes_alike=True), FILES)
+
+
+def test_a_log_kept_before_the_rule_on_codes_still_tells_them_apart():
+    old = BytesIO()
+    with zipfile.ZipFile(old, "w") as archive:
+        archive.writestr("delir.json", json.dumps({"tables": [
+            {"file": "passi.csv", "links": [{"column": "ordine", "type": "Ordine"}], "events": [{"column": "quando", "activity": "Passo"}]}]}))
+        archive.writestr("0.csv", "ordine;quando\n0012;2026-01-05\n12;2026-01-06\n")
+    choices, files = unpacked(old.getvalue())
+    before, now = read_table("x.zip", old.getvalue()), read_table("x.zip", packed(files, choices))
+    assert [len({one.id for one in table.linked.source.objects}) for table in (before, now)] == [2, 1]
 
 
 @pytest.mark.parametrize(("change", "message"), [
@@ -139,3 +150,66 @@ def test_a_package_without_its_tables_is_refused():
         archive.writestr("delir.json", json.dumps(CHOICES))
     with pytest.raises(LinkedTablesError):
         read_table("x.zip", out.getvalue())
+
+
+def _joined_log(files, *tables):
+    spec = LinkedTables.model_validate({"tables": list(tables)})
+    return read_table("x.zip", packed(files, spec)).linked.source
+
+
+def test_a_line_is_known_by_its_order_and_its_number():
+    lines = b"ordine;riga;creata\n45;1;2026-01-05\n45;2;2026-01-05\n46;1;2026-01-06\n;1;2026-01-06\n"
+    picked = b"ordine;riga;presa\n45;2;2026-01-07\n0046;1;2026-01-08\n"
+    log = _joined_log(
+        [("righe.csv", lines), ("prelievi.csv", picked)],
+        {"file": "righe.csv", "type": "Riga", "id": "ordine", "line": "riga", "links": [{"column": "ordine", "type": "Ordine"}],
+         "events": [{"column": "creata", "activity": "Crea"}]},
+        {"file": "prelievi.csv", "links": [{"column": "ordine", "line": "riga", "type": "Riga"}, {"column": "ordine", "type": "Ordine"}],
+         "events": [{"column": "presa", "activity": "Preleva"}]},
+    )
+    assert [one.id for one in log.objects if one.type == "Riga"] == ["45/1", "45/2", "46/1"]
+    assert [[link.target for link in event.links] for event in log.events if event.type == "Preleva"] == [["45/2", "45"], ["46/1", "46"]]
+
+
+@pytest.mark.parametrize("orders, linked", [
+    (b"numero;creato\n12;2026-01-05\n", [["12"], ["12"]]),
+    # La tabella degli ordini li distingue: sono due ordini.
+    (b"numero;creato\n12;2026-01-05\n0012;2026-01-05\n", [["12"], ["0012"]]),
+])
+def test_the_same_code_written_in_two_ways_is_one_object(orders, linked):
+    log = _joined_log(
+        [("ordini.csv", orders), ("note.csv", b"ordine;quando\n12;2026-01-06\n0012;2026-01-07\n")],
+        {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+        {"file": "note.csv", "links": [{"column": "ordine", "type": "Ordine"}], "events": [{"column": "quando", "activity": "Nota"}]},
+    )
+    assert [[link.target for link in event.links] for event in log.events if event.type == "Nota"] == linked
+
+
+def test_a_table_of_pairs_links_many_to_many():
+    log = _joined_log(
+        [("ordini.csv", b"numero;creato\nA1;2026-01-05\nA2;2026-01-05\n"), ("coppie.csv", b"ordine;prodotto\nA1;P1\nA1;P2\nA2;P1\nA2;P1\n")],
+        {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+        {"file": "coppie.csv", "links": [{"column": "ordine", "type": "Ordine"}, {"column": "prodotto", "type": "Prodotto"}]},
+    )
+    assert {one.id: [link.target for link in one.links] for one in log.objects} == {"A1": ["P1", "P2"], "A2": ["P1"], "P1": [], "P2": []}
+
+
+def test_a_pair_that_starts_from_a_missing_order_is_counted():
+    table = read_table("x.zip", packed(
+        [("ordini.csv", b"numero;creato\nA1;2026-01-05\n"), ("coppie.csv", b"ordine;prodotto\nA1;P1\nA9;P2\n")],
+        LinkedTables.model_validate({"tables": [
+            {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+            {"file": "coppie.csv", "links": [{"column": "ordine", "type": "Ordine"}, {"column": "prodotto", "type": "Prodotto"}]},
+        ]})))
+    assert table.linked.broken["link_from_nowhere"].count == 1
+
+
+def test_a_row_closed_before_its_order_exists_is_counted_and_kept():
+    orders, invoices = b"numero;creato\nA1;2026-02-01\nA2;2026-01-05 10:00\n", b"fattura;ordine;emessa;pagata\nF1;A1;2026-01-05;2026-01-09\nF2;A1;2026-01-05;2026-02-09\nF3;A2;2026-01-05;\n"
+    table = read_table("x.zip", packed([("ordini.csv", orders), ("fatture.csv", invoices)], LinkedTables.model_validate({"tables": [
+        {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+        {"file": "fatture.csv", "type": "Fattura", "id": "fattura", "links": [{"column": "ordine", "type": "Ordine"}],
+         "events": [{"column": "emessa", "activity": "Emetti"}, {"column": "pagata", "activity": "Paga"}]},
+    ]})))
+    assert {rule: broken.count for rule, broken in table.linked.broken.items()} == {"before_linked": 1}
+    assert [link.target for link in table.linked.source.objects[2].links] == ["A1"]

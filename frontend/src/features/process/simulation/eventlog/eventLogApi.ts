@@ -17,9 +17,11 @@ import {
   uploadedEventLogSchema,
   savedLinkedTablesSchema,
   tableColumnsListSchema,
+  tableRelationsListSchema,
   type LinkedTablesChoices,
   type SavedLinkedTables,
   type TableColumns,
+  type TableRelations,
   type ApplyMappingInput,
   type ColumnMapping,
   type Comparison,
@@ -107,19 +109,32 @@ export async function fetchLinkedTables(eventLogId: string): Promise<SavedLinked
   return savedLinkedTablesSchema.parse(await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/tables`));
 }
 
-export async function uploadLinkedTables(processId: string, files: File[], choices: LinkedTablesChoices, onProgress?: (share: number) => void): Promise<UploadedEventLog> {
+/** I file interi: per dire se un codice si trova servono tutte le righe. */
+async function tablesBody(files: File[]): Promise<FormData> {
   const body = new FormData();
-  // Un foglio escluso può lasciare fuori il suo file.
-  const wanted = files.filter((file) => choices.tables.some((table) => table.file === sentName(file)));
-  const packed = wanted.some((file) => file.size > COMPRESSED_FROM_MB * MB || PACKED.test(file.name)) && typeof CompressionStream !== "undefined";
+  const packed = files.some((file) => file.size > COMPRESSED_FROM_MB * MB || PACKED.test(file.name)) && typeof CompressionStream !== "undefined";
   if (packed) body.append("compression", "gzip");
   let sent = 0;
-  for (const file of wanted) {
+  for (const file of files) {
     const part = packed ? await gzipped(file) : file;
     sent += part.size;
     body.append("files", part, sentName(file));
   }
   if (sent > SENT_MB * MB) throw new UploadTooHeavy();
+  return body;
+}
+
+export async function fetchTableRelations(files: File[]): Promise<TableRelations[]> {
+  return tableRelationsListSchema.parse(await httpUpload<unknown>(`${BASE}/event-log-tables/relations`, await tablesBody(files)));
+}
+
+export async function fetchLinkedRelations(eventLogId: string): Promise<TableRelations[]> {
+  return tableRelationsListSchema.parse(await http<unknown>(`${BASE}/event-logs/${encodeURIComponent(eventLogId)}/tables/relations`));
+}
+
+export async function uploadLinkedTables(processId: string, files: File[], choices: LinkedTablesChoices, onProgress?: (share: number) => void): Promise<UploadedEventLog> {
+  // Un foglio escluso può lasciare fuori il suo file.
+  const body = await tablesBody(files.filter((file) => choices.tables.some((table) => table.file === sentName(file))));
   body.append("choices", JSON.stringify(choices));
   return uploadedEventLogSchema.parse(await httpUpload<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/event-log-tables`, body, onProgress));
 }

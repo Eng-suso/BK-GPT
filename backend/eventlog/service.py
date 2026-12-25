@@ -28,6 +28,7 @@ from backend.eventlog.ocel_reading import SUFFIXES as OCEL_SUFFIXES
 from backend.eventlog.ocel_writing import OcelFormat
 from backend.eventlog.readers import UNSUPPORTED, EventLogFileError, read_uploaded_table, uploaded_sheets
 from backend.eventlog.recent import Recent
+from backend.eventlog.relations import Relations, SourceTable, discover
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
     ApplyEventLogMappingRequest,
@@ -57,6 +58,9 @@ from backend.schemas.eventlog import (
     LinkedTablesResponse,
     ResourceMatchReportResponse,
     TableColumnsResponse,
+    TableKeyResponse,
+    TableRelationResponse,
+    TableRelationsResponse,
     UnusedPathResponse,
     UploadedEventLogResponse,
 )
@@ -70,6 +74,8 @@ _NO_DELIMITER = "Solo un file CSV ha un separatore."
 #: Quante righe di una tabella bastano a riconoscerne le colonne.
 _SAMPLE_ROWS = 5
 _HEAD_BYTES = 64 * 1024
+#: Piu' righe di quante ne possa avere un foglio.
+_EVERY_ROW = 1 << 24
 _TABLE_SUFFIXES = (".csv", ".tsv", ".txt", workbook.SUFFIX)
 SUPPORTED_SUFFIXES = (*_TABLE_SUFFIXES, ".xes", *OCEL_SUFFIXES)
 
@@ -191,6 +197,52 @@ def _head(content: bytes) -> bytes:
     # In UTF-16 la fine riga occupa due byte: si tiene un numero pari di byte.
     end = -1 if content.startswith((b"\xff\xfe", b"\xfe\xff")) else content.rfind(b"\n", 0, _HEAD_BYTES)
     return content[:end + 1 or _HEAD_BYTES]
+
+
+def table_relations(files: Sequence[tuple[str, bytes]]) -> list[TableRelationsResponse]:
+    """Le chiavi e i legami che i valori dimostrano, e quelli che restano da scegliere. Legge le tabelle per intero.
+
+    Raises:
+        EventLogFileError: una tabella non si legge.
+        WorkbenchLost: le tabelle non stanno in memoria.
+    """
+    names = [(one.file, one.sheet) for one in table_columns(files)]
+    weight = sum(workbook.opened_size(name, len(content)) for name, content in files)
+    found = workbench.aside(weight > workbench.INLINE_BYTES, _relations, names, dict(files))
+    return [
+        TableRelationsResponse(
+            file=name, sheet=sheet,
+            key=TableKeyResponse.model_validate(key) if key is not None else None,
+            relations=[TableRelationResponse.model_validate(one) for one in found.relations if one.table == number],
+        )
+        for number, ((name, sheet), key) in enumerate(zip(names, found.keys, strict=True))
+    ]
+
+
+def _relations(names: list[tuple[str, str | None]], files: dict[str, bytes]) -> Relations:
+    tables = []
+    # Un Excel con cinquanta fogli si apre una volta, non cinquanta.
+    opened = {
+        (name, one.sheet): one for name, content in files.items()
+        if sum(file == name for file, _ in names) > 1 and workbook.opened_size(name, len(content)) <= workbench.INLINE_BYTES
+        for one in uploaded_sheets(content, _EVERY_ROW)
+    }
+    for name, sheet in names:
+        try:
+            read = opened.get((name, sheet or "")) or read_uploaded_table(name, files[name], sheet=sheet)
+        except EventLogFileError:
+            if sheet is None:
+                raise
+            # Un foglio con due titoli uguali si rifiuta quando si sceglie: qui non deve fermare gli altri.
+            tables.append(SourceTable(sheet, (), ()))
+            continue
+        tables.append(SourceTable(sheet or PurePath(name).stem, read.header, read.rows))
+    return discover(tables)
+
+
+def table_relations_of(event_log_id: str) -> list[TableRelationsResponse]:
+    """Come ``table_relations``, sulle tabelle di un log gia' caricato."""
+    return table_relations(_tables_of(event_log_id)[2])
 
 
 def upload_linked_tables(
