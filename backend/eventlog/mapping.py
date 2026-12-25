@@ -314,8 +314,7 @@ def apply_mapping(
     linked = table.linked
     if linked is not None:
         _check_viewpoint(mapping, linked)
-    elif mapping.separate and mapping.separate not in {item.name for item in mapping.objects}:
-        raise MappingError(f"I percorsi si distinguono per un oggetto collegato: «{mapping.separate}» non lo è.")
+    _check_separate(mapping, linked)
     index = {name: position for position, name in enumerate(table.header)}
     zone = ZoneInfo(mapping.timestamps.timezone)
     issues = _Issues()
@@ -520,6 +519,13 @@ def _check_viewpoint(mapping: ColumnMapping, linked: LinkedRows) -> None:
     repeated = [item.name for item in mapping.objects if item.name in types or item.column in types]
     if repeated:
         raise MappingError(f"Oggetti già presenti nel file: {', '.join(repeated)}.")
+
+
+def _check_separate(mapping: ColumnMapping, linked: LinkedRows | None) -> None:
+    """Raises: MappingError se i percorsi si distinguono per un oggetto che non c'e'."""
+    known = {item.name for item in mapping.objects}.union(linked.types() if linked else ())
+    if mapping.separate and mapping.separate not in known:
+        raise MappingError(f"I percorsi si distinguono per un oggetto collegato: «{mapping.separate}» non lo è.")
 
 
 def _object_types(
