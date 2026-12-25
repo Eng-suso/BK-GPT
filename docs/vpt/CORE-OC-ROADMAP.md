@@ -73,6 +73,19 @@ Il sito `www.ocel-standard.org` oggi pubblica la specifica 2.1 in PDF e un esemp
 quindi con: l'esempio della specifica, che è una prova del repository; il validatore relazionale di PM4Py, scritto dal gruppo che cura lo standard;
 la rilettura con PM4Py dei tre formati scritti da DeliR. PM4Py resta fuori dal prodotto. Numeri: `CORE-OC-BENCHMARK.md` § 6.
 
+## OC-M3, criteri di accettazione
+
+Scritti prima di misurare. Order Management e Procure to Pay diventano tabelle come le esporta un gestionale (`scripts/link_truth.py`); i legami veri
+stanno in un file a parte che il motore non riceve. Sei versioni di ogni log: codici e nomi com'erano; colonne e tabelle senza nome utile; codici scritti in modi diversi,
+3% che non esistono e 1% di righe doppie; numeri da 1 a n in ogni tabella; gli stessi senza nomi utili; righe d'ordine riconosciute solo da ordine e numero di riga.
+
+1. **Nessun legame sbagliato dato per certo**, in nessuna versione: precisione 100% sui legami certi.
+2. F1 sulle singole associazioni almeno 0,95 dove i dati bastano: nomi utili, codici sporchi, numeri da 1 a n con nomi utili, chiavi di due colonne.
+3. Dove i dati non bastano (numeri da 1 a n senza nomi) il legame resta da scegliere, e quello vero è fra le scelte almeno nel 95% dei casi.
+4. Codici mancanti, codici ripetuti e righe ripetute con dati diversi si contano, uguali alla verità.
+5. Cardinalità uguale alla verità per ogni legame certo.
+6. Una sola regola per dire quando due codici sono lo stesso, usata fra tabelle, fra log e nei documenti.
+
 ## Riferimenti
 
 | Tema | Lavoro | A che cosa serve |
