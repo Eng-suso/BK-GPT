@@ -6,7 +6,7 @@ ordine dei rami paralleli e' esponenziale; qui si usa che il disegno e' fatto di
 uno dentro l'altro e che i rami di un parallelo non hanno passi in comune. Allora non si
 contendono nessun evento e si contano ognuno per conto suo, e per il resto basta decidere
 dove dividere il caso: programmazione dinamica, risultato esatto. Se due rami hanno un
-passo in comune, i casi lontani dal disegno si contano per eccesso (``Corrections.exact``).
+passo in comune si seguono insieme; con molti rami lunghi il conto puo' essere per eccesso (``Corrections.exact``).
 
 ``blocks_of`` riconosce i blocchi in una rete qualsiasi, riducendola. Un disegno che non
 si riduce (rami che si incrociano, gateway inclusivi) non ha blocchi: allora le correzioni
@@ -29,16 +29,15 @@ from backend.eventlog.discovery import Block, Groups, Kind
 from backend.eventlog.habits import Habits
 from backend.eventlog.model import EventLog
 from backend.eventlog.paths import Paths
-from backend.eventlog.sharing import ways_to_share
 
 Trace = tuple[str, ...]
 _NOTHING = Block("nothing", 0)
 #: Risultati parziali tenuti fra un caso e l'altro: oltre, si ricomincia da vuoto.
 _MAX_KEPT = 300_000
 #: Situazioni guardate per un caso prima di passare al conto completo, che non dipende da quanto il caso e' lontano.
-_PATIENCE = 3_000
-#: Quando il conto completo non vale (rami con un passo in comune), quante situazioni si continuano a seguire.
-_FOLLOWED = 50
+_PATIENCE = 10_000
+#: Con un passo in comune fra due rami il conto completo non vale: si guardano piu' situazioni, poi si seguono solo queste.
+_SHARED_PATIENCE, _FOLLOWED = 150_000, 50
 #: I blocchi in cui il conto si divide fra i figli.
 _DIVIDED = ("choice", "parallel", "sequence")
 
@@ -280,10 +279,6 @@ class Corrections:
                     tuple(step for step, at in zip(trace, places, strict=True) if at == place)
                     for place in range(len(self._children))
                 ], below)
-        if self._block.kind == "parallel":
-            ways = ways_to_share(trace, [child._steps for child in self._children])
-            if ways is not None:
-                return self._shared(list(ways), below)
         return self._whole(trace, below)
 
     def _summed(self, parts: list[Trace], below: float) -> int:
@@ -294,30 +289,19 @@ class Corrections:
             found += child.of(mine, below=below - found)
         return found
 
-    def _shared(self, ways: list[list[Trace]], below: float) -> int:
-        """Il minimo fra tutti i modi di dividersi i passi in comune. Prima si guarda se ne basta uno con poche correzioni:
-        gli altri costano tanto, e di solito non servono."""
-        enough = 1.0
-        while True:
-            limit = found = min(enough, below)
-            for way in ways:
-                found = min(found, self._summed(way, found))
-            if found < limit or limit == below:
-                return int(found)
-            enough *= 2
-
     def _whole(self, elements: Trace, below: float) -> int:
         if self._paths.kept_results() > _MAX_KEPT:
             self._paths = Paths(self._block)
         # Quasi tutti i casi stanno vicino al disegno e si contano in un attimo; per gli altri, tutti i costi.
-        near = self._paths.corrections(elements, patience=_PATIENCE, below=below)
+        patience = _SHARED_PATIENCE if self._contended else _PATIENCE
+        near = self._paths.corrections(elements, patience=patience, below=below)
         if near is not None:
             return near
         if self._contended:
             self._estimated = True
-            counted = self._paths.corrections(elements, patience=_PATIENCE, then_only=_FOLLOWED)
-            assert counted is not None  # con ``then_only`` si arriva sempre in fondo
-            return counted
+            counted = self._paths.corrections(elements, patience=patience, then_only=_FOLLOWED)
+            # Se le strade seguite non arrivano in fondo resta quella di sempre: togliere tutto e fare la piu' corta.
+            return len(elements) + int(self._root.costs(())[-1]) if counted is None else counted
         if self._root.kept_results() > _MAX_KEPT:
             self._root.forget()
         return int(self._root.costs(elements)[-1])
