@@ -6,11 +6,13 @@ Branch `claude/pensive-noether-ofn1bn`, PR #312. Ricostruire l'AS-IS da intervis
 
 - **Leggere prima**: [`ROADMAP.md`](../knowledge-discovery/ROADMAP.md), [protocollo](../knowledge-discovery/M1-PROTOCOLLO.md),
   [banco di misura](../knowledge-discovery/M2-KDB.md), [numeri da superare](../knowledge-discovery/SOTA.md).
-- **Codice**: solo `tests/evals/kdb/` e `scripts/{benchmark_kdb,kdb_pm4py,kdb_pace,kdb_promoai}.py`. Il prodotto non è cambiato.
+- **Codice**: solo `tests/evals/kdb/` e `scripts/{benchmark_kdb,kdb_pm4py,kdb_pace,kdb_promoai}.py`. Le misure non toccano il prodotto.
 - **In corso**: corsa dal vivo del prodotto su A e B, poi traduzione delle etichette e tabelle B0-B3 e ProMoAI. Ricomincia da dove era:
   `benchmark_kdb live <cartella>`.
 - **Regole che si rompono facilmente**: C e l'Exercise Corpus restano chiusi; B2 e B3 leggono il miner da un worktree al commit
   scritto in `engines.py`; le tabelle si rifanno col compilatore del commit che portano scritto.
+- **Corretto nel prodotto** (PR #316, dopo #312): il lavoro che passa fra due pool faceva cadere il disegno, ora è un processo con una corsia per parte
+  (`backend/bpmn/topology.py`, `joined_by_sequence`). Le baseline si fanno col prodotto di prima, commit `c09c3e83`.
 - **Da fare a mano**: una persona ricontrolla `calibration.json` (71 abbinamenti letti da Claude).
 
 ## File grandi ed Excel: fatto prima di OC-M3 (2026-12-25)
@@ -500,7 +502,7 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
   progetti e processi non hanno una data di creazione che smentisca un id riusato. Nessuna migrazione puo'
   dimostrarlo: query da rileggere a mano in `docs/deployment-and-tenancy.md` (B7).
 - Ripristino dei backup: in CI si saltava in silenzio (`postgresql-client-16` non trovato). Ora il job si ferma.
-- `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
+- `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`, dal 2026-12-25 al primo passo del job.
 Ancora chiesto dalla review: le prove sulla VM (SEC-19, 20, 22, 23, 24).
 
 **Prova con due account (2026-12-23), su `main` (PR #285).** Tre livelli:
