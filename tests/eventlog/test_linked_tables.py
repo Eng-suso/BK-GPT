@@ -139,3 +139,45 @@ def test_a_package_without_its_tables_is_refused():
         archive.writestr("delir.json", json.dumps(CHOICES))
     with pytest.raises(LinkedTablesError):
         read_table("x.zip", out.getvalue())
+
+
+def _joined_log(files, *tables):
+    spec = LinkedTables.model_validate({"tables": list(tables)})
+    return read_table("x.zip", packed(files, spec)).linked.source
+
+
+def test_a_line_is_known_by_its_order_and_its_number():
+    lines = b"ordine;riga;creata\n45;1;2026-01-05\n45;2;2026-01-05\n46;1;2026-01-06\n;1;2026-01-06\n"
+    picked = b"ordine;riga;presa\n45;2;2026-01-07\n0046;1;2026-01-08\n"
+    log = _joined_log(
+        [("righe.csv", lines), ("prelievi.csv", picked)],
+        {"file": "righe.csv", "type": "Riga", "id": "ordine", "line": "riga", "links": [{"column": "ordine", "type": "Ordine"}],
+         "events": [{"column": "creata", "activity": "Crea"}]},
+        {"file": "prelievi.csv", "links": [{"column": "ordine", "line": "riga", "type": "Riga"}, {"column": "ordine", "type": "Ordine"}],
+         "events": [{"column": "presa", "activity": "Preleva"}]},
+    )
+    assert [one.id for one in log.objects if one.type == "Riga"] == ["45/1", "45/2", "46/1"]
+    assert [[link.target for link in event.links] for event in log.events if event.type == "Preleva"] == [["45/2", "45"], ["46/1", "46"]]
+
+
+@pytest.mark.parametrize("orders, linked", [
+    (b"numero;creato\n12;2026-01-05\n", [["12"], ["12"]]),
+    # La tabella degli ordini li distingue: sono due ordini.
+    (b"numero;creato\n12;2026-01-05\n0012;2026-01-05\n", [["12"], ["0012"]]),
+])
+def test_the_same_code_written_in_two_ways_is_one_object(orders, linked):
+    log = _joined_log(
+        [("ordini.csv", orders), ("note.csv", b"ordine;quando\n12;2026-01-06\n0012;2026-01-07\n")],
+        {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+        {"file": "note.csv", "links": [{"column": "ordine", "type": "Ordine"}], "events": [{"column": "quando", "activity": "Nota"}]},
+    )
+    assert [[link.target for link in event.links] for event in log.events if event.type == "Nota"] == linked
+
+
+def test_a_table_of_pairs_links_many_to_many():
+    log = _joined_log(
+        [("ordini.csv", b"numero;creato\nA1;2026-01-05\nA2;2026-01-05\n"), ("coppie.csv", b"ordine;prodotto\nA1;P1\nA1;P2\nA2;P1\nA2;P1\n")],
+        {"file": "ordini.csv", "type": "Ordine", "id": "numero", "events": [{"column": "creato", "activity": "Crea"}]},
+        {"file": "coppie.csv", "links": [{"column": "ordine", "type": "Ordine"}, {"column": "prodotto", "type": "Prodotto"}]},
+    )
+    assert {one.id: [link.target for link in one.links] for one in log.objects} == {"A1": ["P1", "P2"], "A2": ["P1"], "P1": [], "P2": []}

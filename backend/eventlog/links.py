@@ -12,7 +12,7 @@ che non trova l'altro si segnala solo se l'altro file copre quel periodo.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Literal
 

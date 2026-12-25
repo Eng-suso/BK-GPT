@@ -13,11 +13,12 @@ from __future__ import annotations
 import io
 import zipfile
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import Protocol
 
 from pydantic import Field, ValidationError, model_validator
 
+from backend.eventlog.codes import same_code
 from backend.eventlog.formats import AttributeColumn, AttributeType, NumberFormat, Spec, known_zone, parse_number, parse_time
 from backend.eventlog.ocel import (
     EPOCH,
@@ -40,6 +41,8 @@ SUFFIX = ".zip"
 MAX_TABLES = 20
 #: L'attributo di ogni evento che dice da quale riga di quale file viene.
 SOURCE = "Riga di origine"
+#: Fra il codice e il numero di riga: «45/10».
+_LINE = "/"
 _CHOICES = "delir.json"
 _ALWAYS = EPOCH.isoformat()
 _VALUE_TYPES: dict[AttributeType, ValueType] = {"number": "float", "date": "time", "text": "string", "category": "string"}
@@ -59,6 +62,8 @@ class TableLink(Spec):
     """Una colonna con il codice di un altro oggetto: l'ordine a cui la fattura si riferisce."""
 
     column: str = Field(min_length=1)
+    # Il numero di riga, se l'altro oggetto si riconosce solo da due colonne: la riga 10 dell'ordine 45.
+    line: str | None = Field(default=None, min_length=1)
     type: str = Field(max_length=64, pattern=_NAME)
 
 
@@ -83,6 +88,8 @@ class TableChoices(Spec):
     # Che cos'e' una riga, e la colonna del suo codice. Senza, la riga racconta solo eventi di altri oggetti.
     type: str | None = Field(default=None, max_length=64, pattern=_NAME)
     id: str | None = Field(default=None, min_length=1)
+    # Il numero di riga, se il codice da solo si ripete.
+    line: str | None = Field(default=None, min_length=1)
     links: tuple[TableLink, ...] = Field(default=(), max_length=20)
     events: tuple[TableEvent, ...] = Field(default=(), max_length=50)
     resource: str | None = Field(default=None, min_length=1)
@@ -96,7 +103,9 @@ class TableChoices(Spec):
             raise ValueError(f"{self.name()}: indica sia l'oggetto sia la colonna del suo codice")
         if self.type is None and not self.links:
             raise ValueError(f"{self.name()}: indica almeno un oggetto a cui la riga si riferisce")
-        if len({link.column for link in self.links}) < len(self.links):
+        if self.line is not None and (self.id is None or self.line == self.id):
+            raise ValueError(f"{self.name()}: il numero di riga si aggiunge alla colonna del codice")
+        if len({(link.column, link.line) for link in self.links}) < len(self.links):
             raise ValueError(f"{self.name()}: la stessa colonna è indicata due volte")
         if len({one.name for one in self.attributes} | {SOURCE}) <= len(self.attributes):
             raise ValueError(f"{self.name()}: due attributi hanno lo stesso nome")
@@ -108,7 +117,8 @@ class TableChoices(Spec):
 
     def columns(self) -> set[str]:
         named = {one.column for part in (self.links, self.events, self.attributes) for one in part}
-        return named | {column for column in (self.id, self.resource, *(one.activity_column for one in self.events)) if column}
+        lines = (self.line, *(link.line for link in self.links))
+        return named | {column for column in (self.id, self.resource, *lines, *(one.activity_column for one in self.events)) if column}
 
 
 class LinkedTables(Spec):
@@ -172,20 +182,76 @@ def joined(tables: Mapping[str, ReadTable], choices: LinkedTables) -> tuple[Ocel
     """
     readers = [_Rows(table, tables[table.name()], choices) for table in choices.tables]
     owned = {table.type for table in choices.tables if table.type is not None}
-    named = object_ids(one for rows in readers for one in rows.mentioned())
+    codes = _Codes()
+    for rows in readers:
+        for kind, code in rows.owned():
+            codes.own(kind, code)
+    named = object_ids((kind, codes.of(kind, code)) for rows in readers for kind, code in rows.mentioned())
+
+    def name(kind: str, code: _Written) -> str:
+        return named[kind, codes.of(kind, code)]
+
     log = Ocel()
     for rows in readers:
-        rows.add_to(log, named)
+        rows.add_to(log, name)
     # Un codice citato da una colonna senza una sua tabella e' un oggetto di cui si sa solo il codice.
     for (kind, _), identity in named.items():
         if kind not in owned:
             log.object_types.setdefault(kind, {})
             log.objects.append(OcelObject(identity, kind, (), ()))
+    _add_pairs(log, (pair for rows in readers for pair in rows.pairs(name)))
     broken: dict[BrokenRule, Broken] = defaultdict(Broken)
     for rows in readers:
         for rule, count in rows.unread.items():
             broken[rule].count += count
     return log, dict(broken)
+
+
+#: Un codice com'e' scritto: una colonna, o due con il numero di riga.
+_Written = tuple[str, ...]
+#: L'identificativo di un oggetto, dato il tipo e il codice.
+_Named = Callable[[str, _Written], str]
+
+
+class _Codes:
+    """Come si chiama ogni oggetto: lo stesso codice scritto in due modi (``same_code``) e' un oggetto solo.
+
+    Vale la scrittura della tabella che lo descrive. Se quella tabella ne ha due che si somigliano, «0012» e «12»,
+    sono due oggetti: allora conta solo la scrittura identica.
+    """
+
+    def __init__(self) -> None:
+        self._owned: dict[tuple[str, _Written], list[_Written]] = defaultdict(list)
+        self._known: dict[tuple[str, _Written], str] = {}
+
+    def own(self, kind: str, code: _Written) -> None:
+        if (kind, code) not in self._known:
+            self._known[kind, code] = _LINE.join(code)
+            self._owned[kind, _reduced(code)].append(code)
+
+    def of(self, kind: str, code: _Written) -> str:
+        if (found := self._known.get((kind, code))) is None:
+            alike = self._owned[kind, _reduced(code)]
+            if not alike:
+                alike.append(code)
+            found = self._known[kind, code] = _LINE.join(alike[0] if len(alike) == 1 else code)
+        return found
+
+
+def _reduced(code: _Written) -> _Written:
+    return tuple([same_code(part) for part in code])
+
+
+def _add_pairs(log: Ocel, pairs: Iterable[tuple[str, Link]]) -> None:
+    """I legami detti da una tabella di sole corrispondenze: ordine e prodotto sulla stessa riga."""
+    found: dict[str, dict[Link, None]] = defaultdict(dict)
+    for source, link in pairs:
+        found[source][link] = None
+    if not found:
+        return
+    for position, one in enumerate(log.objects):
+        if (links := found.pop(one.id, None)) is not None:
+            log.objects[position] = one._replace(links=tuple(dict.fromkeys((*one.links, *links))))
 
 
 class _Rows:
@@ -201,20 +267,42 @@ class _Rows:
         self._shared = shared
         self.unread: dict[BrokenRule, int] = defaultdict(int)
 
-    def _own(self, row: tuple[str, ...]) -> tuple[str, str] | None:
+    def _code(self, row: tuple[str, ...], column: str, line: str | None) -> _Written | None:
+        """Il codice, o ``None`` se la riga non lo dice tutto."""
+        code = (row[self._at[column]],) if line is None else (row[self._at[column]], row[self._at[line]])
+        return code if all(code) else None
+
+    def _own(self, row: tuple[str, ...]) -> tuple[str, _Written] | None:
         kind, column = self._choices.type, self._choices.id
-        return (kind, row[self._at[column]]) if kind is not None and column is not None and row[self._at[column]] else None
+        if kind is None or column is None or (code := self._code(row, column, self._choices.line)) is None:
+            return None
+        return kind, code
 
-    def _others(self, row: tuple[str, ...]) -> list[tuple[str, tuple[str, str]]]:
-        return [(link.column, (link.type, code)) for link in self._choices.links if (code := row[self._at[link.column]])]
+    def _others(self, row: tuple[str, ...]) -> list[tuple[str, tuple[str, _Written]]]:
+        return [
+            (link.column, (link.type, code)) for link in self._choices.links
+            if (code := self._code(row, link.column, link.line)) is not None
+        ]
 
-    def mentioned(self) -> Iterable[tuple[str, str]]:
+    def owned(self) -> Iterable[tuple[str, _Written]]:
+        return (own for row in self._table.rows if (own := self._own(row)) is not None)
+
+    def pairs(self, named: _Named) -> Iterator[tuple[str, Link]]:
+        """Il primo oggetto di ogni riga con gli altri, se la tabella dice solo quali vanno insieme."""
+        if self._choices.type is not None or self._choices.events or len(self._choices.links) < 2:
+            return
+        for row in self._table.rows:
+            others = self._others(row)
+            for column, other in others[1:]:
+                yield named(*others[0][1]), Link(named(*other), column)
+
+    def mentioned(self) -> Iterable[tuple[str, _Written]]:
         for row in self._table.rows:
             if (own := self._own(row)) is not None:
                 yield own
             yield from (other for _, other in self._others(row))
 
-    def add_to(self, log: Ocel, named: Mapping[tuple[str, str], str]) -> None:
+    def add_to(self, log: Ocel, named: _Named) -> None:
         choices = self._choices
         kinds = {one.name: _VALUE_TYPES[one.type] for one in choices.attributes}
         if choices.type is not None:
@@ -224,15 +312,15 @@ class _Rows:
             if choices.type is not None and own is None:
                 self.unread["row_without_id"] += 1
                 continue
-            links = tuple([Link(named[other], column) for column, other in self._others(row)])
+            links = tuple([Link(named(*other), column) for column, other in self._others(row)])
             values = tuple([
                 (one.name, value) for one in choices.attributes if (value := self._value(row[self._at[one.column]], one))
             ])
             if own is not None:
                 log.objects.append(OcelObject(
-                    named[own], own[0], tuple([OcelValue(name, _ALWAYS, value) for name, value in values]), links
+                    named(*own), own[0], tuple([OcelValue(name, _ALWAYS, value) for name, value in values]), links
                 ))
-                links = (Link(named[own], ""), *links)
+                links = (Link(named(*own), ""), *links)
                 values = ()
             self._add_events(log, number, row, links, values, kinds if own is None else {})
 
