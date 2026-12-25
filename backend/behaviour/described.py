@@ -12,6 +12,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 from itertools import combinations
 
+from backend.agents.plan_coherence import reachable
 from backend.agents.plan_provenance import ConsultantDecision, ElementProvenance, ProvenanceReport
 from backend.behaviour.evidence import (
     UNKNOWN,
@@ -157,17 +158,8 @@ class _Reader:
         said = (*decision.source_evidence, *(quote for one in decision.outcome_details for quote in one.source_evidence))
         targets = [ref for ref in dict.fromkeys(one.target_ref for one in decision.outcome_details) if ref in self._steps]
         for one, other in combinations(targets, 2):
-            if other not in self._after(one) and one not in self._after(other):
+            if other not in reachable(self._following, one) and one not in reachable(self._following, other):
                 yield self._relation(one, other, kind, self._found(said))
-
-    def _after(self, ref: str) -> set[str]:
-        reached: set[str] = set()
-        waiting = [ref]
-        while waiting:
-            fresh = self._following[waiting.pop()] - reached
-            reached |= fresh
-            waiting.extend(fresh)
-        return reached
 
     def _relation(
         self, source: str, target: str, kind: RelationKind, passages: tuple[Passage, ...], condition: str | None = None, *, chosen: ConsultantDecision | None = None
