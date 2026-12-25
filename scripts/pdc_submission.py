@@ -90,6 +90,7 @@ def _read(path: Path) -> tuple[ElementTree, list[Element]]:
 def _write_classified(tree: ElementTree, traces: Sequence[Element], votes: Sequence[bool], path: Path) -> None:
     """Il log di prova com'era, con ``pdc:isPos`` su ogni caso."""
     root = tree.getroot()
+    assert root is not None
     space = root.tag[: root.tag.index("}") + 1] if root.tag.startswith("{") else ""
     if space:
         register_namespace("", space[1:-1])
