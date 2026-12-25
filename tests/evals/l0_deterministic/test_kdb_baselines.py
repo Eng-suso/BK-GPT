@@ -118,9 +118,11 @@ def test_ogni_testo_letto_dal_valutatore_si_traduce() -> None:
 
 
 def test_un_piano_senza_glossario_non_si_misura(monkeypatch, tmp_path: Path) -> None:
-    (tmp_path / "live").mkdir()
     row = {"plan": {}, "xml": BOXED, "error": "", "seconds": 1, "waited_seconds": 0}
-    (tmp_path / "live" / "pmo_01.json").write_text(json.dumps(row), encoding="utf-8")
+    for kind, files in (("live", {"pmo_01.json": json.dumps(row)}), ("glossary", {})):
+        with zipfile.ZipFile(tmp_path / f"{kind}.zip", "w") as book:
+            for name, text in files.items():
+                book.writestr(name, text)
     monkeypatch.setattr(baselines, "FROZEN", tmp_path)
     with pytest.raises(FileNotFoundError, match="glossario"):
         baselines.outcome("pmo:01", "B0")
@@ -130,6 +132,16 @@ def test_un_piano_senza_glossario_non_si_misura(monkeypatch, tmp_path: Path) -> 
 def test_dove_non_c_e_niente_da_trovare_il_confronto_tace() -> None:
     nothing, wrong = Counts().as_dict(), Counts(0, 2, 0).as_dict()
     assert baselines.headline({"counts": {"loop": nothing, "lane": wrong}}) == {"lane": 0.0}
+
+
+def test_chi_non_inventa_batte_chi_inventa() -> None:
+    nothing, wrong = Counts().as_dict(), Counts(0, 2, 0).as_dict()
+
+    def rows(counts: dict) -> list[dict]:
+        return [{"instance": name, "family": name, "counts": {"loop": counts}} for name in ("a", "b")]
+
+    assert baselines.compare_engines(rows(wrong), rows(nothing))["loop"]["difference"] == 1.0
+    assert baselines.compare_engines(rows(nothing), rows(nothing)) == {}
 
 
 def test_il_miner_non_si_cambia_a_giro_iniziato(plan: ProcessUnderstanding, tmp_path: Path) -> None:

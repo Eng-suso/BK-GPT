@@ -8,6 +8,7 @@ stesso testo e con lo stesso modello: non ha un piano, solo un BPMN.
 from __future__ import annotations
 
 import json
+import zipfile
 from collections.abc import Iterable, Iterator, Mapping
 
 from backend.process_understanding import ProcessUnderstanding
@@ -24,8 +25,10 @@ ENGINES = ("B0", "B1", "B2", "B3", PUBLISHED)
 
 
 def _read(kind: str, instance_id: str) -> dict:
-    path = FROZEN / kind / file_name(instance_id)
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    """Un esito congelato (`benchmark_kdb freeze`): un archivio per genere, un JSON per istanza."""
+    with zipfile.ZipFile(FROZEN / f"{kind}.zip") as book:
+        name = file_name(instance_id)
+        return json.loads(book.read(name)) if name in book.namelist() else {}
 
 
 def outcome(instance_id: str, engine: str) -> Outcome | None:
@@ -97,10 +100,23 @@ def compare_engines(first: list[dict], second: list[dict]) -> dict[str, dict]:
     """Misura per misura, la differenza a coppie fra due motori sulle istanze che hanno entrambi."""
     family = {row["instance"]: row["family"] for row in [*first, *second]}
     tables = [{row["instance"]: headline(row) for row in rows} for rows in (first, second)]
+    # Dove uno solo dei due non ha disegnato nulla, e nulla c'era, quello ha ragione: vale 1 contro chi ha inventato.
+    empty = [
+        {
+            (row["instance"], name)
+            for row in rows
+            if not row.get("error")
+            for name, c in row["counts"].items()
+            if not (c["produced"] or c["expected"])
+        }
+        for rows in (first, second)
+    ]
     names = sorted({name for table in tables for values in table.values() for name in values})
     found = {}
     for name in names:
         columns = [{key: values[name] for key, values in table.items() if name in values} for table in tables]
+        for mine, other, silent in ((*columns, empty[0]), (*columns[::-1], empty[1])):
+            mine |= {key: 1.0 for key in other if (key, name) in silent}
         if difference := paired_difference(columns[0], columns[1], family):
             found[name] = difference
     return found
