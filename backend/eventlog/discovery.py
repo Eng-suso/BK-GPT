@@ -47,14 +47,15 @@ class Block:
         return {step for child in self.children for step in child.steps()}
 
 
-def discover(variants: Variants, *, rare: float = 0.0) -> Block:
+def discover(variants: Variants, *, rare: float = 0.0, seldom: float = 0.0) -> Block:
     """I blocchi del processo che spiega le sequenze del log.
 
     Con ``rare`` a zero il disegno sa rifare ogni caso. Fra 0 e 1: dove nessun taglio
     spiega tutto, si ignorano i passaggi piu' rari di questa quota rispetto al piu'
-    frequente che parte dallo stesso passo.
+    frequente che parte dallo stesso passo. ``seldom`` e' la stessa quota per le inversioni: sotto,
+    un passaggio e' un'eccezione all'ordine fra due passi e non basta a dirli indipendenti.
     """
-    return tidy(_Miner(rare).mine(Counter(variants)))
+    return tidy(_Miner(rare, seldom).mine(Counter(variants)))
 
 
 @dataclass(slots=True)
@@ -97,6 +98,7 @@ class Follows:
 @dataclass(frozen=True, slots=True)
 class _Miner:
     rare: float
+    seldom: float = 0.0
 
     def mine(self, log: Counter[Trace]) -> Block:
         cases = log.total()
@@ -111,7 +113,12 @@ class _Miner:
         follows = Follows.of(log)
         if len(follows.steps) == 1:
             return self._single(follows.steps[0], log, cases)
-        for graph in (follows, follows.without_rare(self.rare)) if self.rare else (follows,):
+        graphs = [follows, follows.without_rare(self.rare)] if self.rare else [follows]
+        if self.seldom and len(alternatives(follows)) == len(in_order(follows)) == 1:
+            usual = follows.without_rare(self.seldom)
+            if len(in_order(usual)) > 1:
+                graphs = [usual]
+        for graph in graphs:
             block = self._cut(graph, log, cases)
             if block is not None:
                 return block

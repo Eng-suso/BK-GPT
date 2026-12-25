@@ -33,6 +33,7 @@ Detail = Literal["essential", "balanced", "detailed"]
 #: insieme: piu' casi spiegati possibile senza strade che nessuno prende (``balance``).
 _STEP_SHARE: dict[Detail, float] = {"essential": 0.10, "balanced": 0.0, "detailed": 0.01}
 _ESSENTIAL_RARE = 0.40
+_ESSENTIAL_SELDOM = 0.05
 
 #: Gli ultimi disegni calcolati, per impronta dei casi: chi guarda i gruppi poi ne crea i processi.
 #: L'impronta, non i casi, che possono occupare molta memoria.
@@ -208,7 +209,7 @@ def _drawn(variants: Counter[tuple[str, ...]], detail: Detail) -> Block:
         elif detail == "detailed":
             block = discover_adaptive(variants)
         else:
-            block = discover(variants, rare=_ESSENTIAL_RARE)
+            block = discover(variants, rare=_ESSENTIAL_RARE, seldom=_ESSENTIAL_SELDOM)
         _DRAWN[key] = block
         while len(_DRAWN) > _MAX_DRAWN:
             _DRAWN.pop(next(iter(_DRAWN)), None)

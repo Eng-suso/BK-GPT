@@ -37,6 +37,8 @@ _FIRST_CASES, _FINAL_CASES, _FINALISTS = 300, 2_000, 5
 _FIRST_EVENTS = 5_000
 #: Un ritocco si tiene se migliora la misura almeno di tanto, e quanti se ne provano in tutto.
 _WORTH, _TOUCH_UPS = 0.001, 1_500
+#: Una strada presa meno di questa parte di cio' che le toccherebbe e' un'eccezione: aprirla non e' un merito del disegno.
+_SELDOM = 0.05
 #: Situazioni guardate per ogni caso di prova, e quante se ne seguono dopo.
 _PATIENCE, _THEN_ONLY = 300, 10
 
@@ -121,7 +123,7 @@ def _trial(block: Block, log: Counter[tuple[str, ...]], *, at_least: float = 0.0
     I casi molto lontani dal disegno si contano per eccesso: cercarne il minimo costerebbe minuti.
     """
     paths = Paths(block)
-    precision = paths.precision(log)
+    precision = paths.precision(log, rare=_SELDOM)
     known = block.steps()
     shortest = _cost(paths, ())
     covered = 1.0
