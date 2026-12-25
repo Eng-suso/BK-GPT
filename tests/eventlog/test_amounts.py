@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import random
-from itertools import product
 
 import pytest
 
@@ -42,20 +41,66 @@ def test_tolerance_is_the_wider_of_the_two() -> None:
     assert match_amounts([100], [102], Tolerance(share=0.001, absolute=2)).certain
 
 
+def _groups(dice: random.Random, value, most: int):
+    """Uno a molti e molti a uno nella stessa lista, mescolati, con gli abbinamenti veri."""
+    firsts, seconds, pairs = [], [], []
+    for _ in range(dice.randint(1, most)):
+        parts = [value() for _ in range(dice.randint(1, 3))]
+        many, one = (firsts, seconds) if dice.random() < 0.5 else (seconds, firsts)
+        whole = (one is seconds, len(one))
+        for part in parts:
+            pairs.append(((many is seconds, len(many)), whole))
+            many.append(part)
+        one.append(round(sum(parts), 2))
+    return firsts, seconds, {tuple(position for _, position in sorted(pair)) for pair in pairs}
+
+
+def _divisions(firsts, seconds):
+    """Forza bruta: ogni modo di raggruppare tutti i documenti, tenendo quelli in cui ogni gruppo ha un intero solo e torna."""
+    documents = [*((0, i) for i in range(len(firsts))), *((1, i) for i in range(len(seconds)))]
+
+    def split(left):
+        if not left:
+            yield []
+            return
+        for rest in split(left[1:]):
+            yield [[left[0]], *rest]
+            for at, block in enumerate(rest):
+                yield [*rest[:at], [left[0], *block], *rest[at + 1:]]
+
+    for blocks in split(documents):
+        sides = [(tuple(sorted(i for side, i in block if side == 0)), tuple(sorted(i for side, i in block if side == 1))) for block in blocks]
+        if all(ones and others and min(len(ones), len(others)) == 1 and sum(firsts[i] for i in ones) == sum(seconds[i] for i in others) for ones, others in sides):
+            yield set(sides)
+
+
 @pytest.mark.parametrize("seed", range(40))
 def test_certain_means_in_every_possible_division(seed: int) -> None:
-    """Contro la forza bruta: cio' che e' certo sta in tutte le ripartizioni che tornano."""
+    """Contro la forza bruta: cio' che e' certo sta in tutte le ripartizioni che tornano, anche in quelle che mescolano i due versi."""
     dice = random.Random(seed)
-    parts = [dice.randint(1, 9) for _ in range(dice.randint(1, 6))]
-    owner = [dice.randrange(3) for _ in parts]
-    wholes = [sum(part for part, to in zip(parts, owner, strict=True) if to == whole) for whole in sorted(set(owner))]
-    every = [
-        {(tuple(i for i, to in enumerate(chosen) if to == whole), (whole,)) for whole in range(len(wholes))}
-        for chosen in product(range(len(wholes)), repeat=len(parts))
-        if [sum(part for part, to in zip(parts, chosen, strict=True) if to == whole) for whole in range(len(wholes))] == wholes
-    ]
-    found = match_amounts(parts, wholes, EXACT)
-    assert set(found.certain) == set.intersection(*every) if len(every) < 50 else not found.certain
+    firsts, seconds, _ = _groups(dice, lambda: dice.randint(1, 9), 2)
+    every = list(_divisions(firsts, seconds))
+    found = match_amounts(firsts, seconds, EXACT)
+    assert set(found.certain) == set.intersection(*every)
+
+
+@pytest.mark.parametrize(("value", "recall"), [
+    (lambda dice: round(dice.uniform(10, 5000), 2), 0.99),
+    # Importi tondi: tornano in piu' modi, e allora si dice ambiguo.
+    (lambda dice: dice.randint(1, 20) * 100, 0.6),
+])
+def test_many_to_many_pairs_are_never_wrong_when_certain(value, recall) -> None:
+    dice = random.Random(7)
+    right = wrong = every = offered = 0
+    for _ in range(1500):
+        firsts, seconds, truth = _groups(dice, lambda: value(dice), 3)
+        found = match_amounts(firsts, seconds, EXACT)
+        certain = {(one, other) for ones, others in found.certain for one in ones for other in others}
+        possible = {(one, other) for ones, others in (*found.ambiguous, *found.by_order) for one in ones for other in others}
+        right, wrong, every = right + len(certain & truth), wrong + len(certain - truth), every + len(truth)
+        offered += len((certain | possible) & truth)
+    assert wrong == 0
+    assert right / every >= recall and offered / every >= 0.99
 
 
 MAPPING = ColumnMapping(

@@ -1710,7 +1710,8 @@
         "out_of_sequence": "state changes without a running activity to refer to, ignored",
         "row_without_id": "table rows without the object code, ignored",
         "event_without_activity": "dates without an activity name, ignored",
-        "event_without_date": "dates that do not match the chosen format, events not created"
+        "event_without_date": "dates that do not match the chosen format, events not created",
+        "before_linked": "rows dated entirely before the object they refer to, kept and to be checked"
       },
       "kpis": "Observed time and cost",
       "noKpis": "No valid events: KPIs cannot be computed. Check the quality report.",
@@ -2503,7 +2504,7 @@
       },
       "linked": {
         "title": "Link the tables",
-        "intro": "The tables become a single log: for each one, state what a row describes, the codes that link it to the others and the event dates.",
+        "intro": "The tables become a single log: for each one, state what a row describes, the codes that link it to the others and the event dates. Codes and links proven by the data are already filled in.",
         "unreadable": "The tables cannot be read",
         "failed": "The tables were not linked",
         "save": "Link and continue",
@@ -2515,6 +2516,39 @@
         "type": "Object described by each row",
         "typeExample": "E.g. Order",
         "id": "Object code",
+        "line": "Line number",
+        "lineHint": "Only if the code repeats and every row has its own number.",
+        "searching": "Searching the data for codes and links…",
+        "notSearched": "The data was not searched for links",
+        "notSearchedHint": "Links can still be set by hand.",
+        "toConfirm_one": "{{count}} link to confirm",
+        "toConfirm_other": "{{count}} links to confirm",
+        "evidence": {
+          "found": "Code found in {{table}} for {{found}} of {{rows}} rows.",
+          "missing": "Missing codes: {{codes}}.",
+          "many": "Several rows for the same object.",
+          "one": "One row for each object.",
+          "repeated_one": "{{count}} row with a code already present.",
+          "repeated_other": "{{count}} rows with a code already present.",
+          "conflicting_one": "{{count}} of these has different data: {{codes}}.",
+          "conflicting_other": "{{count}} of these have different data: {{codes}}.",
+          "withoutCode_one": "{{count}} row without a code.",
+          "withoutCode_other": "{{count}} rows without a code."
+        },
+        "open": {
+          "title": "Links to confirm",
+          "hint": "Columns that may hold the code of another table. They stay out of the log until they are linked.",
+          "link": "Link",
+          "linkTo": "Link “{{column}}” to {{table}}"
+        },
+        "doubt": {
+          "several": "Codes present in several tables.",
+          "small_numbers": "Sequential numbers, common to several tables.",
+          "few": "Too few codes to verify.",
+          "missing": "Some of the codes are not found.",
+          "either_way": "Both tables list the same codes.",
+          "other_name": "The column name refers to another table."
+        },
         "links_zero": "no links",
         "links_one": "{{count}} link",
         "links_other": "{{count}} links",
@@ -2536,6 +2570,7 @@
           "id": "object code",
           "about": "object described by each row, or at least one linked object",
           "linkType": "name of the object in “{{column}}”",
+          "linkLine": "line number of “{{column}}”, given in only one of the two tables",
           "activity": "activity name for “{{column}}”",
           "dateFormat": "format of “{{column}}”",
           "attributeName": "name of the attribute “{{column}}”",

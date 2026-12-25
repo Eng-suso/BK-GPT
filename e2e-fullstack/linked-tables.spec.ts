@@ -35,17 +35,18 @@ test('più tabelle diventano un log solo, usato da due processi del progetto', a
     const orders = card(page, 'ordini.csv');
     await orders.waitFor();
     await shot(page, 'tabelle-da-collegare', orders);
+    // Il codice e il collegamento li dicono i dati; il nome lo cambia il consulente, e il collegamento lo segue.
+    await expect(orders.getByLabel("Codice dell'oggetto")).toHaveValue('numero');
     await orders.getByLabel('Oggetto descritto da ogni riga').fill('Ordine');
-    await orders.getByLabel("Codice dell'oggetto").selectOption('numero');
     await orders.getByLabel('Aggiungi una data').selectOption('creato');
     await orders.getByLabel('Attività', { exact: true }).fill('Crea ordine');
 
     const invoices = card(page, 'fatture.csv');
     await invoices.locator('summary').first().click();
     await invoices.getByLabel('Oggetto descritto da ogni riga').fill('Fattura');
-    await invoices.getByLabel("Codice dell'oggetto").selectOption('fattura');
-    await invoices.getByLabel('Aggiungi un oggetto collegato').selectOption('ordine');
-    await invoices.getByLabel('Nome', { exact: true }).fill('Ordine');
+    await expect(invoices.getByLabel("Codice dell'oggetto")).toHaveValue('fattura');
+    await expect(invoices.getByLabel('Nome', { exact: true })).toHaveValue('Ordine');
+    await expect(invoices.getByText('Codice trovato in ordini.csv per 3 righe su 3.', { exact: false })).toBeVisible();
     await invoices.getByLabel('Aggiungi una data').selectOption('emessa');
     await invoices.getByLabel('Attività', { exact: true }).fill('Emetti fattura');
     await invoices.getByLabel('Aggiungi una data').selectOption('pagata');

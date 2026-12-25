@@ -21,7 +21,6 @@ entro la tolleranza scelta (``Balance``): non serve sapere quale va con quale.
 
 from __future__ import annotations
 
-import re
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
@@ -30,11 +29,13 @@ from math import fsum
 from typing import Literal, get_args
 
 from backend.eventlog.amounts import Tolerance, match_amounts
+from backend.eventlog.codes import same_code
 from backend.eventlog.comparisons import Spread, UnknownChoice, spread_of
 from backend.eventlog.kpi import percentile
 from backend.eventlog.mapping import ColumnMapping, parse_number
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.readers import Table
+from backend.eventlog.vocabulary import vocabulary
 
 MIN_KINDS = 2
 MAX_KINDS = 4
@@ -70,24 +71,6 @@ OUTCOMES: tuple[Outcome, ...] = (*get_args(Linked), *get_args(Unlinked))
 #: ``over``, ``under``, ``ahead``: i totali del caso (``Balance``).
 Compared = Literal["over", "under", "ahead"]
 Finding = Literal[Outcome, "early", "repeated", Compared]
-
-def _begins(*words: str) -> re.Pattern[str]:
-    """Una parola che comincia cosi': "paga" non e' in "propaga"."""
-    return re.compile(rf"\b(?:{'|'.join(words)})", re.IGNORECASE)
-
-
-_CANCEL_WORDS = _begins("annull", "storn", "cancel", "revers", "void")
-_NOT_A_DOCUMENT = _begins(
-    "modific", "change", "s?blocc", "block", "unblock", "indicat", "elimin", "delete", "aggiorn", "update",
-    "debit", "credit", "approv", "richie", "request", "promemoria", "remind",
-)
-#: Le parole con cui si riconosce un documento, nell'ordine in cui si seguono. Il pagamento
-#: si prova per primo: "Paga fattura" e' un pagamento.
-_KIND_WORDS = (
-    _begins("consegn", "merc[ei]", "goods", "deliver", "ddt", "bolla"),
-    _begins("fattur", "invoice"),
-    _begins("paga", "pay", "paid", "clear invoice", "bonific", "incass"),
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,16 +198,18 @@ class _Part:
 
 def suggest_kinds(log: EventLog) -> tuple[DocumentKind, ...]:
     """I documenti che si riconoscono dal nome dei passi; vuoto se sono meno di due."""
+    words = vocabulary()
     counted = Counter(event.activity for event in log.events)
     kinds: dict[int, str] = {}
     cancels: dict[int, str] = {}
     for step, _ in counted.most_common():
-        position = next((i for i in reversed(range(len(_KIND_WORDS))) if _KIND_WORDS[i].search(step)), None)
+        # L'ultimo si prova per primo: "Paga fattura" e' un pagamento.
+        position = next((i for i in reversed(range(len(words.documents))) if words.documents[i].search(step)), None)
         if position is None:
             continue
-        if _CANCEL_WORDS.search(step):
+        if words.cancels.search(step):
             cancels.setdefault(position, step)
-        elif not _NOT_A_DOCUMENT.search(step):
+        elif not words.not_a_document.search(step):
             kinds.setdefault(position, step)
     if len(kinds) < MIN_KINDS:
         return ()
@@ -300,6 +285,7 @@ class _Matcher:
         self.kinds = tuple(kinds) or suggest_kinds(log)
         self._check_kinds()
         self._table = table
+        self._codes: dict[str, str] = {}
         self._cases = log.cases()
         own, flat, decimals = self._amount_columns(mapping)
         # Il numero scelto per riconoscere il documento non e' un importo.
@@ -332,6 +318,13 @@ class _Matcher:
     def _cell(self, event: CanonicalEvent, column: int | None) -> str:
         return self._table.cell(event, column) if column is not None else ""
 
+    def _code(self, event: CanonicalEvent, column: int | None) -> str:
+        """Il numero di un documento, uguale comunque sia scritto: «0045» in un file e «45» nell'altro."""
+        written = self._cell(event, column)
+        if (code := self._codes.get(written)) is None:
+            code = self._codes[written] = same_code(written)
+        return code
+
     def _read(self, events: list[CanonicalEvent], column: int | None) -> tuple[_Stack, ...]:
         stacks = tuple(_Stack() for _ in self.kinds)
         records = {kind.step: stack for kind, stack in zip(self.kinds, stacks, strict=True)}
@@ -339,11 +332,11 @@ class _Matcher:
         for event in events:
             if (stack := records.get(event.activity)) is not None:
                 stack.valid.append(_Document(
-                    event.end, event.source_row, self._cell(event, column),
+                    event.end, event.source_row, self._code(event, column),
                     parse_number(self._cell(event, self._amount), self._mapping.numbers) if self._amount is not None else None,
                 ))
             elif (stack := cancels.get(event.activity)) is not None:
-                stack.cancel(self._cell(event, column), event.source_row)
+                stack.cancel(self._code(event, column), event.source_row)
         return stacks
 
     def _reference_columns(self, mapping: ColumnMapping) -> tuple[str, ...]:
@@ -363,7 +356,7 @@ class _Matcher:
                 continue
             several += 1
             for column in columns:
-                values = {kind: {self._cell(event, column) for event in group} - {""} for kind, group in by_kind.items()}
+                values = {kind: {self._code(event, column) for event in group} - {""} for kind, group in by_kind.items()}
                 apart[column] += any(len(values[kind]) > 1 for kind, group in by_kind.items() if len(group) > 1)
                 pairs = [(values[kind], values[kind + 1]) for kind in values if values[kind] and values.get(kind + 1)]
                 both[column] += bool(pairs)
@@ -383,7 +376,7 @@ class _Matcher:
         for case, events in self._cases.items():
             for event in events:
                 for column in columns:
-                    if value := self._cell(event, column):
+                    if value := self._code(event, column):
                         filled[column].add(event.activity)
                         cases_of[column][value].add(case)
         return [

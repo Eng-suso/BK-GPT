@@ -37,6 +37,7 @@ BrokenRule = Literal[
     "event_without_date",
     "unreadable_date",
     "unreadable_number",
+    "before_linked",
 ]
 _SAMPLES = 5
 

@@ -54,6 +54,8 @@ from backend.eventlog.service import (
     relink_tables,
     share_event_log,
     table_columns,
+    table_relations,
+    table_relations_of,
     upload_event_log,
     upload_linked_tables,
 )
@@ -87,6 +89,7 @@ from backend.schemas.eventlog import (
     SaveEventLogTemplateRequest,
     ShareEventLogRequest,
     TableColumnsResponse,
+    TableRelationsResponse,
     UploadedEventLogResponse,
 )
 from backend.security import require_principal
@@ -278,6 +281,29 @@ def read_table_columns(form: _TablesForm = Depends(_tables_form)) -> list[TableC
         return table_columns(form.files)
     except EventLogFileError as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
+
+
+@router.post(
+    "/event-log-tables/relations", dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))], openapi_extra=_TABLES_BODY
+)
+def read_table_relations(form: _TablesForm = Depends(_tables_form)) -> list[TableRelationsResponse]:
+    """Il codice di ogni tabella e i legami con le altre, trovati nei valori. Non conserva niente."""
+    return _related(lambda: table_relations(form.files))
+
+
+@router.get("/event-logs/{event_log_id}/tables/relations", dependencies=[Depends(limited(UPLOAD, FILE_SLOTS))])
+def read_linked_relations(event_log_id: str) -> list[TableRelationsResponse]:
+    """Le stesse prove, sulle tabelle di un log gia' caricato."""
+    return _related(lambda: table_relations_of(event_log_id))
+
+
+def _related(find: Callable[[], list[TableRelationsResponse]]) -> list[TableRelationsResponse]:
+    try:
+        return find()
+    except EventLogNotFound as exc:
+        raise HTTPException(status_code=404, detail=_LOG_NOT_FOUND) from exc
+    except EventLogFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post(
