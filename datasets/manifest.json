@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "updated": "2026-11-25",
-  "notes": "Catalogo dei dataset di DeliR. 'vendored' = nel repo, sotto 'path'. 'fetch' = si scarica con scripts/fetch_datasets.py nella cache locale, verificato con MD5 o commit. 'academic' = licenza non commerciale: si usa per ricerca e pubblicazioni, mai per numeri in materiali commerciali; si scarica con --allow-noncommercial. 'collection': 'radar' = Research Radar del VPT (docs/vpt/RESEARCH_RADAR.md), collezione separata: non è sviluppo né holdout finché PROTOCOL.md non la dichiara; si scarica con --collection radar.",
+  "updated": "2026-12-25",
+  "notes": "Catalogo dei dataset di DeliR. 'vendored' = nel repo, sotto 'path'. 'fetch' = si scarica con scripts/fetch_datasets.py nella cache locale, verificato con MD5 o commit. 'academic' = licenza non commerciale: si usa per ricerca e pubblicazioni, mai per numeri in materiali commerciali; si scarica con --allow-noncommercial. 'collection': 'radar' = Research Radar del VPT (docs/vpt/RESEARCH_RADAR.md), collezione separata: non è sviluppo né holdout finché PROTOCOL.md non la dichiara; si scarica con --collection radar. 'collection': 'discovery' = log per il confronto fra algoritmi di discovery.",
   "datasets": [
     {
       "id": "extraneous-delays-inputs",
@@ -1289,6 +1289,141 @@
         "ANA-01 verità matematica (M/M/1, M/M/c)"
       ],
       "collection": "radar"
+    },
+    {
+      "id": "ocel-hinge-production",
+      "title": "Produzione di cerniere, OCEL 2.0 simulato con una rete CPN",
+      "mode": "fetch",
+      "license": "CC-BY-SA-4.0",
+      "kind": "dataset",
+      "source": "https://doi.org/10.5281/zenodo.24331838",
+      "files": [
+        {
+          "file": "hinge_production.json",
+          "url": "https://zenodo.org/api/records/24331838/files/hinge_production.json/content",
+          "md5": "8bee56f7a5fe60a4fe4482082c000019",
+          "bytes": 61314843
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: classifica a oggetti, prova finale"
+      ],
+      "collection": "discovery"
+    },
+    {
+      "id": "ocel-relational-reference",
+      "title": "Sei basi dati relazionali sintetiche con il loro OCEL di riferimento",
+      "mode": "fetch",
+      "license": "CC-BY-4.0",
+      "kind": "dataset",
+      "source": "https://doi.org/10.5281/zenodo.22079246",
+      "files": [
+        {
+          "file": "claimstream.sqlite",
+          "url": "https://zenodo.org/api/records/22079246/files/claimstream.sqlite/content",
+          "md5": "2d7b71dfb21870f9ced5a1eb470b7e1c",
+          "bytes": 49934336
+        },
+        {
+          "file": "permitflow.jsonocel.gz",
+          "url": "https://zenodo.org/api/records/22079246/files/permitflow.jsonocel.gz/content",
+          "md5": "e1ae3075ce777bb3e5863e81722da68f",
+          "bytes": 7830568
+        },
+        {
+          "file": "batteryvault.jsonocel.gz",
+          "url": "https://zenodo.org/api/records/22079246/files/batteryvault.jsonocel.gz/content",
+          "md5": "aaf59499522249b8ff920a9d97466019",
+          "bytes": 6323741
+        },
+        {
+          "file": "claimstream.jsonocel.gz",
+          "url": "https://zenodo.org/api/records/22079246/files/claimstream.jsonocel.gz/content",
+          "md5": "11e2afd3172d90eefd448d938cee840e",
+          "bytes": 7006174
+        },
+        {
+          "file": "procurechange.jsonocel.gz",
+          "url": "https://zenodo.org/api/records/22079246/files/procurechange.jsonocel.gz/content",
+          "md5": "6be8de3e9e9732147d6c77888df34cf2",
+          "bytes": 7393340
+        },
+        {
+          "file": "forgeflow.sqlite",
+          "url": "https://zenodo.org/api/records/22079246/files/forgeflow.sqlite/content",
+          "md5": "50136465cb971b6c6a972765fc2ce522",
+          "bytes": 28766208
+        },
+        {
+          "file": "batteryvault.sqlite",
+          "url": "https://zenodo.org/api/records/22079246/files/batteryvault.sqlite/content",
+          "md5": "d4d94c00a72606d78393d60e5b80398a",
+          "bytes": 34828288
+        },
+        {
+          "file": "forgeflow.jsonocel.gz",
+          "url": "https://zenodo.org/api/records/22079246/files/forgeflow.jsonocel.gz/content",
+          "md5": "6d66cf79e762bf2602678aa509f1ea7f",
+          "bytes": 7020472
+        },
+        {
+          "file": "permitflow.sqlite",
+          "url": "https://zenodo.org/api/records/22079246/files/permitflow.sqlite/content",
+          "md5": "d377e216ed8d55bf8d6b410b50ad71fc",
+          "bytes": 32604160
+        },
+        {
+          "file": "trialversion.sqlite",
+          "url": "https://zenodo.org/api/records/22079246/files/trialversion.sqlite/content",
+          "md5": "5e6d45276f89f0ef4d49f46fb46a6efc",
+          "bytes": 54198272
+        },
+        {
+          "file": "trialversion.jsonocel.gz",
+          "url": "https://zenodo.org/api/records/22079246/files/trialversion.jsonocel.gz/content",
+          "md5": "d27f20ebd7755749e42055d3a05fabe5",
+          "bytes": 5266117
+        },
+        {
+          "file": "procurechange.sqlite",
+          "url": "https://zenodo.org/api/records/22079246/files/procurechange.sqlite/content",
+          "md5": "843afdf6b98de2c83d6550dc95038a02",
+          "bytes": 142991360
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: classifica a oggetti; OC-M3 legami fra tabelle"
+      ],
+      "collection": "discovery"
+    },
+    {
+      "id": "discovery-review-benchmark",
+      "title": "Automated Discovery of Process Models from Event Logs: Review and Benchmark, i 12 log pubblici del confronto",
+      "mode": "fetch",
+      "license": "CC-BY-4.0",
+      "kind": "dataset",
+      "source": "https://doi.org/10.4121/uuid:adc42403-9a38-48dc-9f0a-a0a49bfb6371",
+      "files": [
+        {
+          "file": "README.txt",
+          "url": "https://data.4tu.nl/file/a24f253c-722d-4a3e-9e92-f1a46dbb7473/ff9933de-97c5-43cb-b15d-88c63ae46e4e",
+          "md5": "5d0e30f26a3e2f8cf2f188bfd398c501",
+          "bytes": 4187
+        },
+        {
+          "file": "data.zip",
+          "url": "https://data.4tu.nl/file/a24f253c-722d-4a3e-9e92-f1a46dbb7473/421f528a-f6fc-4e96-8436-b29aae3910c9",
+          "md5": "ecc652b6d43ffe75fbba6706f06dcfa6",
+          "bytes": 34610924
+        }
+      ],
+      "extract": false,
+      "use": [
+        "BENCH-PDC: confronto con i miner pubblicati"
+      ],
+      "collection": "discovery"
     }
   ]
 }
