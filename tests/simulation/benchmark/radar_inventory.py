@@ -50,7 +50,7 @@ from xml.etree.ElementTree import iterparse
 if __package__ in (None, ""):  # lanciato come script
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from backend.eventlog.readers import _local
+from backend.eventlog.xes import _local
 from scripts import fetch_datasets
 from tests.simulation.benchmark import protocol
 from tests.simulation.benchmark.benchmark_datasets import DATASETS as CACHED_DEVELOPMENT

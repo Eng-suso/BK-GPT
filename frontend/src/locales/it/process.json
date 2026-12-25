@@ -1500,10 +1500,10 @@
       "displayMode": "Vista della simulazione"
     },
     "eventLog": {
-      "intro": "Carica l'export di un sistema (CSV, XES o OCEL 2.0): colonne, formati, qualità dei dati e KPI reali con lo stesso calcolo della simulazione.",
+      "intro": "Carica l'export di un sistema (CSV, Excel, XES o OCEL 2.0): colonne, formati, qualità dei dati e KPI reali con lo stesso calcolo della simulazione.",
       "delimiter": "Separatore",
       "delimiterAuto": "Riconosci automaticamente",
-      "autoRead": "Colonne e separatore vengono riconosciuti dal file. Per collegare più tabelle (ordini, righe, fatture) selezionare insieme tutti i file CSV.",
+      "autoRead": "Colonne e separatore vengono riconosciuti dal file. Per collegare più tabelle (ordini, righe, fatture) selezionare insieme tutti i file CSV o Excel.",
       "detectedSeparator": "Separatore rilevato: {{separator}}",
       "correctSeparator": "Il file non si legge correttamente? Correggi il separatore",
       "fileRows": "{{count, number}} righe nel file",
@@ -1534,7 +1534,7 @@
       "loadFailed": "Non riesco a leggere gli event log del processo",
       "retry": "Riprova",
       "empty": "Nessun event log",
-      "emptyHint": "Carica un export CSV, XES o OCEL 2.0 per confrontare il processo reale con il modello.",
+      "emptyHint": "Carica un export CSV, Excel, XES o OCEL 2.0 per confrontare il processo reale con il modello.",
       "list": "Event log del processo",
       "rows_one": "{{count, number}} riga",
       "rows_other": "{{count, number}} righe",
@@ -1679,8 +1679,10 @@
         "missing_timestamp": "righe senza timestamp di fine, escluse",
         "unreadable_timestamp": "timestamp non leggibili con il formato indicato, righe escluse",
         "end_before_start": "righe con la fine prima dell'inizio, escluse",
-        "duplicate_event": "righe uguali in ogni colonna, tenuta una sola",
-        "kept_identical": "righe uguali in ogni colonna, tenute tutte come hai scelto",
+        "duplicate_event": "righe uguali in ogni colonna, tenuta una sola come hai scelto",
+        "kept_identical": "righe uguali in ogni colonna: tenute tutte, il file non dice se sono copie",
+        "nobody": "eventi senza una persona: la risorsa indica «nessuno», per esempio NONE",
+        "nobody_kept": "eventi con un valore come NONE, contato come persona come hai scelto",
         "possible_duplicate": "eventi con lo stesso caso, attività, momento e risorsa ma altri dati diversi: tenuti tutti",
         "merged_duplicate": "eventi con lo stesso caso, attività, momento e risorsa: tenuto uno solo, come hai scelto",
         "unpaired_start": "attività avviate senza un completamento abbinato, escluse",
@@ -1730,6 +1732,10 @@
         "timedCases_one": "su {{count, number}} caso di {{total, number}}",
         "timedCases_other": "su {{count, number}} casi di {{total, number}}",
         "paused": "di cui {{duration}} in sospensione"
+      },
+      "nobody": {
+        "keep": "Conta il valore come persona",
+        "drop": "Escludi il valore dalle persone"
       },
       "identical": {
         "keep": "Mantieni tutte le righe",
@@ -1891,6 +1897,9 @@
         },
         "fitting_one": "{{fitting}} caso su {{total}} segue il disegno ({{share}}).",
         "fitting_other": "{{fitting}} casi su {{total}} seguono il disegno ({{share}}).",
+        "onlyUnmodeled_one": "Un altro caso ({{share}}) segue i passi disegnati, ma contiene attività che il disegno non riporta.",
+        "onlyUnmodeled_other": "Altri {{value}} casi ({{share}}) seguono i passi disegnati, ma contengono attività che il disegno non riporta.",
+        "fitnessScope": "La fitness valuta solo i passi disegnati: {{value}} eventi su {{total}} ({{share}}) sono di attività che il disegno non riporta. I casi che le contengono non risultano conformi.",
         "where": "Dove i casi escono dal disegno",
         "onCanvas": "Mostra sul disegno",
         "noDeviations": "Nessun passo saltato o fatto fuori ordine.",
@@ -2099,7 +2108,6 @@
       "received": "File arrivato: riconosco colonne e righe…",
       "tooLarge": "«{{name}}» supera il limite di {{limit}} MB",
       "tooLargeHint": "Esporta un periodo più breve, oppure solo le colonne che servono: caso, attività, date, risorsa e importo.",
-      "tooLargeXes": "Esporta lo stesso log in CSV: può arrivare a 200 MB.",
       "analysisStopped": "L’analisi non è finita",
       "analysing": {
         "waiting": "In attesa di iniziare",
@@ -2536,13 +2544,32 @@
           "sameObject": "oggetto già descritto da un'altra tabella",
           "events": "almeno una data di un evento, in una delle tabelle"
         },
-        "notTables": "Per collegare più file servono solo tabelle CSV. Gli altri formati si caricano uno alla volta.",
+        "notTables": "Per collegare più file servono solo tabelle CSV o Excel. Gli altri formati si caricano uno alla volta.",
         "tooMany": "Si collegano al massimo 20 tabelle",
-        "tooLarge": "Le tabelle superano insieme il limite di 200 MB",
+        "tooLarge": "Le tabelle superano insieme il limite di questa installazione",
         "relink": "Rivedi i collegamenti",
         "relinkHint": "Log ricavato da tabelle collegate. Con altri collegamenti nasce un nuovo log; questo resta con le sue analisi.",
-        "noColumn": "Nessuna colonna"
-      }
+        "noColumn": "Nessuna colonna",
+        "used": "Includi nel log",
+        "excluded": "esclusa dal log"
+      },
+      "sheets": {
+        "count_one": "{{count}} foglio con dati",
+        "count_other": "{{count}} fogli con dati",
+        "hint": "Il file contiene più fogli. Scegliere quello con gli eventi, oppure collegarli se ognuno contiene una parte del processo.",
+        "moreColumns_one": "altra {{count}} colonna",
+        "moreColumns_other": "altre {{count}} colonne",
+        "analyse": "Analizza",
+        "analyseNamed": "Analizza il foglio {{name}}",
+        "linkHint": "Ordini in un foglio, consegne o fatture in un altro.",
+        "link": "Collega i fogli",
+        "reading": "Lettura dei fogli…"
+      },
+      "weight": {
+        "compressed": "File di {{original}}, conservato in {{stored}}. Il contenuto è identico all'originale.",
+        "plain": "File di {{original}}."
+      },
+      "tooHeavy": "Anche compresso, il file supera i 95 MB che si possono inviare in una volta. Esportare un periodo più breve o meno colonne."
     },
     "queue": {
       "queued": "In coda: posizione {{position}}",

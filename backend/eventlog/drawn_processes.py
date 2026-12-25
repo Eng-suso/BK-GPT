@@ -6,17 +6,16 @@ canvas, e aderenza, regole, confronti e simulazione funzionano sul suo log.
 
 from __future__ import annotations
 
-import hashlib
 import logging
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import PurePath
 
-from backend.eventlog import jobs, questions, storage, workbench
+from backend.eventlog import jobs, limits, questions, storage, workbench
 from backend.eventlog.comparisons import GROUP_JOINER
 from backend.eventlog.drawing import draw
-from backend.eventlog.service import MAX_EVENT_LOG_BYTES, EventLogNotFound, clean_filename, mapped_log
+from backend.eventlog.service import EventLogNotFound, clean_filename, mapped_log
 from backend.eventlog.split import Detail
 from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
@@ -118,7 +117,8 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
     part = workbench.run(
         file, mapping, questions.cut_out, column=request.column, also=tuple(request.also), value=request.value, detail=request.detail
     )
-    if len(part.payload) > MAX_EVENT_LOG_BYTES:
+    new_name = _file_name(log, request.value, part.format)
+    if part.payload.byte_size > limits.current().of(new_name):
         # In OCEL gli stessi dati pesano molto piu' che in tabella: oltre il limite il log non si aprirebbe.
         raise ValueError("I dati di questo gruppo superano il limite per i log: dividere il log per una colonna con gruppi più piccoli.")
     drawing = draw(part.sketch.block, name=request.name)
@@ -129,11 +129,11 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
     )
     try:
         update_bpmn_model(process["bpmn_model_id"], drawing.xml, "Disegno ricavato dai dati", BPMN_SOURCE)
-        content_hash = hashlib.sha256(part.payload).hexdigest()
-        ensure_storage_room(len(part.payload), content_hash=content_hash, log_of_process=process["id"])
+        content_hash = part.payload.content_hash
+        ensure_storage_room(len(part.payload.data), content_hash=content_hash, log_of_process=process["id"])
         stored = storage.store_event_log(storage.NewEventLog(
             process_id=process["id"],
-            name=_file_name(log, request.value, part.format),
+            name=new_name,
             format=part.format,
             delimiter=part.delimiter,
             content_hash=content_hash,
@@ -145,7 +145,7 @@ def _create(event_log_id: str, request: DrawProcessRequest, origin: EventLogOrig
         if stored is None:
             raise EventLogNotFound(event_log_id)
         new_log, _ = stored
-        workbench.written(workbench.LogFile(new_log.name, content_hash, len(part.payload), part.delimiter, load=lambda: part.payload))
+        workbench.written(workbench.LogFile(new_log.name, content_hash, part.payload.byte_size, part.delimiter, load=lambda: part.payload))
         # Periodo e casi tagliati sono gia' stati scelti: rifarli sul gruppo ne toglierebbe altri.
         applied = jobs.apply_mapping(new_log.id, ApplyEventLogMappingRequest(
             mapping=mapping.model_copy(update={"period": None, "drop_cut_cases": False}),

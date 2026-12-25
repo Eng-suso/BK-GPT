@@ -5,6 +5,7 @@ describe("event log import suggestions", () => {
   it("prefills recognizable business and XES columns without guessing unknown ones", () => {
     expect(suggestColumns(["Ordine", "Attività", "Fine", "Utente"]).caseId).toEqual(["Ordine"]);
     expect(suggestColumns(["case:concept:name", "concept:name", "time:timestamp", "lifecycle:transition"]).timeShape).toBe("transition");
+    expect(suggestColumns(["Ordine", "Attività", "Data e ora", "Addetto"])).toMatchObject({ timestamp: "Data e ora", resource: "Addetto" });
     expect(suggestColumns(["pratica", "passo", "quando"])).toMatchObject({ caseId: ["pratica"], activity: ["passo"], timestamp: "quando", timeShape: "transition" });
     expect(suggestColumns(["Codice", "Descrizione", "Data"]).caseId).toEqual([]);
   });

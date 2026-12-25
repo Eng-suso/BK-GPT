@@ -11,6 +11,7 @@ import io
 import re
 import zipfile
 import zlib
+from typing import IO
 
 from backend.workspace_services.evidence.canonical import SourceUnreadable
 
@@ -32,10 +33,15 @@ _DECLARATION = re.compile(rb"<\?xml([^>]*)>")
 _ENCODING = re.compile(rb"encoding\s*=\s*[\"']([^\"']+)")
 _PLAIN_ENCODINGS = {b"utf-8", b"utf-16", b"us-ascii", b"ascii", b"iso-8859-1", b"windows-1252"}
 _BOMS = b"\xef\xbb\xbf\xff\xfe"
+_CHUNK_BYTES = 1024 * 1024
+_LONGEST_WORD = len(b"<!DOCTYPE") - 1
 
 
-def check_ooxml_archive(payload: bytes, extension: str) -> None:
-    """Rifiuta un file Office cifrato, sproporzionato, con XML non sicuro o di un altro tipo."""
+def check_ooxml_archive(payload: bytes, extension: str, *, max_bytes: int = MAX_ARCHIVE_BYTES) -> None:
+    """Rifiuta un file Office cifrato, sproporzionato, con XML non sicuro o di un altro tipo.
+
+    ``max_bytes`` e' il peso massimo del contenuto aperto. Ogni parte si scorre a pezzi: non sta mai intera in memoria.
+    """
     main_part, label = _MAIN_PART[extension]
     if payload.startswith(_CFB_MAGIC):
         raise SourceUnreadable(
@@ -46,15 +52,15 @@ def check_ooxml_archive(payload: bytes, extension: str) -> None:
             entries = archive.infolist()
             if len(entries) > MAX_ARCHIVE_ENTRIES:
                 raise SourceUnreadable(f"Il file {label} contiene troppi elementi.")
-            if sum(item.file_size for item in entries) > MAX_ARCHIVE_BYTES:
+            if sum(item.file_size for item in entries) > max_bytes:
                 raise SourceUnreadable(f"Il contenuto del file {label} è troppo grande.")
             content_types = b""
             for item in entries:
-                content = _without_nulls(archive.read(item))
-                if not _is_safe(item.filename.lower(), content):
-                    raise SourceUnreadable(f"Il file {label} contiene XML non sicuro.")
+                with archive.open(item) as part:
+                    if not _is_safe(item.filename.lower(), part):
+                        raise SourceUnreadable(f"Il file {label} contiene XML non sicuro.")
                 if item.filename == _CONTENT_TYPES:
-                    content_types = content
+                    content_types = _without_nulls(archive.read(item))
     except (zipfile.BadZipFile, zlib.error, EOFError, OSError, NotImplementedError, RuntimeError) as exc:
         # RuntimeError: una parte cifrata. NotImplementedError: una compressione che Office non usa.
         raise SourceUnreadable(f"Il file {label} non è valido: potrebbe essere danneggiato.") from exc
@@ -67,18 +73,35 @@ def _without_nulls(content: bytes) -> bytes:
     return content.replace(b"\x00", b"") if b"\x00" in content else content
 
 
-def _is_safe(name: str, content: bytes) -> bool:
-    if name.endswith(_EMBEDDED_MARKUP):
-        return b"<!ENTITY" not in content
-    content = content.lstrip(_BOMS + b" \t\r\n")
-    if not content.startswith(b"<"):
-        # Una parte che si dichiara XML ma non si legge come ASCII usa una codifica che
-        # Office non scrive: non sapremmo cosa contiene.
-        return not (content and name.endswith((".xml", ".rels", ".vml")))
+def _is_safe(name: str, part: IO[bytes]) -> bool:
+    embedded = name.endswith(_EMBEDDED_MARKUP)
+    forbidden = (b"<!ENTITY",) if embedded else (b"<!DOCTYPE", b"<!ENTITY")
+    start, before = True, b""
+    while raw := part.read(_CHUNK_BYTES):
+        content = _without_nulls(raw)
+        if start:
+            content = content.lstrip(_BOMS + b" \t\r\n")
+            # Un pezzo di soli spazi o zeri non e' ancora l'inizio del contenuto.
+            if not content:
+                continue
+            start = False
+            if not embedded and not content.startswith(b"<"):
+                # Una parte che si dichiara XML ma non si legge come ASCII usa una codifica che
+                # Office non scrive: non sapremmo cosa contiene.
+                return not name.endswith((".xml", ".rels", ".vml"))
+            if not embedded and not _has_plain_encoding(content):
+                return False
+        # Con la fine del pezzo prima: una parola vietata puo' stare a cavallo.
+        joined = before + content
+        if any(word in joined for word in forbidden):
+            return False
+        before = joined[-_LONGEST_WORD:]
+    return True
+
+
+def _has_plain_encoding(content: bytes) -> bool:
     declaration = _DECLARATION.match(content)
     if content.startswith(b"<?xml") and declaration is None:
         return False
     encoding = _ENCODING.search(declaration.group(1)) if declaration else None
-    if encoding is not None and encoding.group(1).lower() not in _PLAIN_ENCODINGS:
-        return False
-    return b"<!DOCTYPE" not in content and b"<!ENTITY" not in content
+    return encoding is None or encoding.group(1).lower() in _PLAIN_ENCODINGS

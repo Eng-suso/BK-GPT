@@ -1,7 +1,7 @@
 {
  "answers": {
   "mapping": {
-   "sha256": "e0c002a7f2e5463ef8b6f2526e549a991df8fe0022193661ff743a8526424112",
+   "sha256": "275a45ee01b6342318621bb1ac7a9c9c4d5d8518e813dcbfca283bfa1817b41f",
    "values": {
     "case_attributes": "251734 casi",
     "quality": {
@@ -11,10 +11,23 @@
      "events_without_start": 1595923,
      "issues": [
       {
+       "code": "nobody",
+       "count": 399090,
+       "excludes_rows": false,
+       "message": "Eventi con un valore che indica l'assenza di una persona: tenuti, senza risorsa.",
+       "rows": [
+        10,
+        22,
+        24,
+        38,
+        39
+       ]
+      },
+      {
        "code": "kept_identical",
        "count": 132748,
        "excludes_rows": false,
-       "message": "Righe uguali in ogni colonna: tenute tutte, per scelta del consulente.",
+       "message": "Righe uguali in ogni colonna: tenute tutte.",
        "rows": [
         1233,
         1276,
@@ -62,7 +75,7 @@
      ],
      "period_end": "2020-04-09T21:59:00+00:00",
      "period_start": "1948-01-26T22:59:00+00:00",
-     "resources": 628,
+     "resources": 627,
      "rows_read": 1595923,
      "usual_end": "2019-10-03T21:59:00+00:00",
      "usual_start": "2017-03-31T21:59:00+00:00"
@@ -2705,7 +2718,7 @@
    }
   },
   "drawing": {
-   "sha256": "5348e5b293cfaa39afe3896d75fb874db8d8e1cbb94e79d3fe4c0f28483114f2",
+   "sha256": "a97f2e1684a3cb997ef4f38c0c81cf3fc84f6b11bf2d3cc19fbb65444ba149b8",
    "values": {
     "block": {
      "kind": "sequence",
@@ -2886,6 +2899,9 @@
      },
      "cases": 251734,
      "fitting_cases": 170672,
+     "only_unmodeled_cases": 15010,
+     "events": 1595923,
+     "unmodeled_events": 220903,
      "variants": [
       {
        "activities": [
@@ -3288,9 +3304,7 @@
       "… altri 15"
      ],
      "unobserved_elements": [],
-     "excluded_variants": 0,
-     "excluded_cases": 0,
-     "warnings": []
+     "…": 3
     },
     "corrections": {
      "exact": true,
@@ -3476,28 +3490,41 @@
    }
   }
  },
+ "file": {
+  "bytes": 728558522,
+  "sha256": "af63bc687fc4152f2123b05c3af7772b37ef3fce2d3f67f812666c9e356baae7",
+  "stored_bytes": 14373894
+ },
+ "content": {
+  "rows": 1595923,
+  "events": 1595923,
+  "cases": 251734,
+  "activities": 42,
+  "resources": 627
+ },
  "run": {
-  "commit": "d5a148bc56fd3e5f792e2d7cc254ed9f73cdccd3",
-  "engine_changes": false,
-  "ran_at": "2026-12-25T10:25:44+00:00",
+  "commit": "154cfe59b73d273cdc8de5fc614c262d9a9e209c",
+  "engine_changes": true,
+  "ran_at": "2026-12-25T09:57:18+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 7644,
+  "peak_mb": 1562,
   "seconds": {
-   "read": 62.87,
-   "map": 24.15,
+   "compress": 1.88,
+   "read": 21.32,
+   "map": 16.63,
    "mapping": 0.0,
-   "kpi": 14.96,
-   "comparisons": 20.57,
-   "timings": 12.1,
-   "diagnostics": 38.31,
-   "documents": 30.11,
-   "rules": 39.15,
-   "codes": 6.22,
-   "groups": 69.52,
-   "drawing": 51.53
+   "kpi": 9.11,
+   "comparisons": 15.47,
+   "timings": 7.68,
+   "diagnostics": 29.15,
+   "documents": 19.63,
+   "rules": 30.57,
+   "codes": 5.38,
+   "groups": 15.45,
+   "drawing": 41.37
   }
  }
 }

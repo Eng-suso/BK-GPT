@@ -44,3 +44,16 @@ def test_single_cases_are_counted_and_not_written():
     assert case_baseline.frozen(answer, {"A1", "A2"})["values"] == {
         "per_case": "2 casi", "examples": ["(un caso)"], "longest": "2 casi", "cases": 2,
     }
+
+
+def test_the_whole_log_is_checked_for_content_memory_and_time():
+    """Lo stesso controllo che gira ogni settimana su BPI 2019 intero, qui su un esito gia' misurato."""
+    folder = CONFIG.parent
+    config = json.loads((folder / "bpic2019.json").read_text(encoding="utf-8"))
+    measured = json.loads((folder / "bpic2019.result.json").read_text(encoding="utf-8"))
+    assert case_baseline.outside(config, measured) == []
+
+    measured["content"]["events"] -= 1
+    measured["run"]["peak_mb"] = config["budget"]["peak_mb"] + 1
+    measured["run"]["seconds"]["read"] += config["budget"]["seconds"]
+    assert [line.split(":")[0] for line in case_baseline.outside(config, measured)] == ["events", "memoria", "tempo"]

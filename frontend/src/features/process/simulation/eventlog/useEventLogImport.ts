@@ -18,6 +18,7 @@ import {
   fetchEventLogTemplates,
   fetchLinkedTables,
   fetchMeasuredParameters,
+  fetchEventLogLimits,
   fetchTableColumns,
   fetchProjectEventLogs,
   saveEventLogTemplate,
@@ -41,6 +42,7 @@ export const eventLogKeys = {
   project: (projectId: string) => ["workspace", "project-event-logs", projectId] as const,
   measured: (processId: string, mappedAt: string | null) => ["workspace", "measured-parameters", processId, mappedAt] as const,
   templates: ["workspace", "event-log-templates"] as const,
+  limits: ["workspace", "event-log-limits"] as const,
 };
 
 /** I log del processo sono anche quelli del progetto: gli altri processi li propongono. */
@@ -174,9 +176,19 @@ export function useEventLogTemplates() {
 export function useUploadEventLog(processId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, onProgress }: { file: File; onProgress: (share: number) => void }) => uploadEventLog(processId, file, onProgress),
+    mutationFn: ({ file, sheet, onProgress }: { file: File; sheet?: string | null; onProgress: (share: number) => void }) => uploadEventLog(processId, file, onProgress, sheet),
     onSuccess: () => refreshLogs(client, processId),
   });
+}
+
+/** Quanto può essere grande un file su questa installazione. */
+export function useEventLogLimits(enabled = true) {
+  return useQuery({ enabled, queryKey: eventLogKeys.limits, queryFn: fetchEventLogLimits, staleTime: Infinity });
+}
+
+/** I fogli di un Excel che contengono una tabella. */
+export function useReadSheets() {
+  return useMutation({ mutationFn: (file: File) => fetchTableColumns([file]) });
 }
 
 /** Le colonne delle tabelle da collegare e, di un log già caricato, le scelte da cui ripartire. */
@@ -212,7 +224,7 @@ export function useShareEventLog(processId: string) {
 export function useEventLogIntake() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ processId, file, onProgress }: { processId: string; file: File; onProgress: (share: number) => void }) => intakeEventLog(processId, file, onProgress),
+    mutationFn: ({ processId, file, sheet, onProgress }: { processId: string; file: File; sheet?: string | null; onProgress: (share: number) => void }) => intakeEventLog(processId, file, onProgress, sheet),
     // Anche dopo un errore: il file può essere già arrivato, e fermarsi solo l'analisi.
     onSettled: (_done, _error, { processId }) => refreshLogs(client, processId),
   });

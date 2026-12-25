@@ -230,3 +230,5 @@
   .sim-eventlog-attribute[data-event] > .sim-field { grid-column: 1 / -1; }
   .sim-eventlog-attribute[data-event] > button { grid-column: 2; grid-row: 1; }
 }
+
+.sim-eventlog-check { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-200); }

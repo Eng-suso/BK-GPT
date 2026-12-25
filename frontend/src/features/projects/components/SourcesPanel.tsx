@@ -34,7 +34,7 @@ import {
 } from "../api";
 import type { SourceAcquisitionStatus, SourceRole } from "@/contracts/workspace";
 import { HttpError, httpErrorMessage } from "@/lib/http";
-import type { EventLog } from "@/features/process/simulation/eventlog/eventLogTypes";
+import { logName, type EventLog } from "@/features/process/simulation/eventlog/eventLogTypes";
 import { SourceClaimsSection } from "./SourceClaimsSection";
 import { SourceRelationsSection } from "./SourceRelationsSection";
 import { SourceUploadDialog } from "./SourceUploadDialog";
@@ -127,7 +127,7 @@ export function SourcesPanel({
   // Il filtro per tipo riguarda i documenti: con un tipo scelto gli event log non c'entrano.
   const visibleLogs = eventLogs.filter((log) =>
     filters.activeCount === 0 &&
-    (query === "" || `${log.name} ${processById.get(log.process_id)?.name ?? ""}`.toLowerCase().includes(query)));
+    (query === "" || `${logName(log)} ${processById.get(log.process_id)?.name ?? ""}`.toLowerCase().includes(query)));
 
   const openSource = sources.find((source) => source.id === openSourceId) ?? null;
   const openProcess = openSource?.processId
@@ -193,12 +193,12 @@ export function SourcesPanel({
                 <button
                   type="button"
                   onClick={() => onOpenSimulation?.(log.process_id, log.id)}
-                  aria-label={`${t("detail.sources.eventLog.open")}: ${log.name}`}
+                  aria-label={`${t("detail.sources.eventLog.open")}: ${logName(log)}`}
                   className="flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
                   <FileSpreadsheet aria-hidden className="mt-0.5 size-4 flex-none text-muted-foreground" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body-sm font-medium text-foreground">{log.name}</span>
+                    <span className="block truncate text-body-sm font-medium text-foreground">{logName(log)}</span>
                     <span className="block truncate text-micro text-muted-foreground">
                       {[eventLogState(log, t), t("detail.sources.eventLog.rows", { count: log.row_count }), processById.get(log.process_id)?.name].filter(Boolean).join(" · ")}
                     </span>

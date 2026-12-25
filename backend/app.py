@@ -20,6 +20,7 @@ from backend.api.http_guards import (
     BodyLimit,
     BodySizeLimitMiddleware,
     IdentityBeforeBodyMiddleware,
+    LongAnswerMiddleware,
     SecurityHeadersMiddleware,
     content_security_policy,
     origin_of,
@@ -46,7 +47,7 @@ from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
 from backend.private_logs import learn_routes
 from backend.eventlog import workbench
-from backend.eventlog.service import EVENT_LOG_TOO_LARGE, MAX_EVENT_LOG_BYTES
+from backend.eventlog import limits as event_log_limits
 from backend.workspace_services.source_ingestion import FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES
 from backend.security import (
     SUPABASE_PROVIDER,
@@ -453,6 +454,11 @@ def verify_large_body_sender(authorization: str) -> None:
         verify_bearer(authorization)
 
 
+# Le schermate di un event log; l'OCEL si scarica come file e la sua risposta non e' JSON.
+app.add_middleware(
+    LongAnswerMiddleware,
+    paths=re.compile(r"/v1/workspace/(event-log|processes/[^/]+/(event-log|measured|financial-impact)|clients/[^/]+/process-links).*(?<!/ocel)"),
+)
 app.add_middleware(
     IdentityBeforeBodyMiddleware,
     max_anonymous_bytes=MAX_ANONYMOUS_BODY_BYTES,
@@ -466,9 +472,15 @@ app.add_middleware(
     exceptions=[
         BodyLimit(
             re.compile(r"/v1/workspace/processes/[^/]+/(event-logs|event-log-tables)"),
-            MAX_EVENT_LOG_BYTES + MULTIPART_MARGIN_BYTES,
-            EVENT_LOG_TOO_LARGE,
-        )
+            event_log_limits.current().largest() + MULTIPART_MARGIN_BYTES,
+            "Il file supera il limite per gli event log.",
+        ),
+        # Di un Excel si leggono i fogli prima di sceglierne uno: arriva intero, da solo o con le altre tabelle.
+        BodyLimit(
+            re.compile(r"/v1/workspace/event-log-tables/columns"),
+            max(event_log_limits.current().workbook, event_log_limits.current().linked) + MULTIPART_MARGIN_BYTES,
+            "Il file supera il limite per gli event log.",
+        ),
     ],
 )
 app.add_middleware(AddressRateLimitMiddleware)

@@ -5,10 +5,10 @@ const aliases: Record<string, string[]> = {
   activity: ["activity", "activityname", "conceptname", "eventname", "task", "taskname", "attivita", "nomeattivita", "fase", "azione", "passo", "passaggio", "step", "stepname"],
   start: ["start", "starttime", "starttimestamp", "startedat", "inizio", "datainizio", "orainizio"],
   end: ["end", "endtime", "endtimestamp", "completedat", "completiontime", "fine", "datafine", "orafine", "completamento"],
-  timestamp: ["timestamp", "timetimestamp", "eventtime", "datetime", "dataora", "dataevento", "momento", "quando", "when", "eventtimestamp"],
+  timestamp: ["timestamp", "timetimestamp", "eventtime", "datetime", "dataora", "dataeora", "dataoraevento", "dataeoraevento", "dateandtime", "dataevento", "momento", "quando", "when", "eventtimestamp"],
   lifecycle: ["lifecycle", "lifecycletransition", "transition", "statoevento"],
   document: ["fattura", "idfattura", "numerofattura", "invoice", "invoiceid", "invoicenumber", "consegna", "idconsegna", "delivery", "deliveryid"],
-  resource: ["resource", "orgresource", "user", "utente", "operatore", "esecutore", "employee", "dipendente"],
+  resource: ["resource", "orgresource", "user", "utente", "operatore", "addetto", "esecutore", "employee", "dipendente"],
   role: ["role", "orgrole", "ruolo"],
   // Un importo e' di solito il valore del documento: sommato come costo dell'attivita' darebbe un totale senza senso.
   cost: ["cost", "costo"],

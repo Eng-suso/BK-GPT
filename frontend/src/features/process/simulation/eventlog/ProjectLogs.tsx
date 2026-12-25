@@ -6,7 +6,7 @@ import { httpErrorMessage } from "@/lib/http";
 import { Button } from "@/ui/button";
 
 import { useSimulationSection } from "../useSimulationSection";
-import { isObjectLog, type EventLog } from "./eventLogTypes";
+import { isObjectLog, logName, type EventLog } from "./eventLogTypes";
 import { useProjectEventLogs, useShareEventLog } from "./useEventLogImport";
 
 const KEY = "simulation.eventLog.project";
@@ -37,10 +37,10 @@ export function ProjectLogs({ own, onUsed }: { own: EventLog[]; onUsed: (log: Ev
         {others.map((log) => (
           <li key={log.id}>
             <div className="sim-eventlog-item">
-              <strong>{log.name}</strong>
+              <strong>{logName(log)}</strong>
               <span>{[processName(log.process_id), t(`simulation.eventLog.${isObjectLog(log) ? "objectLog." : ""}rows`, { count: log.row_count })].filter(Boolean).join(" · ")}</span>
             </div>
-            <Button size="sm" variant="outline" aria-label={t(`${KEY}.useNamed`, { name: log.name })} disabled={share.isPending} onClick={() => share.mutate(log.id, { onSuccess: onUsed })}>
+            <Button size="sm" variant="outline" aria-label={t(`${KEY}.useNamed`, { name: logName(log) })} disabled={share.isPending} onClick={() => share.mutate(log.id, { onSuccess: onUsed })}>
               {t(`${KEY}.use`)}
             </Button>
           </li>

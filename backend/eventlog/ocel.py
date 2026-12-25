@@ -136,9 +136,11 @@ def checked(log: Ocel) -> tuple[Ocel, dict[BrokenRule, Broken]]:
             add(repeated, event, len(found) - len(unique))
         return unique if len(unique) < len(links) else links
 
+    def linked[Side: (OcelEvent, OcelObject)](one: Side, links: tuple[Link, ...]) -> Side:
+        return one if links is one.links else one._replace(links=links)
+
     objects = [
-        one._replace(links=existing(one.links, "object_link_to_nowhere", "repeated_object_link", None)) if one.links else one
-        for one in known.values()
+        linked(one, existing(one.links, "object_link_to_nowhere", "repeated_object_link", None)) for one in known.values()
     ]
     events: list[OcelEvent] = []
     # La posizione e' quella nel log che resta: le analisi contano quelle righe.
@@ -149,7 +151,7 @@ def checked(log: Ocel) -> tuple[Ocel, dict[BrokenRule, Broken]]:
             continue
         position = ids[event.id] = len(events) + 1
         declare(event_types, event.type, [name for name, _ in event.values], position)
-        events.append(event._replace(links=existing(event.links, "event_link_to_nowhere", "repeated_event_link", position)))
+        events.append(linked(event, existing(event.links, "event_link_to_nowhere", "repeated_event_link", position)))
     return Ocel(event_types, object_types, events, objects), dict(broken)
 
 

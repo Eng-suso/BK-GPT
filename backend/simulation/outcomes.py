@@ -70,8 +70,8 @@ def build_outcome(process_id: str, request: PutScenarioOutcomeRequest) -> Scenar
         recorded_at=datetime.now(UTC).isoformat(),
         as_is_run_id=request.as_is_run_id,
         alternative_run_id=request.alternative_run_id,
-        before=ScenarioOutcomeLog(event_log_id=before.event_log.id, name=before.event_log.name, cases=before.cases),
-        after=ScenarioOutcomeLog(event_log_id=after.event_log.id, name=after.event_log.name, cases=after.cases),
+        before=ScenarioOutcomeLog(event_log_id=before.event_log.id, name=before.event_log.titled(), cases=before.cases),
+        after=ScenarioOutcomeLog(event_log_id=after.event_log.id, name=after.event_log.titled(), cases=after.cases),
         kpis=[
             compare(kpi, predicted, observed_value(before.summary, kpi), observed_value(after.summary, kpi))
             for kpi, predicted in request.predicted.items()
@@ -90,5 +90,5 @@ def _period(process_id: str, event_log_id: str, side: str, request: PutScenarioO
         raise ValueError("Il log scelto non è di questo processo.") from exc
     if summary.cases == 0:
         when = "prima del" if side == "before" else "dal"
-        raise ValueError(f"Nel log «{log.name}» nessun caso inizia {when} {day.strftime('%d/%m/%Y')}.")
+        raise ValueError(f"Nel log «{log.titled()}» nessun caso inizia {when} {day.strftime('%d/%m/%Y')}.")
     return summary

@@ -6,7 +6,7 @@ import zlib
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, cast, get_args
+from typing import Any, BinaryIO, cast, get_args
 from urllib.parse import quote
 
 from fastapi import (
@@ -23,7 +23,8 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from backend.api.route_limits import limited
-from backend.eventlog import drawn_processes, jobs, process_links, storage
+from backend.eventlog import drawn_processes, jobs, limits, process_links, storage
+from backend.eventlog.compact import Compact, ContentTooLarge, compacted, whole
 from backend.eventlog.comparisons import UnknownChoice
 from backend.eventlog.amounts import Tolerance
 from backend.eventlog.conformance import DEFAULT_MAX_VARIANTS
@@ -37,8 +38,6 @@ from backend.eventlog.readers import EventLogFileError
 from backend.eventlog.service import (
     diagnostics,
     timings,
-    EVENT_LOG_TOO_LARGE,
-    MAX_EVENT_LOG_BYTES,
     EventLogNotFound,
     EventLogTooLarge,
     TemplateNotFound,
@@ -64,6 +63,7 @@ from backend.schemas.eventlog import (
     ApplyEventLogMappingRequest,
     ChooseLinkRequest,
     ConformanceCasesResponse,
+    EventLogLimitsResponse,
     Delimiter,
     LinkedTablesResponse,
     DocumentCasesResponse,
@@ -106,20 +106,24 @@ _TEMPLATE_NOT_FOUND = "Template di mapping non trovato."
 class _UploadForm:
     file: UploadFile
     delimiter: Delimiter | None
+    sheet: str | None
     compressed: bool
 
-    def payload(self, limit: int = MAX_EVENT_LOG_BYTES + 1) -> bytes:
-        """Il file com'era sul computer di chi lo carica, al piu' un byte oltre il limite.
+    def payload(self, limit: int) -> Compact:
+        """Il file com'era sul computer di chi lo carica, gia' compresso per essere conservato.
 
         Il browser comprime i log grandi: pesano un decimo, e passano dai proxy che
-        fermano gli invii oltre 100 MB. Si apre solo fin dove si accetta: un archivio
-        fatto per esplodere si ferma li'.
+        fermano gli invii oltre 100 MB. Si apre un pezzo alla volta e solo fin dove si
+        accetta: un archivio fatto per esplodere si ferma li'.
+
+        Raises:
+            ContentTooLarge: il file supera ``limit`` byte.
         """
         if not self.compressed:
-            return self.file.file.read(limit)
+            return compacted(self.file.file, limit)
         try:
             with gzip.GzipFile(fileobj=self.file.file, mode="rb") as opened:
-                return opened.read(limit)
+                return compacted(cast(BinaryIO, opened), limit)
         except (OSError, EOFError, zlib.error) as exc:
             raise HTTPException(status_code=422, detail="Il file è arrivato incompleto: caricalo di nuovo.") from exc
 
@@ -130,14 +134,16 @@ async def _upload_form(request: Request) -> AsyncIterator[_UploadForm]:
     Dichiarato come parametro, FastAPI scriverebbe il file su disco prima di
     verificare chi chiama. Qui ``require_principal`` del router e' gia' passato.
     """
-    async with request.form(max_files=1, max_fields=2) as form:
+    async with request.form(max_files=1, max_fields=3) as form:
+        sheet = form.get("sheet") or None
         file, delimiter = form.get("file"), form.get("delimiter") or None
         if not isinstance(file, StarletteUploadFile):
             raise HTTPException(status_code=422, detail="Scegli il file da caricare.")
         if delimiter is not None and delimiter not in get_args(Delimiter):
             raise HTTPException(status_code=422, detail="Separatore non riconosciuto.")
         yield _UploadForm(
-            cast(UploadFile, file), cast(Delimiter | None, delimiter), compressed=form.get("compression") == "gzip"
+            cast(UploadFile, file), cast(Delimiter | None, delimiter), sheet if isinstance(sheet, str) else None,
+            compressed=form.get("compression") == "gzip"
         )
 
 
@@ -151,16 +157,20 @@ async def _tables_form(request: Request) -> AsyncIterator[_TablesForm]:
     """Le tabelle da collegare, lette a mano per lo stesso motivo di ``_upload_form``."""
     async with request.form(max_files=MAX_TABLES, max_fields=2) as form:
         compressed = form.get("compression") == "gzip"
-        room = MAX_EVENT_LOG_BYTES
+        limit = limits.current().linked
+        room = limit
         files: list[tuple[str, bytes]] = []
         for file in form.getlist("files"):
             if not isinstance(file, StarletteUploadFile):
                 continue
-            content = await run_in_threadpool(_UploadForm(cast(UploadFile, file), None, compressed).payload, room + 1)
-            room -= len(content)
-            if room < 0:
-                raise HTTPException(status_code=413, detail=EVENT_LOG_TOO_LARGE)
-            files.append((clean_filename(file.filename), content))
+            try:
+                content = await run_in_threadpool(_UploadForm(cast(UploadFile, file), None, None, compressed).payload, room)
+            except ContentTooLarge as exc:
+                raise HTTPException(
+                    status_code=413, detail=f"Le tabelle insieme superano il limite di {limit // limits.MB} MB."
+                ) from exc
+            room -= content.byte_size
+            files.append((clean_filename(file.filename), whole(content)))
         if not files:
             raise HTTPException(status_code=422, detail="Scegli le tabelle da caricare.")
         choices = form.get("choices")
@@ -179,12 +189,23 @@ _UPLOAD_BODY = {
                         "file": {"type": "string", "format": "binary"},
                         "compression": {"type": "string", "enum": ["gzip"]},
                         "delimiter": {"type": "string", "enum": list(get_args(Delimiter))},
+                        "sheet": {"type": "string", "description": "Il foglio di un Excel che ne ha più di uno"},
                     },
                 }
             }
         },
     }
 }
+
+
+@router.get("/event-log-limits")
+def read_event_log_limits() -> EventLogLimitsResponse:
+    """Quanto puo' essere grande un event log su questa installazione, formato per formato."""
+    now = limits.current()
+    return EventLogLimitsResponse(
+        table=now.table, xlsx=now.workbook, xlsx_rows=now.sheet_rows, xes=now.xes, ocel=now.objects, linked=now.linked,
+        events=now.events,
+    )
 
 
 @router.get("/event-logs/{event_log_id}/validation")
@@ -210,10 +231,13 @@ def upload_process_event_log(
     response: Response,
     form: _UploadForm = Depends(_upload_form),
 ) -> UploadedEventLogResponse:
-    """Carica un CSV, un XES o un OCEL 2.0 (JSON, XML, SQLite): lo conserva e restituisce colonne, separatore e prime righe."""
-    payload = form.payload()
+    """Carica un CSV, un Excel, un XES o un OCEL 2.0 (JSON, XML, SQLite): lo conserva e restituisce colonne e prime righe."""
+    filename = clean_filename(form.file.filename)
     try:
-        uploaded = upload_event_log(process_id, clean_filename(form.file.filename), payload, form.delimiter)
+        payload = form.payload(limits.current().of(filename))
+        uploaded = upload_event_log(process_id, filename, payload, form.delimiter, form.sheet)
+    except ContentTooLarge as exc:
+        raise HTTPException(status_code=413, detail=limits.too_large(filename)) from exc
     except EventLogTooLarge as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc
     except EventLogFileError as exc:

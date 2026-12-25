@@ -11,7 +11,8 @@ const http = vi.fn();
 
 vi.mock("@/lib/http", async () => {
   const actual = await vi.importActual<typeof import("@/lib/http")>("@/lib/http");
-  return { ...actual, http: (path: string, options?: unknown) => http(path, options) };
+  const limits = { table: 1, xlsx: 1, xlsx_rows: 1, xes: 1, ocel: 1, linked: 1, events: 1 };
+  return { ...actual, http: (path: string, options?: unknown) => (path.endsWith("/event-log-limits") ? Promise.resolve(limits) : http(path, options)) };
 });
 
 const { SourcesPanel } = await import("./SourcesPanel");

@@ -18,6 +18,37 @@ Modello:
 
 ---
 
+## 2026-12-25 — File grandi, Excel e macchina da 32 GB (prima di OC-M3) — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Richiesta di Sohayb: Excel come ogni altra tabella, file più leggeri senza cambiarne il contenuto, fino a 1 GB,
+  `r7g.xlarge` da 32 GB restando compatibili con 16.
+- Meta → misura (`docs/launch/benchmark-file-grandi.md`):
+  - CSV e XES da 1 GB → letti e analizzati con 3,2 e 2,4 GB; su 16 GB restano 200 e 400 MB, il massimo misurato che ci sta;
+  - contenuto identico → impronta SHA-256 confrontata a ogni caricamento; BPI 2019 da 729 a 14,4 MB;
+  - memoria di BPI 2019 intero → da 7,6 a 1,6 GB, con le stesse risposte.
+- Iterazioni: 1) Excel da 20 MB nella corsia piccola → si pesa per quello che contiene; 2) codici sempre diversi, risposta da 2,1 a 1,5 GB; 3) due log
+  grandi si toglievano il posto → un processo per log su 32 GB; 4) tabelle collegate da 200 MB: 3,1 GB, troppo per 16 → lì il limite è 75 MB.
+- Verifiche chieste:
+  - utenti senza «NONE»: 627, e il consulente può contarlo come persona;
+  - doppioni: 132.748 righe uguali in BPI 2019, tutte tenute; si escludono solo su scelta, e la scelta resta scritta;
+  - conformità: le attività fuori dal modello semplificato (32 su 42) si saltano, non contano come scarti; ora la schermata dice quanti eventi sono
+    (220.903) e quanti casi ne hanno solo di quelle (15.010).
+- Prove di chiusura:
+  1. unità: compressione, Excel, limiti, risposte lunghe;
+  2. integrazione con Postgres: 1.790 prove su event log, sorgenti e server; frontend 697 su simulazione, progetti, clienti;
+  3. sicurezza: archivi che esplodono, Excel cifrati o con XML ostile, rotte nuove senza accesso o con l'id di un'altra azienda;
+  4. end-to-end: 31 prove full-stack su 31, con `excel.spec.ts` nuova;
+  5. frontend e backend: le stesse prove usano le rotte vere; un errore dopo un'attesa lunga si legge come gli altri;
+  6. persistenza: i file conservati prima della compressione si aprono, e i log già analizzati tengono i conti del loro report;
+  7. più consulenti: due aziende con 1 GB a testa insieme, 45 s e 58 s, 6,8 GB in tutto, 404 sui dati dell'altra.
+- Trovato provando: il messaggio «troppi eventi» diventava «memoria esaurita» passando fra due processi.
+- Review: `code-review`, 14 rilievi corretti, ognuno con la sua causa. I principali: attese oltre 100 s chiuse da Cloudflare; un foglio con titoli
+  ripetuti bloccava tutto l'Excel; numeri di riga sbagliati con un titolo sopra i dati; log già conservati oltre il nuovo tetto non più apribili.
+- `simplify` e revisione di sicurezza a mano, regole ast-grep pulite.
+- Gate UX: `ux/excel-e-file-grandi/`, desktop e mobile, aperte e lette.
+- Skill: frontend-dev-guidelines, ui-ux-designer, react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review.
+- Prossimo: OC-M3, entità e legami.
+
 ## 2026-12-25 — OC-M2 importazione a oggetti — fatto
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Il consulente carica un log OCEL 2.0 o più tabelle collegate, sceglie da quale oggetto guardare, usa lo

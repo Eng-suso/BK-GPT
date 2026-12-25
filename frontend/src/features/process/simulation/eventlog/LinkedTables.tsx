@@ -7,6 +7,7 @@ import { httpErrorMessage } from "@/lib/http";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 
+import { UploadTooHeavy } from "./eventLogApi";
 import type { EventLog } from "./eventLogTypes";
 import {
   dateColumns,
@@ -15,6 +16,7 @@ import {
   newDraft,
   objectNames,
   savedDraft,
+  tableName,
   toLinkedTables,
   withoutTable,
   type EventDraft,
@@ -76,7 +78,7 @@ function LinksForm({ initial, processId, source, onSaved }: { initial: LinkedDra
   return (
     <div className="sim-eventlog-form">
       {draft.tables.map((table, index) => (
-        <TableCard key={table.file} table={table} names={names} first={index === 0} onChange={(change) => patch(index, change)} />
+        <TableCard key={tableName(table)} table={table} names={names} first={index === 0} onChange={(change) => patch(index, change)} />
       ))}
       {codeOnly.length > 0 && <p className="sim-eventlog-hint">{t(`${KEY}.codeOnly`, { names: codeOnly.join(", ") })}</p>}
       <details className="sim-eventlog-advanced">
@@ -84,7 +86,7 @@ function LinksForm({ initial, processId, source, onSaved }: { initial: LinkedDra
         <ZoneAndNumbers value={draft} onChange={(change) => setDraft((current) => ({ ...current, ...change }))} />
       </details>
       {save.isError && (
-        <InlineNotice tone="error" title={t(`${KEY}.failed`)}>{httpErrorMessage(save.error, t(`${KEY}.failed`))}</InlineNotice>
+        <InlineNotice tone="error" title={t(`${KEY}.failed`)}>{save.error instanceof UploadTooHeavy ? t("simulation.eventLog.tooHeavy") : httpErrorMessage(save.error, t(`${KEY}.failed`))}</InlineNotice>
       )}
       {save.isPending && "files" in source && (
         <Progress label={sent < 1 ? t(`${KEY}.sending`, { count: source.files.length }) : t("simulation.eventLog.received")} share={sent} />
@@ -117,15 +119,17 @@ function TableCard({ table, names, first, onChange }: { table: TableDraft; names
   const described = [table.type.trim(), t(`${KEY}.links`, { count: table.links.length }), t(`${KEY}.events`, { count: table.events.length })].filter(Boolean);
   return (
     <details className="sim-linked-table" open={opened}>
-      <summary><ChevronRight aria-hidden className="size-4" /><strong>{table.file}</strong><span>{described.join(" · ")}</span></summary>
+      <summary><ChevronRight aria-hidden className="size-4" /><strong>{tableName(table)}</strong><span>{table.used ? described.join(" · ") : t(`${KEY}.excluded`)}</span></summary>
       <datalist id={listId}>{names.map((name) => <option key={name} value={name} />)}</datalist>
       <div className="sim-eventlog-form">
-        <div className="sim-eventlog-preview" tabIndex={0} role="group" aria-label={t(`${KEY}.sample`, { file: table.file })}>
+        <label className="sim-eventlog-check"><input type="checkbox" checked={table.used} onChange={(event) => onChange({ used: event.target.checked })} />{t(`${KEY}.used`)}</label>
+        <div className="sim-eventlog-preview" tabIndex={0} role="group" aria-label={t(`${KEY}.sample`, { file: tableName(table) })}>
           <table>
             <thead><tr>{table.columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
             <tbody>{table.sample_rows.slice(0, 3).map((row, at) => <tr key={at}>{row.map((cell, column) => <td key={column}>{cell}</td>)}</tr>)}</tbody>
           </table>
         </div>
+        {table.used && <>
         <div className="sim-linked-pair">
           <label className="sim-field">
             <span>{t(`${KEY}.type`)}</span>
@@ -146,6 +150,7 @@ function TableCard({ table, names, first, onChange }: { table: TableDraft; names
           <ColumnSelect label={t("simulation.eventLog.field.resource")} value={table.resource} columns={table.columns} optional onChange={(resource) => onChange({ resource })} />
           <AttributeList level={table.type.trim() ? "object" : "event"} items={table.attributes} columns={table.columns} onChange={(attributes) => onChange({ attributes })} />
         </details>
+        </>}
       </div>
     </details>
   );

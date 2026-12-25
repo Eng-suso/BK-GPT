@@ -50,6 +50,7 @@ export const columnMappingSchema = z.object({
   joiner: z.string().optional(),
   merge_repeated: z.boolean().optional(),
   keep_identical: z.boolean().optional(),
+  nobody: z.array(z.string()).nullable().optional(),
   period: z.object({ since: z.string().nullable().optional(), until: z.string().nullable().optional() }).nullable().optional(),
   drop_cut_cases: z.boolean().optional(),
 });
@@ -74,11 +75,11 @@ const eventLogJobSchema = z.object({
 });
 export type EventLogJob = z.infer<typeof eventLogJobSchema>;
 
-const eventLogFormat = z.enum(["csv", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]);
+const eventLogFormat = z.enum(["csv", "xlsx", "xes", "ocel-json", "ocel-xml", "ocel-sqlite", "linked-tables"]);
 
 /** Un log OCEL 2.0 elenca da solo gli oggetti di ogni evento: non ha colonne, date o separatori da interpretare. */
 export function isObjectLog(log: { format: z.infer<typeof eventLogFormat> }): boolean {
-  return log.format !== "csv" && log.format !== "xes";
+  return !["csv", "xlsx", "xes"].includes(log.format);
 }
 
 export const eventLogSchema = z.object({
@@ -90,6 +91,10 @@ export const eventLogSchema = z.object({
   /** L'impronta del file: due log con la stessa sono lo stesso file su processi diversi. */
   content_hash: z.string(),
   byte_size: z.number(),
+  /** Quanto occupa conservato: compresso, senza perdere niente. */
+  stored_size: z.number(),
+  /** Il foglio scelto, se il file e' un Excel con piu' fogli. */
+  sheet: z.string().nullable().optional(),
   row_count: z.number(),
   columns: z.array(z.string()),
   status: z.enum(["uploaded", "mapped"]),
@@ -102,6 +107,9 @@ export const eventLogSchema = z.object({
   origin: z.object({ event_log_id: z.string(), column: z.string().nullable(), value: z.string().nullable() }).nullable().optional(),
 });
 export type EventLog = z.infer<typeof eventLogSchema>;
+/** Quanto puo' essere grande un file su questa installazione, in byte. */
+export const eventLogLimitsSchema = z.object({ table: z.number(), xlsx: z.number(), xlsx_rows: z.number(), xes: z.number(), ocel: z.number(), linked: z.number(), events: z.number() });
+export type EventLogLimits = z.infer<typeof eventLogLimitsSchema>;
 export const eventLogListSchema = z.array(eventLogSchema);
 
 const objectTypeChoiceSchema = z.object({ name: z.string(), objects: z.number(), events: z.number() });
@@ -279,6 +287,9 @@ export const conformanceSchema = z.object({
   cases: z.number(),
   fitting_cases: z.number(),
   fitting_share: z.number(),
+  only_unmodeled_cases: z.number(),
+  events: z.number(),
+  unmodeled_events: z.number(),
   deviations: z.array(z.object({
     element_id: z.string(),
     name: z.string(),
@@ -407,7 +418,7 @@ export type ComparisonChoices = { closedBy: string[]; groupBy: string[]; first: 
 export type ComparisonAnswer = Comparison & { asked: ComparisonChoices };
 
 /** Una tabella da collegare: che cosa c'e' nel file, prima di dire che cosa vuol dire. */
-const tableColumnsSchema = z.object({ file: z.string(), columns: z.array(z.string()), sample_rows: z.array(z.array(z.string())) });
+const tableColumnsSchema = z.object({ file: z.string(), /** Il foglio, se il file e' un Excel con piu' fogli. */ sheet: z.string().nullable().optional(), columns: z.array(z.string()), sample_rows: z.array(z.array(z.string())) });
 export const tableColumnsListSchema = z.array(tableColumnsSchema);
 export type TableColumns = z.infer<typeof tableColumnsSchema>;
 
@@ -415,6 +426,7 @@ export type TableColumns = z.infer<typeof tableColumnsSchema>;
 const linkedTablesSchema = z.object({
   tables: z.array(z.object({
     file: z.string(),
+    sheet: z.string().nullable().optional(),
     type: z.string().nullable(),
     id: z.string().nullable(),
     links: z.array(z.object({ column: z.string(), type: z.string() })),
@@ -429,3 +441,8 @@ const linkedTablesSchema = z.object({
 export type LinkedTablesChoices = z.infer<typeof linkedTablesSchema>;
 export const savedLinkedTablesSchema = z.object({ tables: tableColumnsListSchema, choices: linkedTablesSchema });
 export type SavedLinkedTables = z.infer<typeof savedLinkedTablesSchema>;
+
+/** Il nome di un log negli elenchi: due fogli dello stesso Excel sono due log. */
+export function logName(log: Pick<EventLog, "name" | "sheet">): string {
+  return log.sheet ? `${log.name} · ${log.sheet}` : log.name;
+}

@@ -474,7 +474,11 @@ class WorkspaceEventLog(WorkspaceBase):
     # Il separatore in uso: quello riconosciuto, o quello indicato dal consulente.
     delimiter: Mapped[str | None] = mapped_column(String)
     content_hash: Mapped[str] = mapped_column(String, nullable=False)
+    # Il foglio scelto di un Excel con piu' fogli; NULL = il primo con dei dati, o un altro formato.
+    sheet: Mapped[str | None] = mapped_column(Text)
+    # Quanto pesa il file del consulente, e quanto occupa conservato (`eventlog.compact`).
     byte_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    stored_size: Mapped[int] = mapped_column(Integer, nullable=False)
     row_count: Mapped[int] = mapped_column(Integer, nullable=False)
     columns_json: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String, nullable=False, default="uploaded")
@@ -535,6 +539,8 @@ class WorkspaceEventLogPayload(WorkspaceBase):
     )
     tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
     payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # Come e' compresso (`eventlog.compact`); NULL = il file com'era, dai caricamenti di prima.
+    compression: Mapped[str | None] = mapped_column(String)
 
 
 class WorkspaceComplianceRules(WorkspaceBase):

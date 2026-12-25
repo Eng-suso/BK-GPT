@@ -271,8 +271,13 @@ class VariantConformance:
     unmodeled: tuple[str, ...]
 
     @property
+    def fits_drawn_steps(self) -> bool:
+        """I passi che il disegno ha sono nell'ordine giusto; di quelli che non ha non dice niente."""
+        return self.missing == 0 and self.remaining == 0
+
+    @property
     def fits(self) -> bool:
-        return self.missing == 0 and self.remaining == 0 and not self.unmodeled
+        return self.fits_drawn_steps and not self.unmodeled
 
 
 @dataclass(frozen=True, slots=True)
@@ -328,6 +333,12 @@ class ConformanceResult:
     precision: Precision | None
     cases: int
     fitting_cases: int
+    #: Casi fuori dal disegno solo perche' contengono attivita' che lui non riporta: per un disegno semplificato
+    #: e' l'effetto della semplificazione, non un errore di chi lavora.
+    only_unmodeled_cases: int
+    #: Eventi dei casi replicati, e quanti sono di attivita' senza elemento: ``fitness`` li salta.
+    events: int
+    unmodeled_events: int
     variants: tuple[VariantConformance, ...]
     deviations: tuple[ElementDeviation, ...]
     #: Attivita' del log senza elemento nel modello, con il numero di casi.
@@ -1007,7 +1018,8 @@ def check_conformance(
     known = set(net.by_element)
 
     # I casi per insieme di strade: una sola, se il log non dice di quale documento e' ogni evento.
-    grouped = Counter(tuple(sorted(set(ways))) for ways in log.paths().values())
+    ways_of = {case: tuple(sorted(set(ways))) for case, ways in log.paths().items()}
+    grouped = Counter(ways_of.values())
     variants: Counter[tuple[str, ...]] = Counter()
     for ways, cases in grouped.items():
         variants.update(dict.fromkeys(ways, cases))
@@ -1023,7 +1035,7 @@ def check_conformance(
     replayed: Counter[tuple[str, ...]] = Counter()
     finished: set[tuple[str, ...]] = set()
     totals = [0, 0, 0, 0]
-    fitting = 0
+    fitting = only_unmodeled = 0
     warnings = list(net.warnings)
     off_process = sorted(activity for activity, element in mapping.items() if element and element not in known)
     if off_process:
@@ -1056,6 +1068,12 @@ def check_conformance(
         affected_cases.update(out_of_order | waiting)
         if all(variant.fits for variant in replays):
             fitting += cases
+        elif all(variant.fits_drawn_steps for variant in replays):
+            only_unmodeled += cases
+
+    # Dagli eventi e non dalle strade: con i percorsi distinti un evento comune sta in piu' di una.
+    left_out = {case for case, ways in ways_of.items() if not all(way in by_path for way in ways)} if excluded else ()
+    happened = Counter(event.activity for event in log.events if event.case_id not in left_out)
 
     deviations = tuple(
         sorted(
@@ -1080,6 +1098,9 @@ def check_conformance(
         precision=measure_precision(net, replayed.items()),
         cases=replayed_cases,
         fitting_cases=fitting,
+        only_unmodeled_cases=only_unmodeled,
+        events=happened.total(),
+        unmodeled_events=sum(happened[activity] for activity in unmodeled_cases),
         variants=tuple(results),
         deviations=deviations,
         unmodeled_activities=dict(unmodeled_cases.most_common()),

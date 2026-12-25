@@ -1,5 +1,18 @@
 # Dove siamo adesso
 
+## File grandi ed Excel: fatto prima di OC-M3 (2026-12-25)
+
+Branch `claude/blissful-ptolemy-pnwde4`. Excel vale come un CSV, il file si conserva compresso, i limiti dipendono dal formato e dalla macchina.
+
+- **Numeri e limiti**: [`benchmark-file-grandi.md`](../launch/benchmark-file-grandi.md). Si cambiano solo in `backend/eventlog/limits.py`, dopo una misura con
+  `scripts/event_log_limits.py`.
+- **Codice** (`backend/eventlog/`): `workbook.py` (Excel), `compact.py` (compressione), `xes.py` (lettura a scorrimento), `workbench.py` (due log aperti su 32 GB);
+  `LongAnswerMiddleware` in `api/http_guards.py` (risposte oltre 30 s). Migrazione workspace `0062_event_log_compact`.
+- **Macchina**: `ops/docker-compose.32gb.yml` sopra la configurazione di produzione, `MACHINE_MEMORY_GB=32`. Senza, vale quella da 16. Passi in `ops/aws.md`.
+- **Da fare sulla macchina vera**: rifare i tempi al primo avvio di `r7g.xlarge`; qui si è misurato solo su x86.
+- **BPI 2019 intero** è la prova permanente: `.github/workflows/bpi2019.yml`, ogni domenica e a richiesta. Non è ancora mai girato su GitHub.
+- **Regola sui doppioni**: righe uguali restano finché il consulente non sceglie di escluderle, e il report le conta.
+
 ## Log a oggetti: OC-M2 fatta, prossima OC-M3 (2026-12-25)
 
 Branch `claude/blissful-ptolemy-pnwde4`. Entrano OCEL 2.0 (JSON, XML, SQLite), più tabelle collegate e il ciclo di vita intero; esce OCEL 2.0.
@@ -11,8 +24,8 @@ Branch `claude/blissful-ptolemy-pnwde4`. Entrano OCEL 2.0 (JSON, XML, SQLite), p
 - **Schermate** (`simulation/eventlog/`): `LinkedTables.tsx`, `ProjectLogs.tsx`, `ObjectLog.tsx`, `LifecycleStates.tsx`. Schermate: `ux/OC-M2/`.
 - **Primo passo di OC-M3**: scoprire i legami fra tabelle e misurarli su Order Management e Procure to Pay, dove la verità è scritta nel file e si
   nasconde al motore. Poi la tabella dei legami confermati (`CORE-OC-MIGRATION.md`, passo 7). Oggi i legami li indica solo il consulente.
-- **Limiti aperti**: 200 MB per log; un processo creato da un gruppo può pesare circa 12 volte le tabelle da cui viene, e oltre 200 MB si rifiuta.
-- **Trappole**: BPI 2019 vuole 7,6 GB, una misura alla volta. Gli e2e full-stack vogliono un database con i soli dati di `npm run seed:e2e`:
+- **Limiti aperti**: 200 MB per log OCEL; un processo creato da un gruppo può pesare circa 12 volte le tabelle da cui viene, e oltre 200 MB si rifiuta.
+- **Trappole**: gli e2e full-stack vogliono un database con i soli dati di `npm run seed:e2e`:
   sul database usato per altre prove `every-screen` e `chat-turn` falliscono.
 - **Chi cambia il disegno dai dati** cambia `drawing` e `groups`: li ricongela nella stessa PR. Kubernetes BPI 2027 è holdout: non scaricarlo.
 
@@ -46,7 +59,7 @@ Branch `claude/happy-carson-5hj02b`, PR #301. Stato, misure, limiti e prove: [`C
 Confronto con Celonis, KPMG, PwC e i vincitori: [`MATRICE-BPIC19.md`](./MATRICE-BPIC19.md).
 
 - Prossimo: **CORE-M8**, un consulente vero senza aiuto. È di Sohayb.
-- Aperti: con il metodo adattivo la precision scende a 0,282 su un gruppo grande e a 0,128 su uno piccolo, e creare i processi è 2,5 volte più lento; limite di 200 MB (prima di alzarlo misurare la memoria); la traduzione da una frase non conosce le forme
+- Aperti: con il metodo adattivo la precision scende a 0,282 su un gruppo grande e a 0,128 su uno piccolo, e creare i processi è 2,5 volte più lento; la traduzione da una frase non conosce le forme
   nuove di regola (credito OpenAI finito, 429; il prompt non si cambia senza provarlo).
 - Parole: «Consegne e fatture» parla di acquisti in una funzione che vale per tutti; il testo introduttivo di quel passo è ancora discorsivo.
 - In locale: un backend acceso sullo stesso database prende le simulazioni dei test della coda. Spegnerlo prima della suite.

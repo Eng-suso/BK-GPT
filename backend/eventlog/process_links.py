@@ -136,7 +136,7 @@ def _described(process_id: str, used: tuple[EventLogResponse, workbench.LogFile]
     log, _ = used
     return ProcessLogResponse(
         process_id=process_id, state="not_mapped" if log.mapping is None else "ready",
-        event_log_id=log.id, name=log.name, columns=log.columns,
+        event_log_id=log.id, name=log.titled(), columns=log.columns,
         timezone=log.mapping.timestamps.timezone if log.mapping else None,
     )
 
@@ -153,7 +153,7 @@ def choose(client_id: str, process_id: str, other_id: str, request: ChooseLinkRe
     if columns is not None:
         for name, used in zip(columns, (one, other), strict=True):
             if name not in used.log.columns:
-                raise UnknownChoice(f"Il file «{used.log.name}» non ha la colonna «{name}».")
+                raise UnknownChoice(f"Il file «{used.log.titled()}» non ha la colonna «{name}».")
     if not storage.save_link_choice(one.log.id, other.log.id, columns):
         raise ProcessNotFound(process_id)
 
@@ -247,7 +247,7 @@ def _codes(used: _Used, choices: dict[tuple[str, str], storage.LinkChoice]) -> L
 def _key(used: _Used) -> _Key:
     """Lo stesso file letto allo stesso modo da' gli stessi casi."""
     mapping = used.log.mapping
-    return used.file.name, used.file.content_hash, used.file.delimiter, mapping.model_dump_json() if mapping else None
+    return used.file.name, used.file.content_hash, used.file.delimiter, used.file.sheet, mapping.model_dump_json() if mapping else None
 
 
 def _same_cases(one: _Used, other: _Used) -> bool:

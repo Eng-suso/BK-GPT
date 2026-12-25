@@ -13,9 +13,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/ui/dialog";
-import { EVENT_LOG_FILES, isOnlyEventLog } from "@/features/process/simulation/eventlog/eventLogApi";
-import { canBeEventLog, EventLogTooLarge, looksLikeEventLog, type IntakeOutcome } from "@/features/process/simulation/eventlog/eventLogIntake";
-import { useEventLogIntake } from "@/features/process/simulation/eventlog/useEventLogImport";
+import { EVENT_LOG_FILES, isOnlyEventLog, isWorkbook, UploadTooHeavy } from "@/features/process/simulation/eventlog/eventLogApi";
+import { canBeEventLog, EventLogTooLarge, looksLikeEventLog, looksLikeEventLogColumns, type IntakeOutcome } from "@/features/process/simulation/eventlog/eventLogIntake";
+import { useEventLogIntake, useEventLogLimits, useReadSheets } from "@/features/process/simulation/eventlog/useEventLogImport";
+import { logName, type EventLogLimits } from "@/features/process/simulation/eventlog/eventLogTypes";
 import { useUploadClientSourceMutation, useUploadProjectSourceMutation } from "../api";
 
 /** Il caricamento di una fonte: lo stesso dalla scheda Fonti e dalla Panoramica. */
@@ -36,7 +37,7 @@ export function SourceUploadDialog({
   /** Apre la simulazione del processo: la revisione dei parametri, o la preparazione di quel log. */
   onOpenSimulation?: (processId: string, eventLogId: string | null) => void;
 }): React.JSX.Element {
-  const { t } = useTranslation("projects");
+  const { t, i18n } = useTranslation("projects");
   const [file, setFile] = useState<File | null>(null);
   const [roles, setRoles] = useState<SourceRole[]>([]);
   // Sulla pagina del cliente non c'e' un progetto: un file va al cliente.
@@ -49,9 +50,15 @@ export function SourceUploadDialog({
   // Che cosa contiene il file: DeliR lo riconosce dalle colonne, il consulente può cambiarlo.
   const [content, setContent] = useState<"document" | "event_log">("document");
   const [processId, setProcessId] = useState("");
+  // Di un Excel si leggono i fogli: con più di uno, il consulente dice quale contiene gli eventi.
+  const sheets = useReadSheets();
+  const [sheet, setSheet] = useState("");
+  const limits = useEventLogLimits(open && projectId !== null);
   const [share, setShare] = useState(0);
   const [outcome, setOutcome] = useState<IntakeOutcome | null>(null);
   const chosenFile = useRef<File | null>(null);
+  // Quello che dice il consulente vale più di quello che si riconosce dopo.
+  const contentChosen = useRef(false);
   // Un event log descrive un processo: con uno solo è già scelto.
   const logProcess = processId || (processes.length === 1 ? processes[0].id : "");
   const offersLog = file !== null && canBeEventLog(file.name);
@@ -65,9 +72,20 @@ export function SourceUploadDialog({
     setContent("document");
     intake.reset();
     chosenFile.current = next;
-    if (next && projectId) {
+    contentChosen.current = false;
+    sheets.reset();
+    setSheet("");
+    if (next && projectId && isWorkbook(next.name)) {
+      sheets.mutate(next, {
+        onSuccess: (found) => {
+          const log = found.find((one) => looksLikeEventLogColumns(one.columns));
+          setSheet((log ?? found[0])?.sheet ?? "");
+          if (log && !contentChosen.current) setContent("event_log");
+        },
+      });
+    } else if (next && projectId) {
       void looksLikeEventLog(next).then((yes) => {
-        if (yes && chosenFile.current === next) setContent("event_log");
+        if (yes && chosenFile.current === next && !contentChosen.current) setContent("event_log");
       }, () => undefined);
     }
   };
@@ -86,6 +104,8 @@ export function SourceUploadDialog({
     upload.reset();
     clientUpload.reset();
     intake.reset();
+    sheets.reset();
+    setSheet("");
     setContent("document");
     setProcessId("");
     setOutcome(null);
@@ -96,7 +116,7 @@ export function SourceUploadDialog({
     if (asLog) {
       if (!file || !logProcess) return;
       setShare(0);
-      intake.mutate({ processId: logProcess, file, onProgress: setShare }, { onSuccess: setOutcome });
+      intake.mutate({ processId: logProcess, file, sheet, onProgress: setShare }, { onSuccess: setOutcome });
       return;
     }
     if (!file || roles.length === 0) return;
@@ -149,12 +169,13 @@ export function SourceUploadDialog({
             <input
               type="file"
               required
-              accept={projectId ? `.pdf,.docx,.xlsx,.pptx,.md,${EVENT_LOG_FILES}` : ".pdf,.docx,.xlsx,.csv,.pptx,.txt,.md"}
+              accept={projectId ? `.pdf,.docx,.pptx,.md,${EVENT_LOG_FILES}` : ".pdf,.docx,.xlsx,.csv,.pptx,.txt,.md"}
               onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
               className="w-full min-w-0 rounded-md border border-border p-2 text-sm"
             />
             <span className="text-xs font-normal text-muted-foreground">
-              {t(projectId ? "detail.sources.fileHintLog" : "detail.sources.fileHint")}
+              {t("detail.sources.fileHint")}
+              {projectId && limits.data ? ` ${t("detail.sources.fileHintLog", logLimits(limits.data, i18n.language))}` : ""}
             </span>
           </label>
 
@@ -169,7 +190,7 @@ export function SourceUploadDialog({
                     className="mt-0.5"
                     checked={(asLog ? "event_log" : "document") === value}
                     disabled={onlyLog && value === "document"}
-                    onChange={() => setContent(value)}
+                    onChange={() => { contentChosen.current = true; setContent(value); }}
                   />
                   <span>
                     {t(`detail.sources.eventLog.kind.${value}`)}
@@ -180,6 +201,20 @@ export function SourceUploadDialog({
             </fieldset>
           ) : null}
 
+          {asLog && sheets.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("detail.sources.eventLog.readingSheets")}</p> : null}
+          {asLog && (sheets.data?.length ?? 0) > 1 ? (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              {t("detail.sources.eventLog.sheet")}
+              <select
+                required
+                value={sheet}
+                onChange={(event) => setSheet(event.target.value)}
+                className="h-9 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm"
+              >
+                {sheets.data?.map((one) => <option key={one.sheet} value={one.sheet ?? ""}>{one.sheet}</option>)}
+              </select>
+            </label>
+          ) : null}
           {asLog ? (
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               {t("detail.sources.eventLog.process")}
@@ -257,8 +292,13 @@ export function SourceUploadDialog({
             <p role="alert" className="text-sm text-destructive">
               {intake.error instanceof EventLogTooLarge
                 ? t("detail.sources.eventLog.tooLarge", { limit: intake.error.limit })
+                : intake.error instanceof UploadTooHeavy ? t("detail.sources.eventLog.tooHeavy")
                 : httpErrorMessage(intake.error, t("detail.sources.eventLog.failed"))}
             </p>
+          ) : null}
+
+          {asLog && sheets.error ? (
+            <p role="alert" className="text-sm text-destructive">{httpErrorMessage(sheets.error, t("detail.sources.eventLog.failed"))}</p>
           ) : null}
 
           {uploadError ? (
@@ -276,7 +316,7 @@ export function SourceUploadDialog({
             <Button
               type="button"
               onClick={submitUpload}
-              disabled={!file || uploading || (asLog ? !logProcess : roles.length === 0)}
+              disabled={!file || uploading || (asLog ? !logProcess || sheets.isPending || sheets.isError : roles.length === 0)}
             >
               {uploading ? t("detail.sources.uploading") : t("detail.sources.upload")}
             </Button>
@@ -285,6 +325,12 @@ export function SourceUploadDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** I limiti di questa installazione, in MB. */
+function logLimits({ table, xes, ocel, xlsx, xlsx_rows: rows }: EventLogLimits, lang: string): Record<"table" | "xes" | "ocel" | "xlsx" | "rows", string> {
+  const mb = (bytes: number) => new Intl.NumberFormat(lang).format(Math.floor(bytes / 1024 / 1024));
+  return { table: mb(table), xes: mb(xes), ocel: mb(ocel), xlsx: mb(xlsx), rows: new Intl.NumberFormat(lang).format(rows) };
 }
 
 /** Che cosa ha trovato DeliR nell'event log, e il passo successivo. */
@@ -302,7 +348,7 @@ function EventLogOutcome({ outcome: { log, analysis }, onOpen, onClose }: {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div role="status" className="flex flex-col gap-1">
-        <p className="text-sm font-medium break-words">{log.name}</p>
+        <p className="text-sm font-medium break-words">{logName(log)}</p>
         <p className="text-sm text-muted-foreground">{t(`detail.sources.eventLog.outcome.${state}`)}</p>
       </div>
       {analysis ? (

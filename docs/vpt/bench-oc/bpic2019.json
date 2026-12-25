@@ -3,6 +3,17 @@
  "dataset": "bpic2019",
  "file": "BPI_Challenge_2019.xes",
  "md5": "4eb909242351193a61e1c15b9c3cc814",
+ "expected": {
+  "rows": 1595923,
+  "events": 1595923,
+  "cases": 251734,
+  "activities": 42,
+  "resources": 627
+ },
+ "budget": {
+  "peak_mb": 1900,
+  "seconds": 600
+ },
  "mapping": {
   "case_id": [
    "case:concept:name"

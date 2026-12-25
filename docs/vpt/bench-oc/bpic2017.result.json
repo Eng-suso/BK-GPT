@@ -1543,7 +1543,7 @@
    }
   },
   "groups": {
-   "sha256": "3c13476d5641ca796c3b932f4621bccb91eaa0286a6cfa8e6bcfd82b9483845f",
+   "sha256": "506ec0c440dea7b62d91436833e9ebd9c843df94470a2f62931c30fe8ea721ff",
    "values": {
     "columns": [
      [
@@ -1691,40 +1691,10 @@
             "links": []
            },
            {
-            "kind": "sequence",
-            "times": 40296,
-            "name": "",
-            "children": [
-             {
-              "kind": "step",
-              "times": 33370,
-              "name": "A_Validating",
-              "children": [],
-              "links": []
-             },
-             {
-              "kind": "choice",
-              "times": 40296,
-              "name": "",
-              "children": [
-               {
-                "kind": "step",
-                "times": 19563,
-                "name": "A_Incomplete",
-                "children": [],
-                "links": []
-               },
-               {
-                "kind": "nothing",
-                "times": 20733,
-                "name": "",
-                "children": [],
-                "links": []
-               }
-              ],
-              "links": []
-             }
-            ],
+            "kind": "step",
+            "times": 31426,
+            "name": "A_Validating",
+            "children": [],
             "links": []
            },
            {
@@ -1812,9 +1782,9 @@
             8558
            ],
            [
-            2,
+            null,
             8,
-            4975
+            8176
            ],
            [
             5,
@@ -1850,9 +1820,13 @@
         "O_Returned",
         "W_Complete application",
         "A_Pending",
-        "… altri 7"
+        "… altri 6"
        ],
        "left_out": [
+        {
+         "activity": "A_Incomplete",
+         "cases": 13680
+        },
         {
          "activity": "W_Handle leads",
          "cases": 3493
@@ -1963,7 +1937,7 @@
           "name": "",
           "children": [
            {
-            "kind": "sequence",
+            "kind": "parallel",
             "times": 599,
             "name": "",
             "children": [
@@ -2135,7 +2109,7 @@
    }
   },
   "drawing": {
-   "sha256": "e59720e90123a5d3758d1830304a3abdb59c5279430c5a9fecc668fd0fbd7c7d",
+   "sha256": "786c8574f629810811db733ff5ccda39cd043dc3d108cdebeb1970ccdfe33045",
    "values": {
     "block": {
      "kind": "sequence",
@@ -2290,17 +2264,17 @@
            "children": [
             {
              "kind": "sequence",
-             "times": 44847,
+             "times": 42763,
              "name": "",
              "children": [
               {
                "kind": "choice",
-               "times": 44847,
+               "times": 42763,
                "name": "",
                "children": [
                 {
                  "kind": "step",
-                 "times": 21173,
+                 "times": 19089,
                  "name": "A_Incomplete",
                  "children": [],
                  "links": []
@@ -2317,7 +2291,7 @@
               },
               {
                "kind": "step",
-               "times": 37472,
+               "times": 35388,
                "name": "A_Validating",
                "children": [],
                "links": []
@@ -2439,7 +2413,7 @@
      ],
      "links": []
     },
-    "bpmn_sha256": "e1bdb2966f8572cf2b2d4d75d87bd53ecb34eaa4857196c982e7ffd043f10345",
+    "bpmn_sha256": "40f31b64adb9613175b731fdfe730870a5f29c4015b670bfec99e8d5c47de3cd",
     "conformance": {
      "fitness": 0.9688768813,
      "precision": {
@@ -2471,6 +2445,9 @@
      },
      "cases": 31509,
      "fitting_cases": 12827,
+     "only_unmodeled_cases": 2252,
+     "events": 475306,
+     "unmodeled_events": 8936,
      "variants": [
       {
        "activities": [
@@ -2916,9 +2893,7 @@
       }
      ],
      "unobserved_elements": [],
-     "excluded_variants": 0,
-     "excluded_cases": 0,
-     "warnings": []
+     "…": 3
     },
     "corrections": {
      "exact": true,
@@ -3100,28 +3075,41 @@
    }
   }
  },
+ "file": {
+  "bytes": 578941403,
+  "sha256": "d653a36d36fac668638d65c90b803670bab6e599aa23e3f7dd4f0d5d0b216b1c",
+  "stored_bytes": 34675493
+ },
+ "content": {
+  "rows": 1202267,
+  "events": 475306,
+  "cases": 31509,
+  "activities": 24,
+  "resources": 144
+ },
  "run": {
-  "commit": "d5a148bc56fd3e5f792e2d7cc254ed9f73cdccd3",
-  "engine_changes": false,
-  "ran_at": "2026-12-25T10:19:14+00:00",
+  "commit": "154cfe59b73d273cdc8de5fc614c262d9a9e209c",
+  "engine_changes": true,
+  "ran_at": "2026-12-25T09:58:59+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 5644,
+  "peak_mb": 1212,
   "seconds": {
-   "read": 45.68,
-   "map": 14.08,
+   "compress": 2.91,
+   "read": 16.37,
+   "map": 14.31,
    "mapping": 0.0,
-   "kpi": 7.81,
-   "comparisons": 4.74,
-   "timings": 1.16,
-   "diagnostics": 11.96,
-   "documents": 3.23,
-   "rules": 2.23,
-   "codes": 4.55,
-   "groups": 13.17,
-   "drawing": 28.98
+   "kpi": 5.34,
+   "comparisons": 3.26,
+   "timings": 0.99,
+   "diagnostics": 7.85,
+   "documents": 2.93,
+   "rules": 2.72,
+   "codes": 1.19,
+   "groups": 9.0,
+   "drawing": 24.35
   }
  }
 }

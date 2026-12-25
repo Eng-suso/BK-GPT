@@ -77,6 +77,13 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
               total: formatCount(result.cases, lang),
               share: formatPercent(result.fitting_share),
             })}</span>
+            {result.only_unmodeled_cases > 0 && (
+              <span>{t("simulation.eventLog.conformance.onlyUnmodeled", {
+                count: result.only_unmodeled_cases,
+                value: formatCount(result.only_unmodeled_cases, lang),
+                share: formatPercent(result.only_unmodeled_cases / result.cases),
+              })}</span>
+            )}
           </div>
 
           <div className="sim-eventlog-head sim-gap-head">
@@ -178,6 +185,13 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
                 <div><dt>{t("simulation.eventLog.conformance.excluded")}</dt><dd>{formatCount(result.excluded_cases, lang)}</dd></div>
               )}
             </dl>
+            {result.unmodeled_events > 0 && (
+              <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.fitnessScope", {
+                value: formatCount(result.unmodeled_events, lang),
+                total: formatCount(result.events, lang),
+                share: formatPercent(result.unmodeled_events / result.events),
+              })}</p>
+            )}
             <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.limits")}</p>
             {result.warnings.length > 0 && (
               <ul className="sim-eventlog-hint">

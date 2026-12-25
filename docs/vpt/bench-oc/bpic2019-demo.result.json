@@ -1,15 +1,28 @@
 {
  "answers": {
   "mapping": {
-   "sha256": "7e11add394dc6ec7a389976a2da466fe02a6733861d79aa7dbe34a5d44543f5e",
+   "sha256": "9d57524031149810601c06028f88666e302d1335f4f6fb7e6b088e791d7e8dc4",
    "values": {
     "case_attributes": "3427 casi",
     "quality": {
      "activities": 20,
      "cases": 3427,
-     "events": 19466,
-     "events_without_start": 19466,
+     "events": 19476,
+     "events_without_start": 19476,
      "issues": [
+      {
+       "code": "nobody",
+       "count": 3577,
+       "excludes_rows": false,
+       "message": "Eventi con un valore che indica l'assenza di una persona: tenuti, senza risorsa.",
+       "rows": [
+        3,
+        8,
+        13,
+        18,
+        24
+       ]
+      },
       {
        "code": "cut_at_end",
        "count": 43,
@@ -24,10 +37,10 @@
        ]
       },
       {
-       "code": "duplicate_event",
+       "code": "kept_identical",
        "count": 10,
-       "excludes_rows": true,
-       "message": "Righe uguali in ogni colonna: tenuta una sola.",
+       "excludes_rows": false,
+       "message": "Righe uguali in ogni colonna: tenute tutte.",
        "rows": [
         2861,
         2898,
@@ -39,7 +52,7 @@
      ],
      "period_end": "2019-01-17T13:40:00+00:00",
      "period_start": "2018-01-02T11:02:00+00:00",
-     "resources": 84,
+     "resources": 83,
      "rows_read": 19476,
      "usual_end": "2019-01-17T13:40:00+00:00",
      "usual_start": "2018-01-02T11:02:00+00:00"
@@ -47,7 +60,7 @@
    }
   },
   "kpi": {
-   "sha256": "1847815e1010d140ffd74704fb566b90f1c3e34f256cb9e996c618797841f143",
+   "sha256": "a29b980a098f494da6b430ea1ff3e03707fd1db9ae681f7b6cc344e78363cef6",
    "values": {
     "bottleneck": null,
     "byActivity": [
@@ -80,7 +93,7 @@
      {
       "avgCost": 0.0,
       "casesAffectedPct": null,
-      "count": 3510,
+      "count": 3511,
       "cycleContributionPct": null,
       "el": null,
       "name": "Registra consegna",
@@ -106,7 +119,7 @@
      {
       "avgCost": 0.0,
       "casesAffectedPct": null,
-      "count": 3431,
+      "count": 3437,
       "cycleContributionPct": null,
       "el": null,
       "name": "Paga fattura",
@@ -184,7 +197,7 @@
      {
       "avgCost": 0.0,
       "casesAffectedPct": null,
-      "count": 460,
+      "count": 462,
       "cycleContributionPct": null,
       "el": null,
       "name": "Modifica quantità",
@@ -197,7 +210,7 @@
      {
       "avgCost": 0.0,
       "casesAffectedPct": null,
-      "count": 108,
+      "count": 109,
       "cycleContributionPct": null,
       "el": null,
       "name": "Modifica indicatore di consegna",
@@ -212,9 +225,9 @@
     "byResource": [],
     "casesCompleted": 3427,
     "cost": {
-     "eventsWithCost": 19466,
-     "perCase": 7765.310476,
-     "total": 26611719.0
+     "eventsWithCost": 19476,
+     "perCase": 7769.650715,
+     "total": 26626593.0
     },
     "cycle": {
      "avg": 8069279.807,
@@ -232,7 +245,7 @@
    }
   },
   "comparisons": {
-   "sha256": "ad16e91c3d5e25c27f46ba27f12c5bbae3f479954ddb603fefa644dbf173ba5f",
+   "sha256": "a2dde8082f45ef5ca52407edff92977ba973e63d840805ceedf8a66a609b9da3",
    "values": {
     "cases": 3427,
     "concluded": 3278,
@@ -290,7 +303,7 @@
      {
       "activity": "Registra consegna",
       "cases": 150,
-      "extra": 164
+      "extra": 165
      },
      {
       "activity": "Il fornitore emette fattura",
@@ -299,13 +312,13 @@
      },
      {
       "activity": "Paga fattura",
-      "cases": 120,
-      "extra": 153
+      "cases": 126,
+      "extra": 159
      },
      {
       "activity": "Modifica quantità",
       "cases": 61,
-      "extra": 66
+      "extra": 68
      },
      {
       "activity": "Sblocca pagamento",
@@ -319,8 +332,8 @@
      },
      {
       "activity": "Modifica indicatore di consegna",
-      "cases": 9,
-      "extra": 11
+      "cases": 10,
+      "extra": 12
      },
      {
       "activity": "Modifica prezzo",
@@ -903,7 +916,7 @@
    }
   },
   "diagnostics": {
-   "sha256": "6e5520d16319e1f48761ed2c70b0a43252231804fbd49559ce912d4d0ccf7a41",
+   "sha256": "9332809688ed4b28d5f9f9487a053ea37ba9e26ceb66c8d2c43bc66fc184db26",
    "values": {
     "cases": 3427,
     "concluded": 3278,
@@ -940,20 +953,20 @@
      },
      {
       "activity": "Registra consegna",
-      "executions": 3510,
+      "executions": 3511,
       "distinct": 2030,
       "day_only": false,
       "batches": 378,
-      "batched_share": 0.5988603989,
+      "batched_share": 0.598689832,
       "batch_size": 4.0,
       "batch_every": 15600.0,
       "weekdays": [
-       0.1803418803,
-       0.2131054131,
-       0.2299145299,
-       0.1746438746,
-       0.2005698006,
-       0.001424501425,
+       0.1802905155,
+       0.2133295357,
+       0.2298490459,
+       0.1745941327,
+       0.2005126745,
+       0.001424095699,
        0.0
       ]
      },
@@ -978,19 +991,19 @@
      },
      {
       "activity": "Paga fattura",
-      "executions": 3431,
+      "executions": 3437,
       "distinct": 1183,
       "day_only": false,
       "batches": 95,
-      "batched_share": 0.9842611484,
+      "batched_share": 0.9842886238,
       "batch_size": 20,
       "batch_every": 9000.0,
       "weekdays": [
-       0.001457301078,
-       0.004663363451,
-       0.05217137861,
-       0.7490527543,
-       0.1926552026,
+       0.001454757056,
+       0.004655222578,
+       0.05208030259,
+       0.749490835,
+       0.1923188827,
        0.0,
        0.0
       ]
@@ -1035,20 +1048,20 @@
      },
      {
       "activity": "Modifica quantità",
-      "executions": 460,
+      "executions": 462,
       "distinct": 346,
       "day_only": false,
       "batches": 18,
-      "batched_share": 0.247826087,
+      "batched_share": 0.2467532468,
       "batch_size": 3.5,
       "batch_every": 2940.0,
       "weekdays": [
-       0.1260869565,
-       0.1717391304,
-       0.2913043478,
-       0.2434782609,
-       0.1630434783,
-       0.004347826087,
+       0.1255411255,
+       0.170995671,
+       0.2922077922,
+       0.2424242424,
+       0.1645021645,
+       0.004329004329,
        0.0
       ]
      },
@@ -1092,19 +1105,19 @@
      },
      {
       "activity": "Modifica indicatore di consegna",
-      "executions": 108,
+      "executions": 109,
       "distinct": 98,
       "day_only": false,
       "batches": 3,
-      "batched_share": 0.08333333333,
+      "batched_share": 0.08256880734,
       "batch_size": 3,
       "batch_every": 60.0,
       "weekdays": [
-       0.1296296296,
-       0.1851851852,
-       0.3333333333,
-       0.1388888889,
-       0.212962963,
+       0.128440367,
+       0.1834862385,
+       0.3302752294,
+       0.1467889908,
+       0.2110091743,
        0.0,
        0.0
       ]
@@ -1180,10 +1193,10 @@
      {
       "kind": "repeated",
       "activity": "Paga fattura",
-      "cases": 71,
-      "share": 0.02165954851,
-      "extra": 2296447.183,
-      "impact": 163047750.0,
+      "cases": 77,
+      "share": 0.02348993289,
+      "extra": 2230246.364,
+      "impact": 171728970.0,
       "segments": 2
      },
      {
@@ -1263,7 +1276,7 @@
    }
   },
   "documents": {
-   "sha256": "fbce6208dc5c9c3d1be1f848ca177ed0f438c117b2b54f0088e2e026b36430f2",
+   "sha256": "c9ddc7ae44e331d27c5abcd8a74b9beab561235fe2dafa197b350b52785b13f1",
    "values": {
     "cases": 3427,
     "steps": [
@@ -1285,7 +1298,7 @@
      {
       "step": "Registra consegna",
       "cancelled_by": "Annulla consegna",
-      "recorded": 3510,
+      "recorded": 3511,
       "cancelled": 3,
       "stray_cancellations": 3
      },
@@ -1299,7 +1312,7 @@
      {
       "step": "Paga fattura",
       "cancelled_by": null,
-      "recorded": 3431,
+      "recorded": 3437,
       "cancelled": 0,
       "stray_cancellations": 0
      }
@@ -1308,7 +1321,7 @@
      {
       "first": "Registra consegna",
       "second": "Registra fattura",
-      "firsts": 3507,
+      "firsts": 3508,
       "seconds": 3465,
       "outcomes": [
        {
@@ -1326,7 +1339,7 @@
        {
         "outcome": "more_first",
         "cases": 27,
-        "firsts": 59,
+        "firsts": 60,
         "seconds": 31
        },
        {
@@ -1363,7 +1376,7 @@
       "first": "Registra fattura",
       "second": "Paga fattura",
       "firsts": 3465,
-      "seconds": 3431,
+      "seconds": 3437,
       "outcomes": [
        {
         "outcome": "only",
@@ -1373,15 +1386,15 @@
        },
        {
         "outcome": "order",
-        "cases": 57,
-        "firsts": 114,
-        "seconds": 114
+        "cases": 63,
+        "firsts": 126,
+        "seconds": 126
        },
        {
         "outcome": "more_first",
-        "cases": 77,
-        "firsts": 164,
-        "seconds": 82
+        "cases": 71,
+        "firsts": 152,
+        "seconds": 76
        },
        {
         "outcome": "more_second",
@@ -1409,10 +1422,10 @@
        }
       ],
       "wait": {
-       "cases": 3193,
-       "typical": 3542400.0,
-       "average": 3623185.857,
-       "p90": 6654924.0
+       "cases": 3205,
+       "typical": 3555480.0,
+       "average": 3628273.404,
+       "p90": 6654300.0
       },
       "early": 3,
       "early_cases": 3,
@@ -1838,7 +1851,7 @@
    }
   },
   "groups": {
-   "sha256": "a1e3646685305ab91329d8b947e3400f0f3ad8e614eb409cb1afaaa80fdec271",
+   "sha256": "82962d548d20ab02cc14c31293c8fdd6d69017456359f1e0b9dd60125ec02c13",
    "values": {
     "columns": [
      [
@@ -1858,7 +1871,7 @@
      {
       "value": "Labels",
       "cases": 2126,
-      "events": 11859,
+      "events": 11866,
       "sketch": {
        "block": {
         "kind": "sequence",
@@ -1938,14 +1951,14 @@
                 "children": [
                  {
                   "kind": "step",
-                  "times": 194,
+                  "times": 195,
                   "name": "Modifica quantità",
                   "children": [],
                   "links": []
                  },
                  {
                   "kind": "nothing",
-                  "times": 19,
+                  "times": 20,
                   "name": "",
                   "children": [],
                   "links": []
@@ -2095,7 +2108,7 @@
      {
       "value": "Metal Containers & Lids < 30L",
       "cases": 641,
-      "events": 3675,
+      "events": 3676,
       "sketch": {
        "block": {
         "kind": "sequence",
@@ -2430,7 +2443,7 @@
      {
       "value": "Packaging - Other",
       "cases": 205,
-      "events": 1203,
+      "events": 1205,
       "sketch": {
        "block": {
         "kind": "sequence",
@@ -2485,14 +2498,14 @@
             "children": [
              {
               "kind": "step",
-              "times": 31,
+              "times": 32,
               "name": "Modifica quantità",
               "children": [],
               "links": []
              },
              {
               "kind": "nothing",
-              "times": 6,
+              "times": 7,
               "name": "",
               "children": [],
               "links": []
@@ -2847,7 +2860,7 @@
    }
   },
   "drawing": {
-   "sha256": "8aad96d1ba87be73d67bb9b9273a46321f1e60cd611ed30640cf288f1d29d81b",
+   "sha256": "58ba9dc0217ad4d4188802b916dd269fbc59a1fd590d94dee9757b50e79c4162",
    "values": {
     "block": {
      "kind": "sequence",
@@ -3028,7 +3041,7 @@
     },
     "bpmn_sha256": "1b2060c68b7a44b70172fa8bc9d6517df9d808b6e9f9c2a828e6ed19acb1a63f",
     "conformance": {
-     "fitness": 0.9914078563,
+     "fitness": 0.9913752254,
      "precision": {
       "allowed": 34694,
       "unused": 50,
@@ -3036,6 +3049,9 @@
      },
      "cases": 3427,
      "fitting_cases": 2879,
+     "only_unmodeled_cases": 57,
+     "events": 19476,
+     "unmodeled_events": 386,
      "variants": [
       {
        "activities": [
@@ -3265,7 +3281,7 @@
        "waiting": [],
        "unmodeled": []
       },
-      "… altri 288"
+      "… altri 290"
      ],
      "deviations": [
       {
@@ -3297,15 +3313,15 @@
        "cases_affected": 119
       },
       {
-       "element_id": "Parallelo_31",
-       "name": "Parallelo_31",
-       "executed_out_of_order": 0,
-       "left_waiting": 117,
-       "cases_affected": 117
-      },
-      {
        "element_id": "Scelta_15",
        "name": "Scelta_15",
+       "executed_out_of_order": 0,
+       "left_waiting": 118,
+       "cases_affected": 118
+      },
+      {
+       "element_id": "Parallelo_31",
+       "name": "Parallelo_31",
        "executed_out_of_order": 0,
        "left_waiting": 117,
        "cases_affected": 117
@@ -3383,9 +3399,7 @@
       }
      ],
      "unobserved_elements": [],
-     "excluded_variants": 0,
-     "excluded_cases": 0,
-     "warnings": []
+     "…": 3
     },
     "corrections": {
      "exact": true,
@@ -3565,28 +3579,41 @@
    }
   }
  },
+ "file": {
+  "bytes": 2346164,
+  "sha256": "c18f607821412947384427f662123831a6c0cf40f00f94eb963d79359869904a",
+  "stored_bytes": 166609
+ },
+ "content": {
+  "rows": 19476,
+  "events": 19476,
+  "cases": 3427,
+  "activities": 20,
+  "resources": 83
+ },
  "run": {
-  "commit": "1bf455a32873ea36297ecaa47b386f68f7eb26b0",
+  "commit": "cd00faa32a06141ed8c5135223b44dd20ad82342",
   "engine_changes": true,
-  "ran_at": "2026-12-25T10:36:12+00:00",
+  "ran_at": "2026-12-25T09:25:39+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 223,
+  "peak_mb": 227,
   "seconds": {
-   "read": 0.04,
-   "map": 0.14,
+   "compress": 0.01,
+   "read": 0.05,
+   "map": 0.17,
    "mapping": 0.0,
-   "kpi": 0.06,
+   "kpi": 0.08,
    "comparisons": 0.06,
    "timings": 0.03,
-   "diagnostics": 0.11,
-   "documents": 0.28,
-   "rules": 0.09,
-   "codes": 0.03,
-   "groups": 0.53,
-   "drawing": 0.68
+   "diagnostics": 0.12,
+   "documents": 0.3,
+   "rules": 0.11,
+   "codes": 0.04,
+   "groups": 0.96,
+   "drawing": 0.77
   }
  }
 }

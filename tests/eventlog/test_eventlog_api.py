@@ -44,6 +44,7 @@ BPMN = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 MAPPING = {
+    "keep_identical": False,
     "case_id": ["Ordine", "Riga"],
     "activity": ["Attivita"],
     "start": "Inizio",

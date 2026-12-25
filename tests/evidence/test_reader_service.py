@@ -49,8 +49,8 @@ def test_the_service_answers_like_the_local_reader(service: str) -> None:
     log = "attività;note\n1;è \"così\"\n2;\n".encode()
     options = {"filename": "log à.csv", "delimiter": None}
     here = list(confined._values(confined.read_here("event_log", log, options)))
-    header, rows = here  # gli eventi arrivano a blocchi
-    assert header["header"] == ["attività", "note"] and rows == [["1", 'è "così"'], ["2", ""]]
+    about, rows, last = here  # gli eventi arrivano a blocchi, e le colonne quando sono finiti
+    assert about["format"] == "csv" and last["header"] == ["attività", "note"] and rows == [["1", 'è "così"'], ["2", ""]]
     assert list(confined.read("event_log", log, **options)) == here
 
 
@@ -76,7 +76,7 @@ def test_the_turn_is_free_again_after_a_refusal(service: str) -> None:
 def test_an_oversized_body_and_an_unknown_task_are_refused(
     service: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(reader_service, "MAX_PAYLOAD_BYTES", 10)
+    monkeypatch.setattr(confined, "ANSWER_BYTES", 10)
     assert httpx.post(f"{service}/read/check", content=b"x" * 11).status_code == 413
     assert httpx.post(f"{service}/read/altro", content=b"x").status_code == 422
 
@@ -135,5 +135,5 @@ def test_a_large_event_log_passes_through_the_service(service: str) -> None:
 
     row = b"caso-1;Registra fattura;2026-01-05T10:00:00;Anna;nota lunga quanto basta a pesare\n"
     payload = b"caso;passo;quando;chi;nota\n" + row * (confined.ANSWER_BYTES // len(row) + 1)
-    assert len(payload) > reader_service.MAX_PAYLOAD_BYTES
+    assert len(payload) > confined.ANSWER_BYTES
     assert len(read_uploaded_table("log.csv", payload).rows) == payload.count(b"\n") - 1
