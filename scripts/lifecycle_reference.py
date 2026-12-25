@@ -198,12 +198,13 @@ def _log(paths: list[list[str]]) -> Any:
     ])
 
 
-def types(data: dict[str, Any]) -> None:
+def types(data: dict[str, Any], only: list[str], size: int) -> None:
     import pm4py
     from pm4py.algo.conformance.alignments.petri_net import algorithm as alignments
     from pm4py.algo.evaluation.precision import algorithm as precision
 
-    for name, one in data["types"].items():
+    for name in only or data["types"]:
+        one = data["types"][name]
         paths = list(one["paths"].values())
         whole = _log(paths)
         nets = {
@@ -218,7 +219,7 @@ def types(data: dict[str, Any]) -> None:
             one["scores"] = None
             print(f"{name}: {one['too_long']} oggetti su {len(paths)} con più di {LONGEST} passi: non si allineano", flush=True)
             continue
-        picked = sorted(random.Random(0).sample(range(len(short)), min(SAMPLE, len(short))))
+        picked = sorted(random.Random(0).sample(range(len(short)), min(size, len(short))))
         sample = [short[at] for at in picked]
         # Lo stesso percorso si allinea una volta.
         fits: dict[str, dict[tuple[str, ...], float | None]] = {}
@@ -355,6 +356,9 @@ def main() -> int:
     exporting.add_argument("target", type=Path)
     for name in ("graph", "types", "whole"):
         commands.add_parser(name).add_argument("source", type=Path)
+    single = commands.choices["types"]
+    single.add_argument("--only", nargs="+", default=[], help="i tipi da misurare; vuoto = tutti")
+    single.add_argument("--sample", type=int, default=SAMPLE, help="oggetti per tipo: meno dove i percorsi sono lunghi e tutti diversi")
     joined = commands.choices["whole"]
     joined.add_argument("--only", nargs="+", required=True)
     joined.add_argument("--window", type=int, default=WINDOW)
@@ -371,7 +375,7 @@ def main() -> int:
         data["graph"] = graph(data)
         print(json.dumps(data["graph"], ensure_ascii=False)[:2000])
     elif args.command == "types":
-        types(data)
+        types(data, args.only, args.sample)
     else:
         data["whole"] = {}
         for method in ("delir", "inductive", "inductive_rare"):
