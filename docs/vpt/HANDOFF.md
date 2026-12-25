@@ -61,6 +61,18 @@ Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `
 - **Dove si perde**: 2022_1100014 (80), 2016_10, 2017_5/_8/_10 (89), 2025_12011100 (92), 2022_1110111, 2019_10 (93), 2019_9, 2016_6 (94-95).
 - **Tempo**: 4,4 s di media, **sopra i 4**: `31698ba4` faceva 3,8 e i ritocchi ne aggiungono 0,6. 31 log su 71 superano i 4 s, il più lento 11,6 (2025_01001110).
   La macchina di prova oscilla del 30-40% fra una prova e l'altra: confrontare solo con prove alternate.
+- **Scartato** (2026-12-25): limitare anche i ritocchi che stringono il disegno. Un log in meno su A, uno in meno su B, e 2022_1100014 non migliora.
+- **1:1, 1:n, n:1, n:m** (Sohayb, 2026-12-25: la qualità deve valere in tutti e quattro). Il PDC ha un identificativo solo per caso e misura l'1:1.
+  Banco con verità nota: `scripts/benchmark_relations.py`, ordini e fatture generati, il motore da solo. F sui semi 500-515 (12 semi prima, stesso esito):
+
+  | | 1:1 | 1:n | n:1 | n:m |
+  |---|---|---|---|---|
+  | Un caso = un ordine con tutte le sue fatture (oggi) | 100,0 | 93,1 | 99,7 | 93,3 |
+  | Un caso = una coppia ordine-fattura | 100,0 | 100,0 | 99,7 | 99,6 |
+
+  Oggi con più fatture per ordine sfugge circa una fattura irregolare su tre: i passi di fatture diverse si mescolano e sembrano ripetizioni.
+  Le coppie **non sono ancora nel prodotto**. Da fare: scegliere la colonna del secondo documento nella preparazione, contare ogni passo una volta sola
+  nei KPI (i passi dell'ordine compaiono in ogni coppia), provare su OCEL pubblici (VPT-07). Serve che il file dica di quale fattura è ogni evento.
 - Il voto usa disegno **e abitudini** (`habits.py`), non il solo disegno.
 - **BPI 2019 contro il vincitore, stesso metro** (`scripts/benchmark_bpic2019_winner.py`, tutti i casi, i suoi disegni trascritti dalle figure).
   Media armonica fra trace fitness e precision, vincitore / `main` / livello «equilibrato» nuovo:
