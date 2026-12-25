@@ -11,14 +11,18 @@ quello di produzione.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import perf_counter
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
+from scripts.kdb_pace import paced
 from tests.evals.kdb import corpus
 
 TITLE = "Processo descritto"
@@ -26,6 +30,9 @@ TIMEOUT = 1800
 # Come il consulente che ripreme «Genera BPMN». I tentativi si registrano: il
 # primo fallimento e' un fatto del prodotto anche quando il secondo riesce.
 ATTEMPTS = 3
+#: Secondi fra due richieste, su tutta la corsa, e dove si tiene il turno.
+GAP = float(os.getenv("DELIR_TEST_LLM_GAP_SECONDS", "0"))
+TURNS = Path(tempfile.gettempdir()) / "kdb-turno"
 
 
 def file_name(instance_id: str) -> str:
@@ -50,7 +57,8 @@ def run_one(instance_id: str, target: Path) -> None:
     started = perf_counter()
     with pytest.MonkeyPatch.context() as patch:
         live_llm.use_test_llm(patch)
-        with operation(OperationKind.EVAL, user_id=payer):
+        host = urlsplit(live_llm.TEST_LLM_BASE_URL).hostname or ""
+        with paced(host, TURNS, GAP) as pace, operation(OperationKind.EVAL, user_id=payer):
             failures = []
             for _ in range(ATTEMPTS):
                 done = run_product(case)
@@ -62,6 +70,7 @@ def run_one(instance_id: str, target: Path) -> None:
         "instance": instance_id,
         "model": live_llm.TEST_LLM_MODEL,
         "seconds": round(perf_counter() - started, 2),
+        "waited_seconds": round(pace.waited, 2),
         "status": result.status,
         "error": "" if result.ok else failures[-1],
         "failures": failures,

@@ -84,7 +84,7 @@ def kourani_jobs(args: argparse.Namespace) -> None:
 def kourani_report(args: argparse.Namespace) -> None:
     """I nostri numeri accanto a quelli pubblicati, processo per processo."""
     published = _kourani_scores(corpus.dataset_dir("kourani-llm-process-modeling"))
-    measured = {row["id"]: row for row in json.loads(args.file.read_text(encoding="utf-8"))}
+    measured = {row["id"]: row for row in map(json.loads, args.file.read_text(encoding="utf-8").splitlines())}
     open_ids = {item.id[-2:] for item in corpus.load("pmo") if item.domain == "kourani"}
 
     def mean(values: list[float]) -> float:
@@ -92,14 +92,18 @@ def kourani_report(args: argparse.Namespace) -> None:
 
     rows = []
     for model, scores in published.items():
-        ours = {number: measured[key]["f"] for number in scores if (key := f"{model}/{number}") in measured}
+        found = {number: measured[key]["f"] for number in scores if (key := f"{model}/{number}") in measured}
+        ours = {number: value for number, value in found.items() if value is not None}
         rows.append(
             {
                 "model": model,
                 "published": mean(list(scores.values())),
                 "published_open_splits": mean([scores[number] for number in sorted(open_ids)]),
                 "measured": mean(list(ours.values())) if ours else None,
+                # Sulle sole reti misurate: il confronto giusto con `measured`.
+                "published_same_nets": mean([scores[number] for number in ours]) if ours else None,
                 "nets": len(ours),
+                "over_limit": len(found) - len(ours),
                 "within_0.005": sum(abs(ours[number] - scores[number]) <= 0.005 for number in ours),
                 "per_process": {n: [round(scores[n], 4), round(ours[n], 4)] for n in ours if n in open_ids},
             }

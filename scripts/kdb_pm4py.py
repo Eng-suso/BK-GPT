@@ -9,7 +9,7 @@ PM4Py e' AGPL e non entra nel prodotto. DeliR esporta un file, PM4Py lo misura:
 `check-labels` riesegue in PM4Py le sequenze che `tests/evals/kdb/behaviour.py`
 ha etichettato valide o non valide, e conta i disaccordi.
 
-    ... python scripts/kdb_pm4py.py logs LAVORI.json RISULTATI.json
+    ... python scripts/kdb_pm4py.py logs LAVORI.json RISULTATI.jsonl
 
 `logs` e' il protocollo di Kourani et al. (2024): fitness e precision con gli
 allineamenti contro il log di verita', e la loro media armonica. Un lavoro e'
@@ -20,12 +20,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import resource
+import signal
 import sys
 import tempfile
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+#: Per rete, nel comando `logs`.
+SECONDS, MEMORY_BYTES = 180, 4 * 1024**3
 #: PM4Py non traduce i messaggi e le scelte sugli eventi, e approssima i join inclusivi.
 _UNSUPPORTED = {"inclusiveGateway", "complexGateway", "eventBasedGateway"}
 
@@ -95,17 +99,38 @@ def check_labels(source: Path) -> int:
     return 1 if wrong else 0
 
 
+class TooLong(BaseException):
+    """Fuori da `Exception`: i `except Exception` di PM4Py non devono inghiottirla."""
+
+
+def _limits() -> None:
+    resource.setrlimit(resource.RLIMIT_AS, (MEMORY_BYTES, MEMORY_BYTES))
+
+
+def _too_long(*_: object) -> None:
+    raise TooLong
+
+
 def _measure(job: dict) -> dict:
+    """Una rete contro il suo log. Oltre il limite non vale zero: non e' misurata, e si dice."""
     import pm4py
 
+    signal.signal(signal.SIGALRM, _too_long)
+    signal.alarm(SECONDS)
     try:
         net = _net(job)
         # I log pubblicati ripetono il prefisso «case:» nel nome del caso.
-        log = pm4py.read_xes(job["log"]).rename(columns={"case:case:concept:name": "case:concept:name"})
+        log = pm4py.read_xes(job["log"])
+        if "case:concept:name" not in log:
+            log = log.rename(columns={"case:case:concept:name": "case:concept:name"})
         fitness = pm4py.fitness_alignments(log, *net)["log_fitness"]
         precision = pm4py.precision_alignments(log, *net)
+    except (TooLong, MemoryError) as error:
+        return {"id": job["id"], "f": None, "error": f"oltre il limite: {type(error).__name__}"}
     except Exception as error:  # noqa: BLE001 - un modello che PM4Py non esegue vale zero, col perche'
         return {"id": job["id"], "fitness": 0.0, "precision": 0.0, "f": 0.0, "error": f"{type(error).__name__}: {error}"[:200]}
+    finally:
+        signal.alarm(0)
     total = fitness + precision
     return {
         "id": job["id"],
@@ -128,10 +153,17 @@ def main() -> int:
         return check_labels(args.source)
     if args.target is None:
         parser.error("logs vuole anche il file dei risultati")
-    with ProcessPoolExecutor() as pool:
-        rows = list(pool.map(_measure, json.loads(args.source.read_text(encoding="utf-8"))))
-    args.target.write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
-    print(f"{len(rows)} modelli, f medio {sum(row['f'] for row in rows) / len(rows):.4f}")
+    # Una riga per rete, appena c'e': una corsa interrotta riprende da li'.
+    done = [json.loads(line) for line in args.target.read_text(encoding="utf-8").splitlines()] if args.target.exists() else []
+    seen = {row["id"] for row in done}
+    waiting = [job for job in json.loads(args.source.read_text(encoding="utf-8")) if job["id"] not in seen]
+    with ProcessPoolExecutor(initializer=_limits) as pool, args.target.open("a", encoding="utf-8") as book:
+        for row in pool.map(_measure, waiting):
+            done.append(row)
+            book.write(json.dumps(row, ensure_ascii=False) + "\n")
+            book.flush()
+    measured = [row["f"] for row in done if row["f"] is not None]
+    print(f"{len(measured)} modelli misurati su {len(done)}, f medio {sum(measured) / max(1, len(measured)):.4f}")
     return 0
 
 
