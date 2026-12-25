@@ -498,7 +498,7 @@ checkpoint restano fuori: portano il tenant nella chiave (SEC-03).
   progetti e processi non hanno una data di creazione che smentisca un id riusato. Nessuna migrazione puo'
   dimostrarlo: query da rileggere a mano in `docs/deployment-and-tenancy.md` (B7).
 - Ripristino dei backup: in CI si saltava in silenzio (`postgresql-client-16` non trovato). Ora il job si ferma.
-- `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`.
+- `E2E login Supabase`: porta 54322 occupata sul runner. Porte riservate con `ip_local_reserved_ports`, dal 2026-12-25 al primo passo del job.
 Ancora chiesto dalla review: le prove sulla VM (SEC-19, 20, 22, 23, 24).
 
 **Prova con due account (2026-12-23), su `main` (PR #285).** Tre livelli:

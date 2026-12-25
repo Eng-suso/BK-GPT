@@ -405,6 +405,12 @@ jobs:
       WORKERS_IN_PROCESS: "false"
 
     steps:
+      # Le porte di Supabase (54320-54329) stanno fra quelle che Linux da' alle
+      # connessioni in uscita. Si riservano prima di scaricare qualunque cosa: una
+      # porta gia' presa da una connessione aperta resta presa, e lo stack non parte.
+      - name: Reserve the Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -462,12 +468,8 @@ jobs:
           docker compose -f ops/docker-compose.yml up -d --wait --wait-timeout 240 postgres
 
       # Chiave ES256 generata qui e buttata con il runner: mai una chiave fissa.
-      # Le sue porte (54320-54329) stanno fra quelle che Linux da' alle connessioni
-      # in uscita: senza riservarle, a volte una e' gia' occupata e lo stack non parte.
       - name: Start local Supabase (auth only)
-        run: |
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-          npm run supabase:start
+        run: npm run supabase:start
 
       - name: Seed the workspace
         run: npm run seed:e2e
