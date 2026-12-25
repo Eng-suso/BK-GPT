@@ -1487,6 +1487,48 @@
         "BENCH-PDC: tempi e memoria fino a milioni di eventi"
       ],
       "collection": "discovery"
+    },
+    {
+      "id": "sevilla-shp",
+      "title": "SHP, log reale degli esperimenti di Márquez-Chamorro et al. (IEEE Access 2020)",
+      "mode": "fetch",
+      "license": "CC-BY-4.0",
+      "kind": "dataset",
+      "source": "https://doi.org/10.5281/zenodo.5939568",
+      "files": [
+        {
+          "file": "shp.csv",
+          "url": "https://zenodo.org/api/records/5939568/files/shp.csv/content",
+          "md5": "688059b73c8a594acdbabe77453a322e",
+          "bytes": 99547960
+        }
+      ],
+      "extract": false,
+      "use": [
+        "PROTO-03 log holdout: si apre solo per la valutazione finale"
+      ],
+      "collection": "holdout"
+    },
+    {
+      "id": "sevilla-techmaster",
+      "title": "Techmaster, log reale degli esperimenti di Márquez-Chamorro et al. (IEEE Access 2020)",
+      "mode": "fetch",
+      "license": "CC-BY-4.0",
+      "kind": "dataset",
+      "source": "https://doi.org/10.5281/zenodo.4284349",
+      "files": [
+        {
+          "file": "techmaster.csv",
+          "url": "https://zenodo.org/api/records/4284349/files/techmaster.csv/content",
+          "md5": "1111578793e6808df5264264a28dbc2b",
+          "bytes": 9327255
+        }
+      ],
+      "extract": false,
+      "use": [
+        "PROTO-03 log holdout: si apre solo per la valutazione finale"
+      ],
+      "collection": "holdout"
     }
   ]
 }

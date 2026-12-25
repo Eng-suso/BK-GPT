@@ -438,7 +438,7 @@
    "ground_truth": "no",
    "split": "sealed",
    "used_in_development": true,
-   "note": "APERTO PER ERRORE il 2026-12-24 (access_log.jsonl): per la discovery non è più una prova cieca. Resta chiuso. I comuni 2-5 sono la stessa famiglia e non si scaricano."
+   "note": "APERTO PER ERRORE il 2026-12-24 (access_log.jsonl): per la discovery non è più una prova cieca. Resta chiuso, sostituito da sevilla-shp e sevilla-techmaster. I comuni 2-5 sono la stessa famiglia e non si scaricano."
   },
   {
    "id": "road-traffic-fines",
@@ -449,7 +449,7 @@
    "ground_truth": "no",
    "split": "sealed",
    "used_in_development": true,
-   "note": "APERTO PER ERRORE il 2026-12-24 e il 2026-12-25 (access_log.jsonl): per la discovery non è più una prova cieca. Resta chiuso."
+   "note": "APERTO PER ERRORE il 2026-12-24 e il 2026-12-25 (access_log.jsonl): per la discovery non è più una prova cieca. Resta chiuso, sostituito da sevilla-shp e sevilla-techmaster."
   },
   {
    "id": "discovery-review-benchmark",
@@ -578,6 +578,28 @@
    "ground_truth": "no",
    "split": "final",
    "used_in_development": false
+  },
+  {
+   "id": "sevilla-shp",
+   "group": "B",
+   "family": "sevilla-shp",
+   "origin": "real",
+   "format": "CSV",
+   "ground_truth": "no",
+   "split": "sealed",
+   "used_in_development": false,
+   "note": "Sostituto di un log aperto per errore. Letta solo la riga di intestazione. Può contenere nomi di utenti: non copiarne righe."
+  },
+  {
+   "id": "sevilla-techmaster",
+   "group": "B",
+   "family": "sevilla-techmaster",
+   "origin": "real",
+   "format": "CSV",
+   "ground_truth": "no",
+   "split": "sealed",
+   "used_in_development": false,
+   "note": "Sostituto di un log aperto per errore. Letta solo la riga di intestazione. Può contenere nomi di utenti: non copiarne righe."
   }
  ]
 }

@@ -32,8 +32,8 @@ un altro può rifare. Regole del voto e delle prove cieche: [`PROTOCOL.md`](./PR
   un motivo scritto, che finisce in [`access_log.jsonl`](../../datasets/access_log.jsonl).
 - Limite: il blocco ferma gli errori, non chi vuole aggirarlo. Chi sviluppa e chi valuta oggi sono la stessa sessione; per R9 serve un valutatore separato.
 - **Due log chiusi sono stati aperti per errore** il 2026-12-24 e 25 durante lo sviluppo: BPI 2015 Municipality 1 e Road Traffic Fines, sigillati per
-  la simulazione (`PROTOCOL.md` §§ 2 e 10). Lette solo le sequenze di attività, non orari o risorse. Per la discovery non sono più prove cieche. Per la
-  simulazione restano nel lucchetto: se tenerli lo decide Sohayb.
+  la simulazione (`PROTOCOL.md` §§ 2 e 10). Lette solo le sequenze di attività, non orari o risorse. Non sono più
+  prove cieche: li sostituiscono SHP e Techmaster (`PROTOCOL.md` § 15).
 - La raccolta di *Review and Benchmark* contiene copie filtrate di quei due log: resta chiusa. Per confrontarsi con i suoi numeri servono i soli log non chiusi.
 - Tutto ciò che è stato scelto finora viene dal PDC e dai semi 0–8999: 98 lì non prova che valga altrove.
 
