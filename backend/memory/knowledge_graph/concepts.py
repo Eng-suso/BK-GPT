@@ -22,12 +22,15 @@ from backend.memory.knowledge_graph import canonical
 from backend.memory.provenance import SUPPORTING_STATUSES
 from backend.memory.scope import ScopeIds
 
+#: Nell'ordine in cui le frasi stanno nella fonte: quella dopo spesso si capisce da quella prima.
+_IN_ORDER = "ORDER BY c.created_at, e.ordinal, c.id"
+
 logger = logging.getLogger(__name__)
 
 #: Le affermazioni delle fonti: non le deduzioni dell'analisi, non i «non lo so», non le scelte del consulente.
 _SAID = (
-    "FROM kg_claim WHERE consultant_id = :c AND client_id = :cl AND (project_id = :p OR project_id IS NULL) "
-    "AND status = 'active' AND created_by = 'agent' AND epistemic_status = ANY(:said) "
+    "FROM kg_claim c LEFT JOIN kg_evidence e ON e.id = c.evidence_id WHERE c.consultant_id = :c AND c.client_id = :cl AND (c.project_id = :p OR c.project_id IS NULL) "
+    "AND c.status = 'active' AND c.created_by = 'agent' AND c.epistemic_status = ANY(:said) "
 )
 
 
@@ -50,10 +53,10 @@ def _scope(ids: ScopeIds) -> dict[str, object]:
 def load(ids: ScopeIds) -> Knowledge:
     with canonical_session(ids.consultant_id, ids.client_id) as session:
         said = session.execute(
-            text(f"SELECT id, statement, quote, quote_verified, source_name, attributed_to, concepts {_SAID}"
-                 "AND concepts <> '[]' ORDER BY created_at, id"), _scope(ids),
+            text(f"SELECT c.id, c.statement, c.quote, c.quote_verified, c.source_name, c.attributed_to, c.concepts {_SAID}"
+                 f"AND c.concepts <> '[]' {_IN_ORDER}"), _scope(ids),
         ).all()
-        unread = session.execute(text(f"SELECT count(*) {_SAID} AND concepts IS NULL"), _scope(ids)).scalar_one()
+        unread = session.execute(text(f"SELECT count(*) {_SAID} AND c.concepts IS NULL"), _scope(ids)).scalar_one()
         decisions = _decisions(session, ids)
     return Knowledge([_statement(row, _facts(row.concepts)) for row in said], decisions, unread)
 
@@ -61,8 +64,8 @@ def load(ids: ScopeIds) -> Knowledge:
 def unread(ids: ScopeIds, limit: int) -> list[Statement]:
     with canonical_session(ids.consultant_id, ids.client_id) as session:
         rows = session.execute(
-            text(f"SELECT id, statement, quote, quote_verified, source_name, attributed_to {_SAID} "
-                 "AND concepts IS NULL ORDER BY created_at, id LIMIT :n"), {**_scope(ids), "n": limit},
+            text(f"SELECT c.id, c.statement, c.quote, c.quote_verified, c.source_name, c.attributed_to {_SAID} "
+                 f"AND c.concepts IS NULL {_IN_ORDER} LIMIT :n"), {**_scope(ids), "n": limit},
         ).all()
     return [_statement(row, ()) for row in rows]
 

@@ -15,9 +15,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from backend.concepts.facts import Fact, Quantity, meaning
+from backend.concepts.facts import Fact, Quantity, meaning, spoken
 from backend.concepts.model import Statement
-from backend.eventlog.names import same_word, words
+from backend.eventlog.names import same_word
 
 logger = logging.getLogger(__name__)
 
@@ -121,11 +121,11 @@ def _grounded(item: _ModelFact, statement: Statement) -> Fact | None:
         )
     except ValidationError:
         return None
-    spoken = words(f"{statement.text} {statement.quote}")
+    heard = spoken(f"{statement.text} {statement.quote}")
 
     def said(name: str) -> float:
         wanted = meaning(name)
-        return sum(any(word == other or same_word(word, other) for other in spoken) for word in wanted) / len(wanted)
+        return sum(any(word == other or same_word(word, other) for other in heard) for word in wanted) / len(wanted)
 
     # Un'attivita' cambia forma («rende», «reso»): ne basta meta'. Gli altri nomi devono esserci per intero.
     if said(fact.object) < 1 or (fact.name and said(fact.name) < (0.5 if fact.kind == "activity" else 1)):

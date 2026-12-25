@@ -5,6 +5,7 @@ Un fatto non ha codici, date o conteggi: chi parla descrive come funziona, non c
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
@@ -81,9 +82,14 @@ class Fact(BaseModel):
                 return f"{about} nei dati si chiama «{name}»."
 
 
+def spoken(text: str) -> frozenset[str]:
+    """Parole e numeri di un testo: «Modulo 1» e «Modulo 2» sono due cose."""
+    return words(text) | frozenset(re.findall(r"\d+", text))
+
+
 def meaning(name: str) -> frozenset[str]:
     """Le parole che distinguono un nome: «gli ordini di acquisto» e «ordine acquisto» hanno le stesse."""
-    said = words(name)
+    said = spoken(name)
     return said - _LINKING_WORDS - CODE_WORDS or said
 
 
@@ -98,7 +104,7 @@ def same_name(one: str, other: str) -> bool:
 
 def _stem(word: str) -> str:
     """Senza la fine che cambia con il numero: ordine/ordini, pratica/pratiche, invoice/invoices, delivery/deliveries."""
-    if len(word) <= 3:
+    if len(word) <= 3 or word.isdigit():
         return word
     if word.endswith("ies"):
         return f"{word[:-3]}~"
