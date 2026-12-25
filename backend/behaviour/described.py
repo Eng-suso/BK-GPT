@@ -46,9 +46,11 @@ def described(plan: ProcessUnderstanding, sources: Sequence[dict], report: Prove
     """
     reader = _Reader(plan, sources, report)
     loops = tuple(Loop(tuple(loop.repeated_steps), loop.condition, loop.exit_condition) for loop in plan.loops)
+    # Cio' che si annulla si puo' rifare: fra i due si passa nei due versi.
+    redone = tuple(Loop((step.compensates_step_id, step.id), None, None) for step in plan.steps if step.compensates_step_id)
     return Behaviour(
         activities=tuple(reader.activities()),
-        relations=weighed(reader.relations(), loops),
+        relations=weighed(reader.relations(), (*loops, *redone)),
         traces=tuple(reader.traces()),
         loops=loops,
         exceptions=tuple(
@@ -111,7 +113,7 @@ class _Reader:
             )
         yield from self._arrows()
         for step in self.plan.steps:
-            if step.compensates_step_id:
+            if step.compensates_step_id in self._steps:
                 # Si annulla solo cio' che e' gia' successo.
                 yield self._relation(step.compensates_step_id, step.id, "precedes", self._passages[step.id])
         for decision in self.plan.decisions:
@@ -119,13 +121,20 @@ class _Reader:
 
     def _arrows(self) -> Iterator[Relation]:
         drawn: set[tuple[str, str]] = set()
+        # I rami di un parallelo partono tutti: il loro nome non e' una condizione.
+        cases = {
+            (decision.id, outcome.target_ref): outcome.condition or outcome.label
+            for decision in self.plan.decisions if decision.gateway_type != "parallel"
+            for outcome in decision.outcome_details
+        }
         for edge in self.plan.flow_edges:
             if edge.kind != "sequence" or edge.source_id == edge.target_id:
                 continue
             drawn.add((edge.source_id, edge.target_id))
             judged = self._judged.get(("flow", edge.id))
             yield self._relation(
-                edge.source_id, edge.target_id, "precedes", self._found(edge.source_evidence), edge.condition,
+                edge.source_id, edge.target_id, "precedes", self._found(edge.source_evidence),
+                edge.condition or cases.get((edge.source_id, edge.target_id)),
                 chosen=judged.consultant_decision if judged else None,
             )
         for decision in self.plan.decisions:
@@ -133,7 +142,8 @@ class _Reader:
                 if outcome.target_ref and outcome.target_ref != decision.id and (decision.id, outcome.target_ref) not in drawn:
                     drawn.add((decision.id, outcome.target_ref))
                     yield self._relation(
-                        decision.id, outcome.target_ref, "precedes", self._found(outcome.source_evidence), outcome.condition or outcome.label
+                        decision.id, outcome.target_ref, "precedes", self._found(outcome.source_evidence),
+                        cases.get((decision.id, outcome.target_ref)),
                     )
 
     def _branches(self, decision: ProcessDecision) -> Iterator[Relation]:

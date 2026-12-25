@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from backend.behaviour.evidence import Origin, Standing
+from backend.behaviour.evidence import STRENGTH, Origin, Standing
 from backend.concepts.facts import Quantity
 from backend.concepts.model import ConceptModel, Side
 from backend.eventlog.seen_objects import SeenObjects, SeenSide
@@ -65,9 +65,17 @@ def _seen(side: SeenSide) -> Quantity:
 
 
 def _standing(*sides: Side) -> Standing:
+    """Quanto e' sostenuto il piu' debole dei versi di cui qualcuno parla."""
     if any(side.disputed for side in sides):
         return "contradicted"
-    voices = {one.statement.source for side in sides for one in side.stated}
-    if len(voices) > 1 or any(side.decision for side in sides):
+    return min((_side_standing(side) for side in sides if side.stated or side.decision), key=STRENGTH.__getitem__, default="inferred")
+
+
+def _side_standing(side: Side) -> Standing:
+    if side.decision:
         return "confirmed"
-    return "declared" if voices else "inferred"
+    # Chi nomina il legame senza dire quanti non sostiene il numero detto da un altro.
+    voices = {
+        one.statement.source for one in side.stated if one.statement.quote_verified and (one.quantity or side.quantity is None)
+    }
+    return "confirmed" if len(voices) > 1 else "declared" if voices else "inferred"

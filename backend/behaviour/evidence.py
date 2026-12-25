@@ -20,7 +20,7 @@ Origin = Literal["described", "observed"]
 #: ``confirmed``: lo dicono due fonti, il consulente o i dati. ``contradicted``: una prova almeno pari, o il consulente, dice il contrario.
 #: Cio' che manca non e' una prova debole: sta in ``Gap``.
 Standing = Literal["contradicted", "inferred", "declared", "confirmed"]
-_STRENGTH: dict[Standing, int] = {"contradicted": 0, "inferred": 1, "declared": 2, "confirmed": 3}
+STRENGTH: dict[Standing, int] = {"contradicted": 0, "inferred": 1, "declared": 2, "confirmed": 3}
 
 UNKNOWN = ProcessFrequency()
 
@@ -153,7 +153,7 @@ def weighed(relations: Iterable[Relation], loops: Iterable[Loop] = ()) -> tuple[
 
     def denied(one: Relation, pair: frozenset[str]) -> bool:
         return any(
-            _STRENGTH[other.standing] >= _STRENGTH[one.standing] and _clash(one, other, looped=any(pair <= loop for loop in repeated))
+            STRENGTH[other.standing] >= STRENGTH[one.standing] and _clash(one, other, looped=any(pair <= loop for loop in repeated))
             for other in between[pair]
             if other is not one
         )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import pytest
 from pydantic import ValidationError
@@ -161,6 +162,34 @@ def test_undoing_a_step_comes_after_that_step():
     assert _one(_read(plan), "pagare", "stornare").kind == "precedes"
 
 
+def test_a_step_undone_and_done_again_is_not_a_contradiction():
+    plan = _plan(steps=[
+        {"id": "pagare", "label": "Pagare"}, {"id": "stornare", "label": "Stornare", "compensates_step_id": "pagare"}
+    ], decisions=[], flow_edges=[{"id": "f1", "source_id": "stornare", "target_id": "pagare", "label": "poi"}], main_success_path=[])
+    assert _read(plan).contradicted == ()
+
+
+def _with_a_return(gateway: str) -> ProcessUnderstanding:
+    """L'esito dice quando si torna indietro, la freccia no."""
+    plan = _plan(flow_edges=[
+        {"id": "f1", "source_id": "controllare", "target_id": "basta", "label": "poi"},
+        {"id": "f2", "source_id": "basta", "target_id": "controllare", "label": "poi"},
+    ])
+    plan.decisions[0].gateway_type = gateway
+    plan.decisions[0].outcome_details[1].target_ref = "controllare"
+    return plan
+
+
+def test_a_branch_that_goes_back_takes_its_case_from_the_outcome():
+    found = _read(_with_a_return("exclusive"))
+    assert _one(found, "basta", "controllare").condition == "No"
+    assert found.contradicted == ()
+
+
+def test_the_name_of_a_parallel_branch_is_not_a_condition():
+    assert _one(_read(_with_a_return("parallel")), "basta", "controllare").condition is None
+
+
 def _relation(source: str, target: str, kind, standing="declared", condition=None) -> Relation:
     return Relation(source, target, kind, "described", standing, condition)
 
@@ -217,7 +246,20 @@ def test_the_links_between_objects_come_from_the_object_model_with_who_supports_
     assert _links([one_way]) == [("consegna", "ordine", None, "declared")]
     assert _links([one_way, back]) == [("consegna", "ordine", "N:1", "declared")]
     assert _links([one_way, back], [one_way, back]) == [("consegna", "ordine", "N:1", "confirmed")]
-    assert _links([one_way, back], decisions=[chosen(1, one_way)]) == [("consegna", "ordine", "N:1", "confirmed")]
+    assert _links([one_way, back], decisions=[chosen(1, one_way)]) == [("consegna", "ordine", "N:1", "declared")]
+    assert _links([one_way, back], decisions=[chosen(1, one_way), chosen(2, back)]) == [("consegna", "ordine", "N:1", "confirmed")]
+
+
+def test_a_ratio_is_as_strong_as_its_weaker_direction():
+    one_way, back = link("ordine", "consegna", "many"), link("consegna", "ordine", "one")
+    assert _links([one_way], [back])[0][2:] == ("N:1", "declared")
+    # Chi nomina il legame senza dire quanti non conferma il numero.
+    assert _links([one_way], [link("ordine", "consegna")])[0][3] == "declared"
+
+
+def test_a_quote_that_is_not_in_the_source_supports_no_link():
+    unseen = [replace(said(n, "x", link("ordine", "consegna", "many")), quote_verified=False) for n in range(2)]
+    assert [one.standing for one in described_links(build(unseen, []))] == ["inferred"]
 
 
 def test_two_sources_that_count_differently_leave_the_ratio_open():
@@ -258,12 +300,29 @@ def test_unifying_two_steps_moves_relations_and_compensations():
     assert rewrite_references(plan.model_dump(mode="json"), {"ordinare": "ricevere", "preparare": "ricevere"}, {})["relations"] == []
 
 
-def test_removing_a_step_removes_what_was_said_of_it():
-    plan = _plan(relations=[RELATION])
+def test_a_step_unified_with_the_one_it_undoes_does_not_undo_itself():
+    plan = _plan()
     plan.steps[4].compensates_step_id = "ordinare"
-    out = remove_plan_element(plan, kind="step", element_id="ordinare")
-    assert out.relations == []
-    assert out.steps[-1].compensates_step_id is None
+    for alias in ({"ordinare": "rifiutare"}, {"rifiutare": "ordinare"}):
+        assert rewrite_references(plan.model_dump(mode="json"), alias, {})["steps"][4]["compensates_step_id"] is None
+
+
+def test_removing_an_exception_removes_what_was_said_of_it():
+    late = {"id": "tardi", "label": "Fornitore in ritardo", "attached_to_step_id": "ordinare"}
+    plan = _plan(exceptions=[late], relations=[{**RELATION, "target_id": "tardi"}])
+    assert remove_plan_element(plan, kind="exception", element_id="tardi").relations == []
+    assert remove_plan_element(plan, kind="step", element_id="ordinare").relations == []
+
+
+def test_removing_a_step_removes_what_was_said_of_it():
+    assert remove_plan_element(_plan(relations=[RELATION]), kind="step", element_id="ordinare").relations == []
+
+
+def test_undoing_a_step_that_is_gone_orders_nothing():
+    plan = _plan(flow_edges=[])
+    plan.steps[4].compensates_step_id = "ordinare"
+    found = _read(remove_plan_element(plan, kind="step", element_id="ordinare"))
+    assert not [one for one in found.relations if one.source == "ordinare"]
 
 
 def test_the_extractor_is_not_asked_for_what_nobody_measured_yet():
