@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -33,6 +34,9 @@ from tests.evals.kdb import corpus
 from tests.evals.kdb.reading import read_model
 
 TITLE = "Processo descritto"
+# Il modello non ha mai risposto: tetto di consumo dell'installazione, credito finito, chiave rifiutata.
+# Non e' un esito del prodotto: non si congela, e la corsa successiva riprova.
+NOT_ANSWERED = re.compile(r"SpendCapReached|RateLimitError|insufficient_quota|Error code: (?:401|402|403|429)")
 TIMEOUT = 5400
 # Come il consulente che ripreme «Genera BPMN». I tentativi si registrano: il
 # primo fallimento e' un fatto del prodotto anche quando il secondo riesce.
@@ -87,6 +91,8 @@ def run_one(instance_id: str, target: Path) -> None:
             if result.ok:
                 break
             failures.append(f"{result.reason_code}: {result.reason}"[:400])
+    if any(NOT_ANSWERED.search(failure) for failure in failures):
+        raise SystemExit(f"non congelato, il modello non ha risposto: {failures[-1]}")
     ok = result is not None and result.ok
     row = {
         "instance": instance_id,
@@ -100,10 +106,12 @@ def run_one(instance_id: str, target: Path) -> None:
         "metrics": dict(result.metrics or {}) if result else {},
         "usage": _usage(payer),
         "repairs": result.conformance_repairs if result else 0,
-        "plan": done.snapshot.process_understanding if ok and done and done.snapshot else None,
+        # Il piano resta anche se il disegno e' fallito: dice dove si e' rotta la catena.
+        "plan": done.snapshot.process_understanding if done and done.snapshot else None,
         "xml": done.canvas_xml if ok and done else None,
     }
     target.write_text(json.dumps(row, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(row["status"])
 
 
 def _usage(payer: str) -> dict:
@@ -153,17 +161,27 @@ def labels_of(plan: dict, xmls: Iterable[str]) -> list[str]:
     return sorted(text for text in found if text and text.strip())
 
 
+def _drawable(plan: ProcessUnderstanding) -> Iterator[str]:
+    """I disegni che riescono: quelli che cadono non hanno etichette da tradurre, e la caduta la conta la baseline."""
+    from tests.evals.kdb.engines import draw
+
+    for engine in ("B1", "B2"):
+        try:
+            yield draw(plan, TITLE, engine)
+        except ValueError:
+            continue
+
+
 def translate(source: Path, target: Path) -> None:
     """Il glossario di un esito congelato. Chi traduce vede solo le etichette: ne' il testo ne' il riferimento."""
     from langchain_core.messages import HumanMessage, SystemMessage
 
     from backend.llm import LlmTask
     from backend.llm import run as llm_run
-    from tests.evals.kdb.engines import draw
 
     row = json.loads(source.read_text(encoding="utf-8"))
     plan = ProcessUnderstanding.model_validate(row["plan"])
-    labels = labels_of(row["plan"], [row["xml"], *(draw(plan, TITLE, engine) for engine in ("B1", "B2"))])
+    labels = labels_of(row["plan"], [*filter(None, [row["xml"]]), *_drawable(plan)])
     glossary: dict[str, str] = {}
     with _test_model():
         for start in range(0, len(labels), CHUNK):
@@ -182,10 +200,11 @@ def translate(source: Path, target: Path) -> None:
                 raise ValueError(f"{source.name}: la traduzione non ha {len(part)} voci")
             glossary |= dict(zip(part, answer.english, strict=True))
     target.write_text(json.dumps(glossary, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print("ok")
 
 
 def translate_all(folder: Path, workers: int) -> None:
-    """Un glossario per ogni esito riuscito; il golden e' gia' in italiano come il suo riferimento."""
+    """Un glossario per ogni piano; il golden e' gia' in italiano come il suo riferimento."""
     target = folder.parent / "glossary"
     target.mkdir(parents=True, exist_ok=True)
     done = [path for path in sorted(folder.glob("*.json")) if json.loads(path.read_text(encoding="utf-8"))["plan"]]
@@ -209,7 +228,7 @@ def _launch(jobs: list[tuple[str, list[str]]], workers: int) -> None:
             done = subprocess.run(command, cwd=corpus.ROOT, capture_output=True, text=True, timeout=TIMEOUT, check=False)
         except subprocess.TimeoutExpired:
             return f"{name}: oltre {TIMEOUT} s"
-        return f"{name}: " + ("ok" if done.returncode == 0 else done.stderr.strip().splitlines()[-1][:300])
+        return f"{name}: " + (done.stdout if done.returncode == 0 else done.stderr).strip().splitlines()[-1][:300]
 
     with ThreadPoolExecutor(workers) as pool:
         for line in pool.map(launch, jobs):

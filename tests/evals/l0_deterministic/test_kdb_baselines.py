@@ -6,7 +6,9 @@ import json
 import threading
 import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -14,7 +16,7 @@ import pytest
 from backend.process_understanding import ProcessUnderstanding
 from scripts.benchmark_kdb import PLANS, RESULTS, main
 from scripts.kdb_pace import paced
-from tests.evals.kdb import baselines, corpus
+from tests.evals.kdb import baselines, corpus, live
 from tests.evals.kdb.engines import draw, use_miner
 from tests.evals.kdb.evaluate import told_order
 from tests.evals.kdb.live import labels_of
@@ -225,3 +227,28 @@ def test_i_numeri_pubblicati_su_pet_si_ritrovano() -> None:
         row = next(r for r in rows if r["task"] == task and r["shots"] == 3 and "opus" in r["model"])
         found = sum(rescore(base / row["file"], documents, task).values(), Counts())
         assert found.f1 == pytest.approx(published, abs=0.01)
+
+
+def _live(monkeypatch, target: Path, reason: str) -> None:
+    """`run_one` con un prodotto finto che fallisce sempre per `reason`, ma ha scritto un piano."""
+    from tests.evals.l1_golden import product_run
+
+    result = SimpleNamespace(ok=False, reason_code="compilation_failed", reason=reason, status="failed", metrics={}, conformance_repairs=0)
+    snapshot = SimpleNamespace(process_understanding={"title": "piano"})
+    monkeypatch.setattr(product_run, "run_product", lambda case: SimpleNamespace(result=result, snapshot=snapshot, canvas_xml=None))
+    monkeypatch.setattr(live, "_test_model", lambda: nullcontext(("nessuno", SimpleNamespace(waited=0.0))))
+    monkeypatch.setattr(live, "_usage", lambda payer: {})
+    live.run_one("pmo:01", target)
+
+
+def test_un_modello_che_non_risponde_non_e_un_esito_del_prodotto(monkeypatch, tmp_path: Path) -> None:
+    with pytest.raises(SystemExit, match="non congelato"):
+        _live(monkeypatch, tmp_path / "a.json", "descrizione: SpendCapReached: tetto giornaliero")
+    assert not list(tmp_path.iterdir())
+
+
+def test_un_disegno_fallito_si_congela_col_suo_piano(monkeypatch, tmp_path: Path) -> None:
+    _live(monkeypatch, tmp_path / "a.json", "La compilazione non e' riuscita")
+    row = json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))
+    assert (row["plan"], row["xml"], len(row["failures"])) == ({"title": "piano"}, None, live.ATTEMPTS)
+    assert "compilation_failed" in row["error"]

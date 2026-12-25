@@ -45,9 +45,10 @@ def outcome(instance_id: str, engine: str) -> Outcome | None:
     glossary = _read("glossary", instance_id)
     if not glossary and not instance_id.startswith("golden:"):
         raise FileNotFoundError(f"{instance_id}: manca il glossario, esegui `benchmark_kdb translate`")
-    xml, error = row["xml"], ""
+    xml, error = row["xml"], row["error"]
     if engine != "B0":
         try:
+            error = ""
             xml = draw(ProcessUnderstanding.model_validate(row["plan"]), TITLE, engine)
         except Exception as failure:  # noqa: BLE001 - un motore che cade su un piano e' un risultato, e vale zero
             xml, error = None, f"{type(failure).__name__}: {failure}"[:300]
@@ -75,8 +76,8 @@ def operations(instance_ids: Iterable[str]) -> dict:
     return {
         "model": sorted({row["model"] for row in rows}),
         "timeout_seconds": sorted({tuple(row["timeout_seconds"]) for row in rows}),
-        "delivered": sum(row["plan"] is not None for row in rows),
-        "delivered_first_time": sum(row["plan"] is not None and not row["failures"] for row in rows),
+        "delivered": sum(row["xml"] is not None for row in rows),
+        "delivered_first_time": sum(row["xml"] is not None and not row["failures"] for row in rows),
         "repairs": sum(row["repairs"] for row in rows),
         **{
             name: {"total": round(sum(values), 1), **{f"p{int(q * 100)}": percentile(values, q) for q in (0.5, 0.95, 0.99)}}
