@@ -181,12 +181,29 @@ righe e 120 colonne senza una chiave: 2,8 s.
 
 **Regressione.** BPI 2017, BPI 2019 intero e l'estratto pubblico: stesse risposte dai 10 motori.
 
-## 8. Limiti
+## 8. OC-M4: dichiarato e osservato
+
+Tre aziende inventate (`tests/golden/oggetti/`): interviste da una parte, verità in `verita.json`, che il motore non riceve. `scripts/concept_truth.py`.
+
+| Prova | Tipi: precisione, richiamo | Cardinalità: precisione, richiamo | Fatti vietati |
+| --- | --- | --- | --- |
+| lettura scritta a mano, officina: prova il metro, non il modello | 1,00, 1,00 | 1,00, 1,00 | nessuno |
+| lettura con il modello vero, tre casi (meta: almeno 0,90 e 0,80) | **non misurata** | **non misurata** | **non misurata** |
+
+La seconda riga aspetta: il progetto OpenAI ha raggiunto il limite di spesa. Con il limite alzato si lancia `python -m scripts.concept_truth`.
+
+- **Contraddizioni**: 60 ordini generati con una fattura, nessuna o più d'una. Le contraddizioni trovate, i codici e i conteggi sono uguali a quelli
+  contati generando i dati (`test_object_model_api.py`).
+- **Tempo e memoria**: 1,59 milioni di eventi generati con le dimensioni di BPI 2019 e tre tipi di oggetto, contati in 4,3 s con 221 MB in più. Il
+  conteggio resta pronto: una correzione al modello non rilegge il file.
+
+## 9. Limiti
 
 - La baseline fissa le risposte, non dice che siano giuste. Quelle verificate con un calcolo indipendente sono in `bench-bpic2019/`,
   `bench-storico/` e `tests/eventlog/pm4py_reference.json`.
 - I limiti di ogni formato, su 16 e 32 GB, stanno in [`benchmark-file-grandi.md`](../launch/benchmark-file-grandi.md). Un processo creato da un gruppo
   con dati oltre il limite si rifiuta con il motivo.
 - Una riga di totale o di appunti sotto la tabella di un foglio entra fra i dati: se ha un testo nella colonna del codice, diventa un oggetto senza date.
-- I legami si cercano fra colonne di una cella, un codice. Un codice dentro un testo libero («vedi ordine 45») non si riconosce: è materia di OC-M4.
+- I legami si cercano fra colonne di una cella, un codice. Un codice dentro un testo libero («vedi ordine 45») non si riconosce: OC-M4 non l'ha affrontato, resta aperto.
+- Due nomi in lingue diverse («ordine» e «Order») non si abbinano da soli: li abbina il consulente, dalla scheda dell'oggetto.
 - Tabelle collegate provate fino a 203 MB e 760.000 eventi; oltre non è misurato.

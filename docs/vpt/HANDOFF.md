@@ -13,22 +13,23 @@ Branch `claude/blissful-ptolemy-pnwde4`. Excel vale come un CSV, il file si cons
 - **BPI 2019 intero** è la prova permanente: `.github/workflows/bpi2019.yml`, ogni domenica e a richiesta. Primo giro su GitHub: verde (2026-12-25).
 - **Regola sui doppioni**: righe uguali restano finché il consulente non sceglie di escluderle, e il report le conta.
 
-## Log a oggetti: OC-M3 fatta, prossima OC-M4 (2026-12-25)
+## Log a oggetti: OC-M4 costruita, prossima OC-M5 (2026-12-25)
 
-Branch `claude/blissful-ptolemy-pnwde4`. I collegamenti fra le tabelle si trovano nei dati; quelli dubbi li conferma il consulente.
+Branch `claude/blissful-ptolemy-pnwde4`. Da interviste e documenti si ricava il modello a oggetti del progetto; gli event log lo verificano quando arrivano.
 
-- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, prove di chiusura), [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6 e § 7,
-  [ADR-003](../architecture/adr-003-object-centric-log.md).
-- **Codice** (`backend/eventlog/`): `relations.py` (chiavi, legami, dubbi), `codes.py` (quando due codici sono lo stesso), `linked_tables.py` (il log dalle
-  scelte), `amounts.py`, `vocabulary.json`; di OC-M2 `ocel*.py`, `linked.py`, `lifecycle.py`. Nessuna migrazione.
-- **Schermate** (`simulation/eventlog/`): `LinkedTables.tsx`, `linkedTables.ts`. Immagini: `ux/OC-M3/`.
+- **Da chiudere, serve Sohayb**: 1) il limite di spesa del progetto OpenAI è raggiunto. Alzato quello, `python -m scripts.concept_truth` misura la lettura
+  (meta: precisione 0,90, richiamo 0,80, nessun fatto vietato). 2) La prova con un consulente vero.
+- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, criteri), [`CORE-OC-ARCHITECTURE.md`](./CORE-OC-ARCHITECTURE.md) § 5,
+  [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6-8, [ADR-003](../architecture/adr-003-object-centric-log.md).
+- **Codice di OC-M4**: `backend/concepts/` (`facts`, `model`, `reading`, `comparison`, `service`), `memory/knowledge_graph/concepts.py`,
+  `eventlog/seen_objects.py`, rotte `object-model`. Migrazione canonica `0024_claim_concepts`: la applica `migrate` al rilascio.
+- **Schermata**: scheda «Modello a oggetti» del progetto, `frontend/src/features/projects/objectModel/`. Immagini: `ux/OC-M4/`.
+- **Codice di OC-M2 e M3** (`backend/eventlog/`): `relations.py`, `codes.py`, `names.py`, `linked_tables.py`, `amounts.py`, `ocel*.py`, `lifecycle.py`.
 - **Chi tocca i legami** rilancia `scripts/link_truth.py --write`: un legame certo e sbagliato fa fallire la suite.
 - **I log salvati non cambiano**: una regola nuova di lettura si scrive nel pacchetto (`codes_alike`), così quelli di prima rispondono com'erano.
-- **Primo passo di OC-M4**: audit di `memory/knowledge_graph/` e `process_understanding.py`, poi tipi, cardinalità dichiarate e regole dalle interviste,
-  da confrontare con le cardinalità che `relations.py` misura.
-- **Limiti aperti**: un codice dentro un testo libero («vedi ordine 45») non si riconosce, è di OC-M4; 200 MB per log OCEL, 75 o 200 MB per le tabelle collegate.
+- **Limiti aperti**: un codice dentro un testo libero («vedi ordine 45») non si riconosce; 200 MB per log OCEL, 75 o 200 MB per le tabelle collegate.
 - **Trappole**: gli e2e full-stack vogliono un database con i soli dati di `npm run seed:e2e`:
-  sul database usato per altre prove `every-screen` e `chat-turn` falliscono.
+  sul database usato per altre prove `every-screen` e `chat-turn` falliscono. Lì il modello è spento: le interviste lette le mette `scripts/seed_object_model.py`.
 - **Chi cambia il disegno dai dati** cambia `drawing` e `groups`: li ricongela nella stessa PR. Kubernetes BPI 2027 è holdout: non scaricarlo.
 
 ## CORE-M10 impatto economico (in corso dal 2026-12-24)
