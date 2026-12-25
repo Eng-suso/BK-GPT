@@ -78,6 +78,7 @@ def tables(log: dict[str, Any], recipe: dict[str, Any], version: Version) -> lis
     codes = _codes(by_type, version)
     line, parent = recipe["lines"]
     lines: dict[str, tuple[str, str]] = {}
+    above: dict[str, str] = {}
     if version == "lines":
         above = next(found for target, _, found in references[line] if target == parent)
         count: Counter[str] = Counter()
@@ -89,7 +90,9 @@ def tables(log: dict[str, Any], recipe: dict[str, Any], version: Version) -> lis
     def reference(made: Made, target: str, role: str, found: list[str]) -> None:
         """Le colonne che portano a ``target``, una riga per volta."""
         if version == "lines" and target == line:
-            made.links[_unique(made, _singular(parent)), _unique(made, "line")] = target, found
+            columns = _unique(made, _singular(parent)), _unique(made, "line")
+            made.links[columns] = target, found
+            made.links[columns[:1]] = parent, [above.get(one, "") for one in found]
             for row, one in zip(made.rows, found, strict=True):
                 row.extend(lines.get(one, ("", "")))
             return

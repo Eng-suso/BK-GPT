@@ -11,36 +11,26 @@ che non trova l'altro si segnala solo se l'altro file copre quel periodo.
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from backend.eventlog.codes import MIN_SHARED, looks_like_codes, same_code
 from backend.eventlog.comparisons import Spread, UnknownChoice, spread_of
 from backend.eventlog.kpi import percentile
 from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.readers import Table
 
-#: Meno codici in comune possono essere una coincidenza.
-MIN_SHARED = 3
 #: Quota di casi, di almeno uno dei due log, che il codice deve collegare.
 MIN_COVERAGE = 0.1
 #: Un codice indica pochi casi in almeno uno dei due log: «Milano» o «reparto 3» ne indicano tanti.
 MAX_CASES_PER_CODE = 3.0
 #: L'ordine e' chiaro se quasi tutti i codici vanno nello stesso verso.
 CLEAR_SHARE = 0.8
-#: Quota dei valori di una colonna che devono sembrare codici.
-CODE_SHARE = 0.8
-_SAMPLE = 1000
 #: Poche date sbagliate non allungano il periodo che un file copre.
 _EDGE = 0.001
-
-_DATE = re.compile(r"\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}([ T].*)?")
-_AMOUNT = re.compile(r"[-+]?[\d.,' ]*[.,]\d{1,3}")
-#: «1», «27», «350»: quantita' e progressivi si ripetono in ogni file senza voler dire niente.
-_SMALL_NUMBER = re.compile(r"[-+]?0*\d{1,4}")
 
 Order = Literal["clear", "mixed", "none"]
 Finding = Literal["after", "during", "before", "not_arrived", "no_origin"]
@@ -117,7 +107,7 @@ def read_codes(log: EventLog, table: Table, mapping: ColumnMapping, *, wanted: S
     skipped = times | {*mapping.activity, mapping.cost, mapping.resource}
     recognised = {
         name for position, name in enumerate(table.header)
-        if name not in skipped and _looks_like_codes(table.column(position))
+        if name not in skipped and looks_like_codes(table.column(position))
     }
     positions = {name: position for position, name in enumerate(table.header) if name in recognised or name in wanted}
     # Il numero di una fattura sta in un caso solo, e in un log grande sono milioni: il caso si scrive una volta sola
@@ -128,7 +118,7 @@ def read_codes(log: EventLog, table: Table, mapping: ColumnMapping, *, wanted: S
     for index, events in enumerate(cases.values()):
         alone = (index,)
         for name, position in positions.items():
-            for code in {_code(one) for event in events for one in table.codes(event, position)} - {""}:
+            for code in {same_code(one) for event in events for one in table.codes(event, position)} - {""}:
                 first = found[name].setdefault(code, alone)
                 if first is not alone:
                     several[name].setdefault(code, [*first]).append(index)
@@ -166,30 +156,6 @@ def link_cases(one: LogCodes, other: LogCodes, *, columns: Columns | None, findi
 # --------------------------------------------------------------------------- #
 
 
-def _code(value: str) -> str:
-    """Lo stesso codice scritto in due modi: maiuscole, spazi e zeri davanti (Excel li toglie) non contano."""
-    text = " ".join(value.split()).casefold()
-    text = text.lstrip("0") or text
-    return value if text == value else text
-
-
-def _looks_like_codes(values: Iterable[str]) -> bool:
-    sample: list[str] = []
-    for value in values:
-        if text := value.strip():
-            sample.append(text)
-            if len(sample) == _SAMPLE:
-                break
-    return bool(sample) and sum(map(_is_code, sample)) >= len(sample) * CODE_SHARE
-
-
-def _is_code(text: str) -> bool:
-    return (
-        len(text) <= 64 and any(char.isdigit() for char in text)
-        and not any(kind.fullmatch(text) for kind in (_DATE, _AMOUNT, _SMALL_NUMBER))
-    )
-
-
 def _columns(one: LogCodes, other: LogCodes, chosen: Columns | None) -> Columns | None:
     if not one.cases or not other.cases:
         return None
@@ -214,7 +180,7 @@ def _common_columns(one: LogCodes, other: LogCodes) -> Columns | None:
             )
             if min(here, there) > MAX_CASES_PER_CODE or coverage < MIN_COVERAGE:
                 continue
-            same_name = _code(name) == _code(other_name)
+            same_name = same_code(name) == same_code(other_name)
             candidates.append((coverage, round(here + there, 1), not same_name, (name, other_name)))
     if not candidates:
         return None
