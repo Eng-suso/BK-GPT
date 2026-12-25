@@ -71,9 +71,14 @@ class _Texts:
 
     def __init__(self) -> None:
         self._known: dict[Hashable, Any] = {}
+        self._links: dict[Hashable, Any] = {}
 
     def __call__[Value: Hashable](self, value: Value) -> Value:
         return self._known.setdefault(value, value)
+
+    def links[Value: Hashable](self, value: Value) -> Value:
+        """Un legame, o tutti quelli di un evento. A parte: un ``Link`` e' uguale a un attributo con gli stessi due testi."""
+        return self._links.setdefault(value, value)
 
 
 # --------------------------------------------------------------------------- #
@@ -249,8 +254,8 @@ def _json_object(one: dict[str, Any], text: _Texts) -> OcelObject:
 
 
 def _json_links(one: dict[str, Any], text: _Texts) -> tuple[Link, ...]:
-    return text(tuple([
-        text(Link(text(_required(item, "objectId")), text(as_text(item.get("qualifier"))))) for item in _list(one, "relationships")
+    return text.links(tuple([
+        text.links(Link(text(_required(item, "objectId")), text(as_text(item.get("qualifier"))))) for item in _list(one, "relationships")
     ]))
 
 
@@ -341,8 +346,8 @@ def _xml_object(element: Element, text: _Texts) -> OcelObject:
 
 def _xml_links(element: Element, text: _Texts) -> tuple[Link, ...]:
     # La specifica scrive il ruolo in «qualifier», l'esempio del sito in «relationship».
-    return text(tuple([
-        text(Link(text(_xml_required(item, "object-id")), text(item.get("qualifier") or item.get("relationship") or "")))
+    return text.links(tuple([
+        text.links(Link(text(_xml_required(item, "object-id")), text(item.get("qualifier") or item.get("relationship") or "")))
         for item in _children(element, "objects")
     ]))
 
@@ -422,7 +427,7 @@ def _read_tables(base: sqlite3.Connection) -> Ocel:
     related = _links(base, "object_object", ("ocel_source_id", "ocel_target_id"), text)
     for identity, kind in _rows(base, "event", ["ocel_id", "ocel_type"]):
         time, own = event_rows.pop(as_text(identity), ("", ()))
-        log.events.append(OcelEvent(as_text(identity), text(as_text(kind)), time, own, text(tuple(touched.pop(as_text(identity), ())))))
+        log.events.append(OcelEvent(as_text(identity), text(as_text(kind)), time, own, text.links(tuple(touched.pop(as_text(identity), ())))))
     for identity, kind in _rows(base, "object", ["ocel_id", "ocel_type"]):
         one = as_text(identity)
         log.objects.append(OcelObject(one, text(as_text(kind)), tuple(changes.get(one, ())), tuple(related.pop(one, ()))))
@@ -464,7 +469,7 @@ def _rows(base: sqlite3.Connection, table: str, columns: list[str]) -> sqlite3.C
 def _links(base: sqlite3.Connection, table: str, sides: tuple[str, str], text: _Texts) -> dict[str, list[Link]]:
     found: dict[str, list[Link]] = defaultdict(list)
     for source, target, role in _rows(base, table, [*sides, "ocel_qualifier"]):
-        found[as_text(source)].append(text(Link(text(as_text(target)), text(as_text(role)))))
+        found[as_text(source)].append(text.links(Link(text(as_text(target)), text(as_text(role)))))
     return found
 
 
