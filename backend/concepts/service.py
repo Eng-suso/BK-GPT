@@ -58,7 +58,7 @@ def object_model(project_id: str) -> ObjectModelResponse:
             )
             for one in known.statements if one.id in cited
         ],
-        removed=[RemovedFactResponse(decision_id=one.id, sentence=one.fact.sentence()) for one in built.removed],
+        removed=[RemovedFactResponse(decision_id=one.id, fact=one.fact) for one in built.removed],
         unread=known.unread,
     )
 

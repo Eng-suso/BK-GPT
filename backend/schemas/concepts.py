@@ -63,7 +63,7 @@ class LinkSideResponse(BaseModel):
 
 class RemovedFactResponse(BaseModel):
     decision_id: str
-    sentence: str
+    fact: Fact
 
 
 class ObjectModelResponse(BaseModel):

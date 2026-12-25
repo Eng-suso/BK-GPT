@@ -45,7 +45,7 @@ def test_two_names_are_the_same_object_only_when_the_words_are(one, other, same)
 @pytest.mark.parametrize("broken", [
     {"kind": "link", "object": "ordine"}, {"kind": "object", "object": "ordine", "name": "fattura"},
     {"kind": "object", "object": "ordine", "quantity": "one"}, {"kind": "object", "object": "  "},
-    {"kind": "object", "object": "x" * 121}, {"kind": "event", "object": "ordine"}, {"kind": "same", "object": "ordine", "name": "ordini"},
+    {"kind": "object", "object": "x" * 121}, {"kind": "event", "object": "ordine"},
     {"kind": "object", "object": "ordine", "count": 12},
 ])
 def test_a_fact_with_missing_or_foreign_parts_is_refused(broken):
@@ -114,6 +114,11 @@ def test_two_names_become_one_object_when_the_consultant_says_so():
     assert sorted(one.name for one in model.objects) == ["SAL", "commessa", "fattura"]
     assert side(model, "commessa", "SAL").quantity == "many"
     assert [one.id for one in next(one for one in model.objects if one.name == "SAL").joined] == ["d1"]
+
+
+def test_the_consultant_can_change_how_a_name_is_written():
+    model = build([said(1, "x", Fact(kind="object", object="ordini"))], [chosen(1, Fact(kind="same", object="ordini", name="Ordine"))])
+    assert [(one.name, one.other_names) for one in model.objects] == [("Ordine", ["ordini"])]
 
 
 def test_joining_in_a_circle_does_not_hang():

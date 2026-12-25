@@ -46,8 +46,6 @@ class Fact(BaseModel):
             raise ValueError("Solo un legame ha una quantità.")
         if self.detail is not None and self.kind not in ("role", "state", "rule", "exception"):
             raise ValueError("Questo fatto non ha un dettaglio.")
-        if self.name is not None and self.kind == "same" and same_name(self.object, self.name):
-            raise ValueError("I due nomi sono già lo stesso oggetto.")
         return self
 
     def about(self) -> tuple[str, ...]:

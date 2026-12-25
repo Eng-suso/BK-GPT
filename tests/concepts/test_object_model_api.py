@@ -165,7 +165,7 @@ def test_a_choice_can_be_changed_undone_and_removed(anna, model_reads):
     ok(anna.decide({"kind": "object", "object": "consegna"}, accepted=False))
     assert anna.names() == ["fattura", "ordine"]
     removed = anna.model()["removed"]
-    assert [one["sentence"] for one in removed] == ["consegna è un oggetto di lavoro."]
+    assert [(one["fact"]["kind"], one["fact"]["object"]) for one in removed] == [("object", "consegna")]
     ok(anna.person.delete(f"{anna.url}/decisions/{removed[0]['decision_id']}"))
     assert anna.names() == ["consegna", "fattura", "ordine"]
 
