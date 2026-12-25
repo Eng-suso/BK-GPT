@@ -66,7 +66,10 @@ finché KD-M5 non la misura.
 | contraddetta | una prova almeno pari dice il contrario, o il consulente l'ha respinta |
 | mancante | non è una relazione: è una domanda aperta (`Gap`) |
 
-Una deduzione non smentisce una fonte. Se si contraddicono due fonti restano tutte e due, contraddette: sceglie il consulente. Ciò che
+Un legame fra oggetti ha due versi («un ordine ha più consegne», «una consegna ha un ordine»): vale quanto il più debole dei due. Una
+citazione che non si ritrova nella fonte non sostiene niente.
+
+Una deduzione non smentisce una fonte. Un ritorno («no, si rifà») e un passo annullato e poi rifatto non sono contraddizioni. Se si contraddicono due fonti restano tutte e due, contraddette: sceglie il consulente. Ciò che
 nessuno ha detto non compare, né come divieto né come zero.
 
 ## Gli adattatori (`backend/behaviour/`)
@@ -75,22 +78,24 @@ nessuno ha detto non compare, né come divieto né come zero.
 - `observed`: varianti del log. Ogni prova porta la quota di casi; una coppia mai vista non produce niente.
 - `objects`: legami dichiarati e visti nei dati, con le stesse parole.
 
-Si ricalcolano a ogni lettura e **non si salvano**. Le relazioni seguono la fusione dei piani, l'unificazione dei doppioni e la rimozione di
-un passo.
+Si ricalcolano a ogni lettura e **non si salvano**. Le relazioni seguono la fusione dei piani, l'unificazione dei doppioni, la rimozione di
+un elemento e la divisione del processo: ogni parte tiene quelle fra i suoi elementi.
 
-Sui primi 49 piani: 311 precedenze dichiarate, 398 dedotte, 2 contraddette; 121 percorsi parziali e 41 interi; 272 domande aperte. Le due
+Sui primi 56 piani: 352 precedenze dichiarate, 458 dedotte, 2 contraddette; 139 percorsi parziali e 48 interi; 306 domande aperte. Le due
 contraddette sono un caso vero (`pmo:32`): il piano dice sia «raccogli, poi aggiorna la lista» sia il contrario, la fonte dice «in ogni momento».
 
 ## Difetti corretti lungo la strada
 
 - **Rimborso e storno fuori strada.** Un passo che ne annulla un altro si disegnava sempre a fianco, senza flussi, anche quando le fonti
   lo raccontano sul percorso. Ora resta sul percorso se un flusso ci entra e ne esce. Negli altri casi è una compensazione, come prima.
-- **Riferimento rotto.** Unificare o togliere il passo compensato lasciava nel piano un id che non esisteva più.
+- **Riferimento rotto.** Unificare il passo compensato lasciava nel piano un id che non esisteva più. Se invece il passo compensato si toglie e
+  la compensazione sta fuori dal percorso, il riferimento resta apposta: il disegno avvisa, e gli altri passi non si perdono.
 - **Misuratore.** Un sottoprocesso con dentro solo il suo evento d'inizio spariva dal conto dei passi. Corretto prima di congelare KD-M3.
 
 ## Limiti
 
 - La regola «dichiarata» è severa: «infine consegna», che non nomina il passo di prima, risulta dedotta.
+- Dividendo un processo, una relazione fra passi finiti in due parti diverse non sta in nessuna delle due.
 - Il confronto fra racconto e log non sta qui: è KD-M6.
 - `presence`, `frequency` e `relations` li riempie solo chi modifica il piano: l'estrattore inizierà a usarli in KD-M5.
 - Il compilatore, quando un piano ha un passo che nessun flusso raggiunge, può perderne altri (`pmo:34`, 3 passi). È nella ROADMAP.

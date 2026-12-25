@@ -1,14 +1,18 @@
 # Dove siamo adesso
 
-## Knowledge Discovery: KD-M0, M1 e M2 fatte, KD-M3 in corso (2026-12-25)
+## Knowledge Discovery: KD-M0, M1 e M2 fatte, KD-M3 e KD-M4 in corso (2026-12-25)
 
-Branch `claude/pensive-noether-ofn1bn`, PR #312. Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.
+Branch `claude/pensive-noether-ofn1bn`, PR #318 (KD-M4). Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.
 
 - **Leggere prima**: [`ROADMAP.md`](../knowledge-discovery/ROADMAP.md), [protocollo](../knowledge-discovery/M1-PROTOCOLLO.md),
   [banco di misura](../knowledge-discovery/M2-KDB.md), [numeri da superare](../knowledge-discovery/SOTA.md).
 - **Codice**: solo `tests/evals/kdb/` e `scripts/{benchmark_kdb,kdb_pm4py,kdb_pace,kdb_promoai}.py`. Le misure non toccano il prodotto.
 - **In corso**: corsa dal vivo del prodotto su A e B, poi traduzione delle etichette e tabelle B0-B3 e ProMoAI. Ricomincia da dove era:
   `benchmark_kdb live <cartella>`.
+- **KD-M4**: schema, adattatori (`backend/behaviour/`) e revisione fatti, [`M4-EVIDENZE.md`](../knowledge-discovery/M4-EVIDENZE.md). Si rilegge con i numeri di
+  KD-M3, compresa la regola che unisce le azioni consecutive dello stesso ruolo.
+- **Ordine deciso da Sohayb**: finita la corsa di KD-M3 ci si ferma su KD-M4, si chiude KD-M3, poi si rilegge KD-M4.
+- **Attenzione per KD-M3**: le baseline usano il prodotto di `c09c3e83`, ma il `reading.py` corretto in KD-M4 (un sottoprocesso con il solo inizio resta un passo).
 - **Regole che si rompono facilmente**: C e l'Exercise Corpus restano chiusi; B2 e B3 leggono il miner da un worktree al commit
   scritto in `engines.py`; le tabelle si rifanno col compilatore del commit che portano scritto.
 - **Corretto nel prodotto** (PR #316, dopo #312): il lavoro che passa fra due pool faceva cadere il disegno, ora è un processo con una corsia per parte
