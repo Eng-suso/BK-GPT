@@ -207,7 +207,7 @@ def read_xes(path: Path, case: str, objects: Mapping[str, str], resource: str) -
                 continue
             values = around | json.loads(event.get("held", "{}"))
             when = _seconds(values["time:timestamp"])
-            touched = [(case, values["case:concept:name"]), *((name, values[column]) for name, column in objects.items() if values.get(column))]
+            touched = [(case, values[case]), *((name, values[column]) for name, column in objects.items() if values.get(column))]
             log.events.append((values["concept:name"], when, when, values.get(resource, ""), touched))
         node.clear()
     return log
@@ -253,11 +253,11 @@ def check(only: list[str], write: bool) -> int:
             continue
         started = time.monotonic()
         path = dataset_path(load_manifest()[item["dataset"]]) / item["file"]
-        log = read_xes(path, "case", item["objects"], item["mapping"]["resource"]) if path.suffix == ".xes" else read_ocel(path)
+        case = item["mapping"]["case_id"][0]
+        log = read_xes(path, case, item["objects"], item["mapping"]["resource"]) if path.suffix == ".xes" else read_ocel(path)
         base = database(log)
         del log
         print(f"{item['name']}: file letto da SQL in {time.monotonic() - started:.0f} s", flush=True)
-        case = "case" if path.suffix == ".xes" else item["mapping"]["case_id"][0]
         delir, seconds = _delir(path, item)
         print(f"{item['name']}: {len(item['rules'])} regole in {seconds:.1f} s", flush=True)
         for one in item["rules"]:

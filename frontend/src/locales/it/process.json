@@ -2213,8 +2213,7 @@
           "kindsAcross": "Oggetti collegati",
           "object": "Oggetto della regola",
           "linked": "Oggetto collegato",
-          "comparedOn": "Attività confrontata",
-          "sameObject": "Sullo stesso oggetto",
+          "sameObject": "Nessuno: stesso oggetto",
           "chooseObject": "Seleziona oggetto",
           "ofObject": "{{label}} ({{object}})",
           "allObjects": "Tutti gli oggetti",
@@ -2260,17 +2259,19 @@
           "at_most_object_other": "«{{step}}»: massimo {{value}} esecuzioni per oggetto",
           "not_while": "«{{step}}» vietata dopo «{{other}}»",
           "not_while_until": "«{{step}}» vietata dopo «{{other}}» fino a «{{until}}»",
-          "linked_count": "{{linked}} collegati: {{limits}}",
-          "linked_count_step": "{{linked}} per ogni «{{step}}»: {{limits}}",
-          "minimum": "minimo {{value}}",
-          "maximum": "massimo {{value}}",
           "with_all": "«{{step}}» richiede la presenza di tutti gli oggetti «{{linked}}» collegati",
           "linked_amount": "totale di «{{linkedColumn}}» degli oggetti «{{linked}}» collegati {{total}} «{{column}}»",
           "tolerance": " (tolleranza {{value}}%)",
           "linkedAll": "su tutti gli oggetti «{{linked}}» collegati",
           "linkedAny": "su almeno un oggetto «{{linked}}» collegato",
           "linkedOther": "(seconda attività sugli oggetti «{{linked}}» collegati)",
-          "linkedState": "(stato degli oggetti «{{linked}}» collegati)"
+          "linkedState": "(stato degli oggetti «{{linked}}» collegati)",
+          "linked_count_one": "{{limits}} oggetto «{{linked}}» collegato",
+          "linked_count_other": "{{limits}} oggetti «{{linked}}» collegati",
+          "linked_count_case_one": "{{limits}} oggetto «{{linked}}» collegato per caso",
+          "linked_count_case_other": "{{limits}} oggetti «{{linked}}» collegati per caso",
+          "linked_count_step_one": "«{{step}}» con {{limits}} oggetto «{{linked}}»",
+          "linked_count_step_other": "«{{step}}» con {{limits}} oggetti «{{linked}}»"
         },
         "status": {
           "violated": "Violata",
@@ -2374,7 +2375,14 @@
         "declaredHint": "Vincoli emersi da interviste e documenti del progetto, da verificare sui dati.",
         "declaredAdd": "Aggiungi e verifica",
         "declaredFailed": "Impossibile leggere le regole dichiarate",
-        "sources": "Fonti della regola"
+        "sources": "Fonti della regola",
+        "limits": {
+          "atLeast": "almeno {{minimum}}",
+          "atMost": "al massimo {{maximum}}",
+          "exactly": "esattamente {{minimum}}",
+          "between": "da {{minimum}} a {{maximum}}"
+        },
+        "objectData": "Dati dell'oggetto"
       },
       "documents": {
         "intro": "Consegne, fatture, pagamenti: DeliR li abbina caso per caso. Dove il file non dice quale va con quale non indovina: te lo segnala, con il motivo.",

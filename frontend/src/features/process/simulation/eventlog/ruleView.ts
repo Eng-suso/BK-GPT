@@ -21,8 +21,11 @@ export function ruleSentence(t: TFunction<"process">, rule: Rule, locale: string
   if (rule.kind === "after" && rule.within_days !== null) {
     sentence = t(`${KEY}.sentence.afterWithin`, { ...names, count: rule.within_days, value: number(rule.within_days) });
   } else if (rule.kind === "linked_count") {
-    const limits = [rule.minimum, rule.times].map((limit, index) => (limit ? t(`${KEY}.sentence.${index ? "maximum" : "minimum"}`, { value: number(limit) }) : ""));
-    sentence = t(`${KEY}.sentence.${rule.step ? "linked_count_step" : "linked_count"}`, { ...names, limits: limits.filter(Boolean).join(", ") });
+    const { minimum, times: maximum } = rule;
+    const extent = !maximum ? "atLeast" : !minimum ? "atMost" : minimum === maximum ? "exactly" : "between";
+    const limits = t(`${KEY}.limits.${extent}`, { minimum: number(minimum ?? 0), maximum: number(maximum ?? 0) });
+    const form = rule.step ? "linked_count_step" : rule.object_type ? "linked_count" : "linked_count_case";
+    sentence = t(`${KEY}.sentence.${form}`, { ...names, limits, count: maximum ?? minimum ?? 0 });
   } else if (rule.kind === "linked_amount" && rule.amount) {
     const { column, linked_column, total, tolerance_percent } = rule.amount;
     sentence = t(`${KEY}.sentence.linked_amount`, { ...names, column, linkedColumn: linked_column, total: t(`${KEY}.total.${total}`) })
@@ -46,8 +49,8 @@ export function ruleSentence(t: TFunction<"process">, rule: Rule, locale: string
     operator: t(`${KEY}.operator.${condition.operator}`),
     value: condition.number === null ? `«${condition.value ?? ""}»` : number(condition.number),
   }));
-  const about = rule.object_type ? `${rule.object_type}: ` : "";
-  return `${about}${[sentence, conditions.join(" ")].filter(Boolean).join(", ")}.`;
+  const whole = `${[sentence, conditions.join(" ")].filter(Boolean).join(", ")}.`;
+  return rule.object_type ? `${rule.object_type}: ${whole}` : whole.charAt(0).toUpperCase() + whole.slice(1);
 }
 
 export const ruleConditions = (rule: Rule): RuleCondition[] => (rule.when ? [rule.when, ...(rule.also ?? [])] : []);

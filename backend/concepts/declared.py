@@ -44,7 +44,7 @@ def declared_rules(event_log_id: str) -> list[DeclaredRuleResponse]:
         minimum, most = _LIMITS[side.quantity]
         found.append(DeclaredRuleResponse(
             rule=Rule(
-                kind="linked_count", object_type=check.seen.object, linked=Linked(type=check.seen.other), minimum=minimum, times=most,
+                kind="linked_count", object_type=None if check.seen.object == mapping.case_type() else check.seen.object, linked=Linked(type=check.seen.other), minimum=minimum, times=most,
             ),
             sentence=None, sources=_sources([one.statement for one in side.stated if one.quantity == side.quantity]),
         ))

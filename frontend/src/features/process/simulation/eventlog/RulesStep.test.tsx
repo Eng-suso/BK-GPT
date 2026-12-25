@@ -194,7 +194,7 @@ describe("RulesStep", () => {
       const user = renderStep();
       await user.click(await screen.findByRole("button", { name: "Configura regola" }));
       const form = within(screen.getByRole("region", { name: "Configura regola" }));
-      await user.selectOptions(form.getByLabelText("Attività confrontata"), "Articolo");
+      await user.selectOptions(form.getByLabelText("Oggetto collegato"), "Articolo");
       // L'attività che viene prima è degli articoli, quella dopo del pacco.
       await user.selectOptions(form.getByLabelText("Attività precedente (Articolo)"), "Preleva");
       await user.selectOptions(form.getByLabelText("Attività successiva (Pacco)"), "Paga");

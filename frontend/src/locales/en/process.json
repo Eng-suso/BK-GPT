@@ -2211,8 +2211,7 @@
           "kindsAcross": "Linked objects",
           "object": "Rule object",
           "linked": "Linked object",
-          "comparedOn": "Compared activity",
-          "sameObject": "On the same object",
+          "sameObject": "None: same object",
           "chooseObject": "Select object",
           "ofObject": "{{label}} ({{object}})",
           "allObjects": "All objects",
@@ -2258,17 +2257,19 @@
           "at_most_object_other": "“{{step}}”: maximum {{value}} executions per object",
           "not_while": "“{{step}}” forbidden after “{{other}}”",
           "not_while_until": "“{{step}}” forbidden after “{{other}}” until “{{until}}”",
-          "linked_count": "linked {{linked}}: {{limits}}",
-          "linked_count_step": "{{linked}} for every “{{step}}”: {{limits}}",
-          "minimum": "minimum {{value}}",
-          "maximum": "maximum {{value}}",
           "with_all": "“{{step}}” requires all linked “{{linked}}” objects to be present",
           "linked_amount": "total “{{linkedColumn}}” of linked “{{linked}}” objects {{total}} “{{column}}”",
           "tolerance": " (tolerance {{value}}%)",
           "linkedAll": "on all linked “{{linked}}” objects",
           "linkedAny": "on at least one linked “{{linked}}” object",
           "linkedOther": "(second activity on linked “{{linked}}” objects)",
-          "linkedState": "(state of linked “{{linked}}” objects)"
+          "linkedState": "(state of linked “{{linked}}” objects)",
+          "linked_count_one": "{{limits}} linked “{{linked}}” object",
+          "linked_count_other": "{{limits}} linked “{{linked}}” objects",
+          "linked_count_case_one": "{{limits}} linked “{{linked}}” object per case",
+          "linked_count_case_other": "{{limits}} linked “{{linked}}” objects per case",
+          "linked_count_step_one": "“{{step}}” with {{limits}} “{{linked}}” object",
+          "linked_count_step_other": "“{{step}}” with {{limits}} “{{linked}}” objects"
         },
         "status": {
           "violated": "Violated",
@@ -2372,7 +2373,14 @@
         "declaredHint": "Constraints found in the project's interviews and documents, to be checked against the data.",
         "declaredAdd": "Add and check",
         "declaredFailed": "Stated rules could not be read",
-        "sources": "Rule sources"
+        "sources": "Rule sources",
+        "limits": {
+          "atLeast": "at least {{minimum}}",
+          "atMost": "at most {{maximum}}",
+          "exactly": "exactly {{minimum}}",
+          "between": "{{minimum}} to {{maximum}}"
+        },
+        "objectData": "Object data"
       },
       "documents": {
         "intro": "Deliveries, invoices, payments: DeliR matches them case by case. Where the file does not say which goes with which it does not guess: it tells you, with the reason.",

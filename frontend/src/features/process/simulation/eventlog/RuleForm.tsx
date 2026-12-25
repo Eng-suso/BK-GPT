@@ -77,7 +77,7 @@ export function RuleForm({ initial, words, pending, submitLabel, onSubmit, onCan
         <div className="sim-comparison-choices">
           <Choice label={t(`${KEY}.form.object`)} value={mine} options={keep(names, mine)} onChange={(name) => about(name === caseName ? "" : name)} />
           {linkable && (
-            <Choice label={t(`${KEY}.form.${mustLink(draft.kind) ? "linked" : "comparedOn"}`)} value={draft.linked} options={keep(names, draft.linked).filter((name) => name !== mine)}
+            <Choice label={t(`${KEY}.form.linked`)} value={draft.linked} options={keep(names, draft.linked).filter((name) => name !== mine)}
               empty={t(`${KEY}.form.${mustLink(draft.kind) ? "chooseObject" : "sameObject"}`)} onChange={link} />
           )}
         </div>

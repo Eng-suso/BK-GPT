@@ -79,12 +79,12 @@ describe("rules between objects", () => {
       "Pacco: «Spedisci» richiede «Preleva» come attività precedente su tutti gli oggetti «Articolo» collegati."],
     [{ ...base, kind: "after", step: "Ordina", other: "Ordina", within_days: 3, linked: { ...ARTICLES, every: false } },
       "«Ordina» richiede «Ordina» come attività successiva entro 3 giorni su almeno un oggetto «Articolo» collegato."],
-    [{ ...base, kind: "linked_count", step: null, linked: ARTICLES, minimum: 1, times: 4 }, "Articolo collegati: minimo 1, massimo 4."],
-    [{ ...base, kind: "linked_count", step: "Spedisci", linked: ARTICLES, times: 4 }, "Articolo per ogni «Spedisci»: massimo 4."],
+    [{ ...base, kind: "linked_count", step: null, linked: ARTICLES, minimum: 1, times: 4 }, "Da 1 a 4 oggetti «Articolo» collegati per caso."],
+    [{ ...base, kind: "linked_count", step: "Spedisci", linked: ARTICLES, times: 4 }, "«Spedisci» con al massimo 4 oggetti «Articolo»."],
     [{ ...base, kind: "with_all", step: "Spedisci", linked: ARTICLES }, "«Spedisci» richiede la presenza di tutti gli oggetti «Articolo» collegati."],
     [{ ...base, kind: "not_while", step: "Paga", other: "Blocca", until: "Sblocca" }, "«Paga» vietata dopo «Blocca» fino a «Sblocca»."],
     [{ ...base, kind: "linked_amount", step: null, linked: ARTICLES, amount: { column: "Totale", linked_column: "Prezzo", total: "equal", tolerance_percent: 2 } },
-      "totale di «Prezzo» degli oggetti «Articolo» collegati uguale a «Totale» (tolleranza 2%)."],
+      "Totale di «Prezzo» degli oggetti «Articolo» collegati uguale a «Totale» (tolleranza 2%)."],
     [{ ...base, kind: "at_most", step: "Paga", times: 1, object_type: "Fattura" }, "Fattura: «Paga»: massimo 1 esecuzione per oggetto."],
   ];
 

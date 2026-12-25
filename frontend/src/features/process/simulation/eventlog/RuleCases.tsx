@@ -134,7 +134,7 @@ function CaseTimeline({ log, caseId, objectType, proof }: { log: EventLog; caseI
       </div>
       {facts.shared.length > 0 && (
         <details className="sim-eventlog-advanced">
-          <summary>{t(`${KEY}.caseData`)}</summary>
+          <summary>{t(`${KEY}.${objectType ? "objectData" : "caseData"}`)}</summary>
           <dl className="sim-conformance-details">
             {facts.shared.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
           </dl>
