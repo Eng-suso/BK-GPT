@@ -26,6 +26,7 @@ import argparse
 import contextlib
 import io
 import json
+import os
 import random
 import signal
 import sys
@@ -340,6 +341,12 @@ def _object_net(nets: dict[str, Net], events: list[Any]) -> Any:
             for arc in (*(Net_.Arc(places[one], transition, variable=(label, kind) in several) for one in consume),
                         *(Net_.Arc(transition, places[one], variable=(label, kind) in several) for one in produce)):
                 made.add_arc(arc)
+    # ocpa fonde gli stati con gli stessi gettoni e tiene il primo che incontra: i suoi insiemi seguono gli indirizzi di memoria,
+    # e i due numeri cambierebbero a ogni lancio. In ordine di nome sono sempre gli stessi.
+    for transition in made.transitions:
+        transition._Transition__in_arcs = sorted(transition.in_arcs, key=lambda arc: arc.source.name)
+        transition._Transition__out_arcs = sorted(transition.out_arcs, key=lambda arc: arc.target.name)
+    made._ObjectCentricPetriNet__transitions = sorted(made.transitions, key=lambda transition: transition.name)
     return made
 
 
@@ -393,10 +400,13 @@ def main() -> int:
     elif args.command == "types":
         types(data, args.only, args.sample)
     else:
-        data["whole"] = {}
+        if os.environ.get("PYTHONHASHSEED") != "0":  # Anche i gettoni di ocpa stanno in insiemi.
+            os.execve(sys.executable, [sys.executable, *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})  # noqa: S606 - questo stesso programma
+        # Ogni prova col suo nome: tipi e finestra cambiano il risultato.
+        tried = data.setdefault("whole", {}).setdefault(f"{' + '.join(args.only)}, {args.window} eventi", {})
         for method in ("delir", "inductive", "inductive_rare"):
-            data["whole"][method] = whole(data, args.only, args.window, method)
-            print(method, data["whole"][method], flush=True)
+            tried[method] = whole(data, args.only, args.window, method)
+            print(method, tried[method], flush=True)
     args.source.write_text(json.dumps(data), encoding="utf-8")
     return 0
 
