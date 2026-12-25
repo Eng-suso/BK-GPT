@@ -15,14 +15,17 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import statistics
 import sys
 import zipfile
 from pathlib import Path
 
 from backend.process_understanding import ProcessUnderstanding
+from tests.evals.bef4llm import Model
 from tests.evals.graph_metrics import compare, load_golden_cases, parse_bpmn
 from tests.evals.kdb import corpus
-from tests.evals.kdb.evaluate import aggregate, told_order
+from tests.evals.kdb.baselines import ENGINES, compare_engines, headline, scored
+from tests.evals.kdb.evaluate import Outcome, aggregate, score, told_order
 from tests.evals.kdb.published import rescore
 from tests.evals.kdb.quality import bpmn_quality
 from tests.evals.kdb.reading import read_model
@@ -30,6 +33,9 @@ from tests.evals.kdb.scores import Counts
 
 PLANS = corpus.ROOT / "tests" / "fixtures" / "extracted_plans"
 RESULTS = corpus.ROOT / "docs" / "knowledge-discovery" / "results"
+# Quota di etichette identiche parola per parola oltre la quale un modello umano e'
+# la copia da cui PMo ha preso il riferimento. Fra le copie il minimo e' 0,45, fra gli altri il massimo 0,24.
+COPIED_LABELS = 1 / 3
 LOGS = "ground_truth/ground_truth_xes_one_trace_per_variant"
 
 
@@ -150,8 +156,6 @@ def translate(args: argparse.Namespace) -> None:
 
 def baselines(args: argparse.Namespace) -> None:
     """Un motore sugli esiti congelati, un dataset alla volta: tabella, un rapporto per processo, i BPMN."""
-    from tests.evals.kdb.baselines import scored
-
     for dataset in args.datasets.split(","):
         done = list(scored([dataset], args.engine))
         if not done:
@@ -166,10 +170,49 @@ def baselines(args: argparse.Namespace) -> None:
                     book.writestr(zipfile.ZipInfo(f"{instance.id.replace(':', '_')}.bpmn"), found.xml, zipfile.ZIP_DEFLATED)
 
 
+def _exact_labels(model: Model) -> set[str]:
+    return {" ".join(node.name.casefold().split()) for node in model.activities}
+
+
+def human_ceiling(_: argparse.Namespace) -> None:
+    """Quanto si somigliano due persone: i modelli umani di Mangler e Klievtsova contro il riferimento PMo.
+
+    Il riferimento di PMo e' uno di quei modelli: si riconosce dalle etichette identiche e non si conta.
+    """
+    references = {item.family: item for item in corpus.load("pmo")}
+    rows, reports, best, kept = [], [], [], 0
+    for item in corpus.load("mangler"):
+        reference = references.get(item.family)
+        if reference is None:
+            continue
+        target = _exact_labels(read_model(reference.truth.bpmn or ""))
+        found = []
+        for drawn in item.truth.human_models:
+            labels = _exact_labels(read_model(drawn.xml))
+            if len(labels & target) > COPIED_LABELS * len(labels | target):
+                kept += 1
+                continue
+            found.append((drawn, score(reference, Outcome(drawn.xml))))
+        values = [headline(report.as_dict()) for _, report in found]
+        names = sorted({name for value in values for name in value})
+        rows.append(
+            {
+                "instance": reference.id,
+                "family": item.family,
+                "people": len(found),
+                # Una persona tipica: la mediana, non la migliore.
+                "median": {n: round(statistics.median(v[n] for v in values if n in v), 4) for n in names},
+                "models": [{"model": d.name, "vote": d.quality, **headline(r.as_dict())} for d, r in found],
+            }
+        )
+        reports += [report for _, report in found]
+        if voted := [(drawn.quality, drawn.name, report) for drawn, report in found if drawn.quality is not None]:
+            best.append(max(voted, key=lambda row: row[:2])[2])
+    _write("published/persone.json", {"copies_excluded": kept, "summary": aggregate(reports), "best_voted": aggregate(best), "processes": rows})
+
+
 def compare_baselines(_: argparse.Namespace) -> None:
     """Ogni motore contro il prodotto di oggi, a coppie, sullo stesso processo."""
-    from tests.evals.kdb.baselines import ENGINES, compare_engines
-
     table: dict[str, dict] = {}
     for folder in sorted((RESULTS / "baselines").iterdir()):
         rows = {
@@ -183,6 +226,7 @@ def compare_baselines(_: argparse.Namespace) -> None:
 
 
 COMMANDS = {
+    "human": human_ceiling,
     "translate": translate,
     "baselines": baselines,
     "compare": compare_baselines,
@@ -200,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("file", type=Path, nargs="?")
     parser.add_argument("--datasets", default="golden,pmo,pet,ambiguity")
     parser.add_argument("--workers", type=int, default=8)
-    parser.add_argument("--engine", choices=("B0", "B1", "B2", "B3", "S1"), default="B0")
+    parser.add_argument("--engine", choices=ENGINES, default="B0")
     parser.add_argument("--eventlog", type=Path, help="per B3: la cartella backend/eventlog del ramo PDC congelato")
     args = parser.parse_args(argv)
     if (args.engine == "B3") != bool(args.eventlog):
