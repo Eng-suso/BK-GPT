@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from typing import Self
+
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from backend.concepts.comparison import Finding
-from backend.concepts.facts import Fact, FactKind, Quantity
+from backend.concepts.facts import CONSULTANT_ONLY, Fact, FactKind, Quantity
 
 
 class StatementResponse(BaseModel):
@@ -41,6 +43,7 @@ class ConceptObjectResponse(BaseModel):
     items: list[ConceptItemResponse]
     data_type: str | None
     data_type_decision_id: str | None
+    name_decision_id: str | None
     joined: list[JoinedNameResponse]
 
 
@@ -87,6 +90,14 @@ class DecideConceptRequest(BaseModel):
     accepted: bool = True
     #: La scelta che la pagina mostrava su questo punto: se nel frattempo e' cambiata, 409.
     replaces: str | None = None
+    #: Un'aggiunta fatta a mano: rimette anche cio' che era stato tolto.
+    adds: bool = False
+
+    @model_validator(mode="after")
+    def _removable(self) -> Self:
+        if not self.accepted and (self.adds or self.fact.kind in CONSULTANT_ONLY):
+            raise ValueError("Questa scelta si annulla, non si rifiuta.")
+        return self
 
 
 class ObjectMatchResponse(BaseModel):

@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.concepts.facts import Fact
-from backend.concepts.model import Decision, Statement
+from backend.concepts.model import Decision, Statement, standing
 from backend.db import canonical_session
 from backend.memory.knowledge_graph import canonical
 from backend.memory.provenance import SUPPORTING_STATUSES
@@ -36,6 +36,10 @@ _SAID = (
 
 class DecisionChanged(RuntimeError):
     """Un collega ha gia' deciso su questo punto dopo che la pagina e' stata aperta."""
+
+
+class AlreadyThere(RuntimeError):
+    """Si aggiunge a mano una cosa che il consulente ha gia' messo nel modello."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,24 +84,25 @@ def save_reading(ids: ScopeIds, found: Mapping[str, Sequence[Fact]]) -> None:
             )
 
 
-def decide(ids: ScopeIds, fact: Fact, sentence: str, *, accepted: bool, replaces: str | None) -> None:
+def decide(ids: ScopeIds, fact: Fact, sentence: str, *, accepted: bool, replaces: str | None, adds: bool) -> None:
     """Salva la scelta del consulente su ``fact``, al posto di quella che la pagina mostrava (``replaces``).
 
     Raises:
         DecisionChanged: la scelta che vale adesso non e' quella che il consulente aveva davanti.
+        AlreadyThere: con ``adds``, se la scelta c'e' gia'.
     """
     with canonical_session(ids.consultant_id, ids.client_id) as session:
         _lock(session, ids)
-        standing = [one for one in _decisions(session, ids) if one.id == replaces or one.fact.about() == fact.about()]
-        if {one.id for one in standing} != ({replaces} if replaces else set()):
-            raise DecisionChanged
-        for one in standing:
+        now = standing(_decisions(session, ids), fact, adds=adds)
+        if (now.shown.id if now.shown else None) != replaces:
+            raise AlreadyThere if adds else DecisionChanged
+        for one in now.replaced:
             canonical.retire_claim(ids.consultant_id, ids.client_id, one.id, tx=session)
         claim_id = canonical.write_claim(
             ids.consultant_id, ids.client_id, sentence, "data", project_id=ids.project_id,
             claim_status="confirmed" if accepted else "unsupported", confidence=1.0,
             attributed_to="Consulente", source_name="Modello a oggetti", created_by="consultant",
-            concepts=[_written(fact)], supersedes_id=replaces, tx=session,
+            concepts=[_written(fact)], supersedes_id=now.replaced[-1].id if now.replaced else None, tx=session,
         )
         if not accepted:
             # Una cosa tolta non e' un'affermazione da citare: si tiene solo per non riproporla.

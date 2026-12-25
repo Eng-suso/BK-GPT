@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from backend.api.route_limits import limited
 from backend.concepts import reading, service
 from backend.llm.budget import require_usage_available
-from backend.memory.knowledge_graph.concepts import DecisionChanged
+from backend.memory.knowledge_graph.concepts import AlreadyThere, DecisionChanged
 from backend.rate_limits import AI_ACTION, AI_ACTION_SLOTS
 from backend.schemas.concepts import DecideConceptRequest, ObjectComparisonResponse, ObjectModelResponse, ReadSourcesResponse
 from backend.security import require_principal
@@ -51,6 +51,8 @@ def decide_concept(project_id: str, request: DecideConceptRequest) -> Response:
             service.decide(project_id, request)
     except DecisionChanged as exc:
         raise HTTPException(status_code=409, detail="Un collega ha già modificato questo punto: la pagina è stata aggiornata.") from exc
+    except AlreadyThere as exc:
+        raise HTTPException(status_code=409, detail="Elemento già presente nel modello: si modifica dalla sua scheda.") from exc
     return Response(status_code=204)
 
 

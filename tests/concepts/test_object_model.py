@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from backend.concepts.comparison import LogObjects, compare
 from backend.concepts.facts import Fact, same_name
-from backend.concepts.model import ConceptModel, Decision, Side, Statement, agree, build
+from backend.concepts.model import ConceptModel, Decision, Side, Statement, agree, build, standing
 from backend.concepts.reading import ConceptReading, parse, render
 from backend.eventlog.seen_objects import SeenObjects, SeenSide, SeenType
 
@@ -121,6 +121,55 @@ def test_the_consultant_can_change_how_a_name_is_written():
     assert [(one.name, one.other_names) for one in model.objects] == [("Ordine", ["ordini"])]
 
 
+def test_a_link_without_a_quantity_leaves_the_sources_speaking():
+    sources = [said(1, "Una fattura per ordine", link("ordine", "fattura", "one"))]
+    assert side(build(sources, [chosen(1, link("ordine", "fattura"))]), "ordine", "fattura").quantity == "one"
+    sources.append(said(2, "Anche tre fatture", link("ordine", "fattura", "many")))
+    assert side(build(sources, [chosen(1, link("ordine", "fattura"))]), "ordine", "fattura").disputed
+
+
+def test_a_removed_link_goes_in_both_directions_and_its_objects_stay():
+    sources = [said(1, "x", link("ordine", "fattura", "one"), link("fattura", "ordine", "one"))]
+    model = build(sources, [chosen(1, link("fattura", "ordine"), accepted=False)])
+    assert model.links == [] and sorted(one.name for one in model.objects) == ["fattura", "ordine"]
+
+
+def test_every_responsibility_of_a_role_is_kept():
+    model = build([
+        said(1, "x", Fact(kind="role", object="richiesta", name="responsabile", detail="la approva")),
+        said(2, "y", Fact(kind="role", object="richiesta", name="responsabile", detail="la chiude")),
+    ], [])
+    assert [(one.details, len(one.statements)) for one in model.objects[0].items] == [(["la approva", "la chiude"], 2)]
+
+
+def test_a_very_long_rule_can_be_removed():
+    sources = [said(1, "a" * 799 + " " + "b" * 50, Fact(kind="rule", object="fattura"))]
+    shown = build(sources, []).objects[0].items[0].fact
+    back = Fact.model_validate(shown.model_dump())
+    # Tolta la regola, l'oggetto di cui parla la frase resta.
+    assert [(one.name, one.items) for one in build(sources, [chosen(1, back, accepted=False)]).objects] == [("fattura", [])]
+
+
+def test_a_new_choice_replaces_the_ones_taken_under_both_names():
+    decisions = [
+        chosen(1, link("ordine", "fattura", "one")), chosen(2, link("ordine", "invoice", "many")),
+        chosen(3, Fact(kind="same", object="invoice", name="fattura")),
+    ]
+    now = standing(decisions, link("ordine", "fattura", "at_most_one"), adds=False)
+    assert now.shown == decisions[1] and now.replaced == tuple(decisions[:2])
+
+
+def test_adding_by_hand_brings_back_what_was_removed():
+    decisions = [
+        chosen(1, Fact(kind="object", object="fornitore"), accepted=False), chosen(2, link("fornitore", "ordine"), accepted=False),
+        chosen(3, Fact(kind="object", object="lotto"), accepted=False),
+    ]
+    now = standing(decisions, link("ordine", "fornitore"), adds=True)
+    assert now.shown is None and now.replaced == tuple(decisions[:2])
+    # Chi non aggiunge ma corregge deve sapere che un collega ha tolto.
+    assert standing(decisions, Fact(kind="object", object="lotto"), adds=False).shown == decisions[2]
+
+
 def test_joining_in_a_circle_does_not_hang():
     turns = [("a1 uno", "b2 due"), ("b2 due", "c3 tre"), ("c3 tre", "a1 uno")]
     model = build([said(1, "x", Fact(kind="object", object="a1 uno"))],
@@ -174,6 +223,14 @@ def test_only_equal_names_are_matched_alone_and_the_rest_is_shown():
     assert found.sides == () and [one.type for one in found.undeclared] == ["Order", "Vendor"]
 
 
+def test_a_type_chosen_for_one_log_does_not_hide_the_others():
+    model = build([said(1, "x", link("ordine", "fattura", "one"))], [chosen(1, Fact(kind="in_data", object="ordine", name="Order"))])
+    other = SeenObjects((SeenType("Ordini", 4), SeenType("fatture", 4)), (SeenSide("Ordini", "fatture", 4, 0, 0, 1, (), ()),))
+    found = compare(model, [LogObjects("uno", "", "p", "", SEEN), LogObjects("due", "", "q", "", other)])
+    assert [(one.log_id, one.type, one.chosen) for one in found.matches if one.key == model.objects[1].key or one.type.startswith("Ord")] == [
+        ("uno", "Order", True), ("due", "Ordini", False)]
+
+
 # --------------------------------------------------------------------------- #
 # Che cosa si tiene della risposta del modello
 # --------------------------------------------------------------------------- #
@@ -200,6 +257,12 @@ def test_a_reading_keeps_only_what_the_sentence_says():
         "s1": (Fact(kind="state", object="fattura", name="bloccata"), Fact(kind="activity", object="fattura", name="Richiamare la fattura")),
         "s2": (),
     }
+
+
+def test_a_name_in_another_alphabet_is_looked_for_as_it_is_written():
+    answer = ConceptReading.model_validate({"facts": [
+        {"statement": 0, "kind": "object", "object": name, "name": None, "quantity": None, "detail": None} for name in ("заказ", "счёт", "€")]})
+    assert parse(answer, [said(0, "Каждый Заказ")]) == {"s0": (Fact(kind="object", object="заказ"),)}
 
 
 def test_the_prompt_shows_each_sentence_with_its_number_and_its_words():
