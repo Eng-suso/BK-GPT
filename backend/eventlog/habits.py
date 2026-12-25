@@ -41,6 +41,8 @@ _EXCEPTIONS = (0.003, 0.0, 0.01, 0.03, None)
 _LIMITS = (inf, 14.0, 12.5, 11.0, 10.0, 9.3, 8.7, 7.9, 7.2, 6.5, 5.8, 5.0, 4.3, 3.6)
 #: Prove che bastano a dire che una combinazione non capita mai (``Combinations.against``).
 _PROOFS = (60.0, 40.0, 30.0, 24.0)
+#: Dove tanti casi veri sono rifiutati dal resto il log ha errori: per ognuno, quanti ammessi sono errori anche loro.
+_MISTAKEN = 0.05
 #: Casi che servono per dire che e' un'abitudine e non una coincidenza.
 _MIN_CASES = 15
 #: Casi tenuti da parte che servono per scegliere i limiti.
@@ -157,16 +159,22 @@ def learn(variants: Counter[Trace], *, drawing: Block | None = None) -> Habits:
 
 
 def _proof(trial: Trial, accepts: Callable[[Trace], bool]) -> float | None:
-    """Quanta prova chiedere a una combinazione; ``None`` se non aiutano a distinguere i casi veri dagli alterati."""
+    """Quanta prova chiedere a una combinazione; ``None`` se rifiuterebbero casi veri senza niente in cambio.
+
+    A pari valore si tengono: i casi alterati quasi mai violano una combinazione, e il loro silenzio non la smentisce.
+    """
     combinations = Combinations.of(trial.used)
     against = [
         (len(cases), np.array([combinations.against(case) for case in cases if accepts(case)]))
         for cases in (trial.real, trial.altered)
     ]
     best, chosen = worth(*(len(found) / size for size, found in against)), None
+    (real, usual), (altered, unseen) = against
+    mistaken = _MISTAKEN * (real - len(usual))
     for proof in _PROOFS:
-        value = worth(*(int((found <= proof).sum()) / size for size, found in against))
-        if value > best:
+        kept = min(int((usual <= proof).sum()) + mistaken, len(usual))
+        value = worth(kept / real, int((unseen <= proof).sum()) / altered)
+        if value >= best:
             best, chosen = value, proof
     return chosen
 

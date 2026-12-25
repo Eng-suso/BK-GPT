@@ -11,6 +11,7 @@ from backend.eventlog import split
 from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.alignment import Corrections
 from backend.eventlog.habits import learn
+from scripts.benchmark_generated import measure
 
 #: Chi entra da «a» esce da «x», chi entra da «b» esce da «y»: il disegno ammette anche gli incroci.
 FAR = Counter({("a", "m", "n", "o", "x"): 500, ("b", "m", "n", "o", "y"): 500})
@@ -104,3 +105,11 @@ def test_a_drawing_is_remembered_without_keeping_the_cases(detail):
 
     assert split._drawn(Counter(dict(reversed(FAR.items()))), detail) is first
     assert all(isinstance(key, bytes) for key in split._DRAWN)
+
+
+def test_two_linked_choices_are_learned_even_from_a_log_with_mistakes():
+    # Un caso su cinque ha un errore, e nessun caso alterato dell'esame viola il legame: prima la regola si spegneva.
+    found = measure(4038)
+
+    assert found["P"] > 0.95
+    assert found["N"] > 0.95
