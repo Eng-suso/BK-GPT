@@ -23,14 +23,21 @@ class Verdicts:
     def __init__(self) -> None:
         self._known: dict[Block, _Verdict] = {}
 
-    def admitted(self, drawing: Block, cases: Iterable[tuple[Trace, int]], *, at_most: float = inf) -> int:
-        """Quanti casi il disegno permette, contando quante volte capita ognuno. Superato ``at_most`` smette di contare."""
+    def admitted(self, drawing: Block, cases: Iterable[tuple[Trace, int]], *, at_most: float = inf, refusing: float = inf) -> int:
+        """Quanti casi il disegno permette, contando quante volte capita ognuno.
+
+        Smette di contare superati ``at_most`` casi permessi, o ``refusing`` rifiutati.
+        """
         admits = self._of(drawing).admits
-        found = 0
+        found = refused = 0
         for case, times in cases:
             if admits(case):
                 found += times
                 if found > at_most:
+                    break
+            else:
+                refused += times
+                if refused > refusing:
                     break
         return found
 

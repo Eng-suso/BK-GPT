@@ -39,12 +39,18 @@ class Trial:
         Se non puo' superare ``beat`` si ferma prima: torna un valore che non lo supera, non il suo.
         """
         verdicts, reals, altered = self._judging
-        real = verdicts.admitted(drawing, reals) / len(self.real)
+        # Mezzo caso di margine: un arrotondamento non deve decidere fra due disegni pari.
+        too_many = len(self.real) * (1 - beat ** (1 / _FALSE_ALARM)) + 0.5 if beat > 0 else inf
+        real = verdicts.admitted(drawing, reals, refusing=too_many) / len(self.real)
         if (best := worth(real, 0)) <= beat:
             return best
-        # Mezzo caso di margine: un arrotondamento non deve decidere fra due disegni pari.
         enough = len(self.altered) * (1 - beat / best) + 0.5 if beat > 0 else inf
-        return worth(real, verdicts.admitted(drawing, altered, at_most=enough) / len(self.altered))
+        found = worth(real, verdicts.admitted(drawing, altered, at_most=enough) / len(self.altered))
+        if found > beat:
+            # Il prossimo si confronta con questo: davanti i casi su cui sbaglia, che dicono prima se fa peggio.
+            reals.sort(key=lambda case: verdicts.admitted(drawing, [case]) > 0)
+            altered.sort(key=lambda case: verdicts.admitted(drawing, [case]) == 0)
+        return found
 
     def precision(self, drawing: Block) -> float:
         """Quanto di cio' che il disegno permette succede nei casi da cui si impara."""
