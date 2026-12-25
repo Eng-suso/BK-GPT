@@ -190,6 +190,34 @@ class WorkspaceProcessHandoff(WorkspaceBase):
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
 
 
+class WorkspaceHandoffContent(WorkspaceBase):
+    """Che cosa passa fra due processi: contenuto, mezzo, attesa, quanto torna incompleto.
+
+    Sta fuori da `WorkspaceProcessHandoff`: annullare una conferma cancella quella riga, non il racconto.
+    """
+
+    __tablename__ = "workspace_handoff_contents"
+    __table_args__ = (
+        CheckConstraint("from_process_id <> to_process_id", name="ck_handoff_content_two_processes"),
+        CheckConstraint("wait_minutes >= 0", name="ck_handoff_content_wait"),
+        CheckConstraint("incomplete_percent BETWEEN 0 AND 100", name="ck_handoff_content_incomplete"),
+    )
+
+    from_process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True
+    )
+    to_process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    what: Mapped[str] = mapped_column(Text, nullable=False)
+    channel: Mapped[str] = mapped_column(String, nullable=False)
+    wait_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    incomplete_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    note: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class WorkspaceImpactReviewAction(WorkspaceBase):
     """Consultant hypotheses and follow-ups, separate from the As-Is authority."""
 

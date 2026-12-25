@@ -48,8 +48,11 @@ from backend.workspace_database.macro_processes import (
 from backend.workspace_database.process_handoffs import (
     HandoffNotFound,
     SplitHandoff,
+    clear_handoff_content,
     decide_process_handoff,
+    describe_handoff,
     forget_handoff_decision,
+    list_handoff_contents,
     list_process_handoffs,
     rejected_handoffs,
 )
@@ -237,6 +240,9 @@ from backend.workspace_storage import (
 )
 
 __all__ = [
+    "clear_handoff_content",
+    "describe_handoff",
+    "list_handoff_contents",
     "ACQUISITION_BACKOFF_SECONDS",
     "ACQUISITION_LEASE_SECONDS",
     "ACQUISITION_MAX_ATTEMPTS",
