@@ -1,0 +1,13 @@
+{
+  "objects": ["commessa", "ordine di lavoro", "SAL", "fattura", "rapportino", "richiesta materiali"],
+  "optional_objects": ["stato avanzamento lavori", "squadra", "cantiere", "materiale", "cliente"],
+  "links": [
+    ["commessa", "ordine di lavoro", "at_least_one"],
+    ["commessa", "SAL", "many"],
+    ["SAL", "fattura", "one"],
+    ["ordine di lavoro", "rapportino", "many"],
+    ["rapportino", "ordine di lavoro", "one"]
+  ],
+  "forbidden_objects": ["preventivo", "contratto", "ordine di acquisto", "penale", "collaudo"],
+  "forbidden_links": [["rapportino", "ordine di lavoro", "many"], ["SAL", "fattura", "many"], ["commessa", "fattura", "one"]]
+}
