@@ -257,7 +257,16 @@ def test_two_companies_with_their_own_process_are_not_cut_into_phases():
     for lane in process.bpmn_topology.lanes:
         if set(lane.actor_ids) <= moved:
             lane.pool_id = "fornitore"
+    # Ognuna ha un inizio e una fine suoi: una freccia di sequenza non esce dal suo pool.
+    process.events += [
+        ProcessEvent(id="inizio_fornitore", label="Ordine ricevuto", type="start"),
+        ProcessEvent(id="fine_azienda", label="Ordine inviato", type="end"),
+    ]
+    between = next(edge for edge in process.flow_edges if edge.target_id == "v3_s0")
+    process.flow_edges.append(ProcessFlowEdge(id="fine_a", source_id=between.source_id, target_id="fine_azienda", label=""))
+    between.source_id = "inizio_fornitore"
     model = compiled(process)
+    apply_enterprise_layout(semantic_model_to_bpmn_xml(model))
     assert any(node.processId for node in model.flowNodes)
     assert not any(node.type == "subProcess" for node in model.flowNodes)
 

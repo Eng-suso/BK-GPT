@@ -38,6 +38,18 @@ Modello:
   restano 2017 (97,3) e 2019 (97,0), dove decidono pochi casi per log.
 - Prossimo passo: 2017 e 2019, tempo su 2020, 2021 e 2025, ordini parziali.
 
+## 2026-12-25 — Il lavoro che passa fra due pool si disegna — fatto
+
+- Branch `claude/pensive-noether-ofn1bn`, PR #316. Difetto trovato dalla corsa dal vivo di KD-M3: 24 piani su 53 non si disegnavano.
+- Scelta: i pool attraversati da una freccia di sequenza diventano corsie di un processo solo. Scartato: trasformare la freccia in messaggio, perché ogni
+  processo tagliato avrebbe avuto bisogno di inizi, attese e fini che nessuna fonte ha raccontato, e un gateway non può mandare messaggi.
+- Misura: 24 piani su 24 disegnati, validi OMG, 0 passi persi.
+- Trovati e corretti insieme: chi è citato solo in una corsia finiva nel pool sbagliato; un messaggio era scartato se il pool principale non era il primo.
+- Prove: unità `test_sequence_between_pools.py`; integrazione con Postgres `test_draft_across_companies.py`; prodotto acceso, dal piano al canvas.
+- Gate UX: `ux/KD-pool/`, desktop e mobile, aperte e lette.
+- Skill: ui-visual-validator (criteri), code-review, simplify.
+- Resta: un passo dichiarato compensazione perde i flussi che lo raccontano (ROADMAP di Knowledge Discovery, KD-M4).
+
 ## 2026-12-25 — KD-M0, M1, M2: banco di misura della Knowledge Discovery — fatto
 
 - Branch / PR: `claude/pensive-noether-ofn1bn`, #312. Roadmap di Sohayb: battere lo stato dell'arte, non solo la versione precedente di DeliR.
