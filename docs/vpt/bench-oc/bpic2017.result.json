@@ -110,7 +110,7 @@
    }
   },
   "kpi": {
-   "sha256": "ea25c8a9d19382bd3bfeefb3de83c9799d6d1edb193ce73759cc06ea0c266699",
+   "sha256": "94261ce5c6c62e8c5607e5979ba91c8b1de63209070543beb3497045ebe993b5",
    "values": {
     "bottleneck": null,
     "byActivity": [
@@ -337,13 +337,11 @@
     },
     "enablementObserved": false,
     "firstEnableObserved": false,
-    "paused": {
-     "avg": 133754.8695
-    },
     "processing": null,
     "source": "real",
     "throughputPerHour": 3.306,
-    "…": 3
+    "timedCases": 0,
+    "…": 2
    }
   },
   "comparisons": {
@@ -3077,27 +3075,27 @@
   }
  },
  "run": {
-  "commit": "6c74023a07ac6ca2a4710e004197b5b816308548",
+  "commit": "d4d3e125d2d1ad9d5ebddb1861462060daeda95a",
   "engine_changes": false,
-  "ran_at": "2026-12-24T22:19:41+00:00",
+  "ran_at": "2026-12-25T08:12:37+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
   "peak_mb": 5644,
   "seconds": {
-   "read": 53.04,
-   "map": 19.21,
+   "read": 55.08,
+   "map": 20.79,
    "mapping": 0.0,
-   "kpi": 8.06,
-   "comparisons": 5.0,
-   "timings": 1.57,
-   "diagnostics": 13.45,
-   "documents": 4.36,
-   "rules": 4.47,
-   "codes": 4.38,
-   "groups": 11.63,
-   "drawing": 34.68
+   "kpi": 6.78,
+   "comparisons": 4.45,
+   "timings": 1.3,
+   "diagnostics": 11.46,
+   "documents": 3.14,
+   "rules": 2.89,
+   "codes": 3.84,
+   "groups": 10.38,
+   "drawing": 29.36
   }
  }
 }
