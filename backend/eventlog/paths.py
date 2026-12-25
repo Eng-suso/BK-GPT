@@ -57,7 +57,7 @@ class Paths:
 
     def can_start(self, step: str) -> bool:
         """Se un caso puo' cominciare da questo passo."""
-        return bool(self._step(self._start, step))
+        return bool(self.step(self.start, step))
 
     def admits(self, trace: Trace) -> bool:
         """Se il disegno permette il caso cosi' com'e'."""
