@@ -41,6 +41,7 @@ Modello:
 - Review: `code-review`, 14 rilievi, tutti corretti con una prova. I più seri: dopo aver unificato due nomi una scelta non si poteva più cambiare; un
   oggetto tolto non si poteva riaggiungere; ogni correzione rileggeva tutti gli event log. Qualità e sicurezza riviste a mano, regole ast-grep pulite.
 - Trovato dalla suite: il nuovo compito mancava dal documento dei fornitori AI. Aggiunto.
+- Trovato dalla CI: senza il database della conoscenza la scheda rispondeva 500. Ora dice il motivo (503), e il job full-stack ha quel database.
 - Resta aperto: un codice dentro un testo libero («vedi ordine 45») non si riconosce.
 - Gate UX: `ux/OC-M4/`, desktop e mobile, aperte e lette.
 - Skill: frontend-dev-guidelines, ui-ux-designer, react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review,
