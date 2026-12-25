@@ -1,0 +1,859 @@
+{
+ "note": "Regole fra oggetti: gli esiti di DeliR e, in «sql», gli oggetti che scripts/object_rules_reference.py trova in violazione da solo. «in_doubt»: violazioni per SQL che DeliR dichiara non determinabili, per motivo. «different»: oggetti su cui i due non concordano.",
+ "logs": [
+  {
+   "name": "order-management",
+   "dataset": "ocel-order-management",
+   "file": "order-management.json",
+   "mapping": {
+    "case_id": [
+     "orders"
+    ],
+    "activity": [
+     "ocel:activity"
+    ],
+    "timestamp": "ocel:timestamp"
+   },
+   "closed_by": [
+    "pay order"
+   ],
+   "endings": {
+    "items": [
+     "pay order"
+    ],
+    "packages": [
+     "package delivered"
+    ]
+   },
+   "rules": [
+    {
+     "name": "Ordine con uno o più articoli",
+     "rule": {
+      "kind": "linked_count",
+      "linked": {
+       "type": "items"
+      },
+      "minimum": 1
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 2000,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Ordine con al massimo 8 articoli",
+     "rule": {
+      "kind": "linked_count",
+      "linked": {
+       "type": "items"
+      },
+      "times": 8
+     },
+     "result": {
+      "counts": {
+       "violated": 45,
+       "unknown": 0,
+       "respected": 1955,
+       "not_applicable": 0
+      },
+      "sql": 45,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Pacco con al massimo 10 articoli",
+     "rule": {
+      "kind": "linked_count",
+      "object_type": "packages",
+      "linked": {
+       "type": "items"
+      },
+      "times": 10
+     },
+     "result": {
+      "counts": {
+       "violated": 169,
+       "unknown": 0,
+       "respected": 959,
+       "not_applicable": 0
+      },
+      "sql": 169,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Prelievo di un articolo alla volta",
+     "rule": {
+      "kind": "linked_count",
+      "object_type": "employees",
+      "linked": {
+       "type": "items"
+      },
+      "step": "pick item",
+      "minimum": 1,
+      "times": 1
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 7,
+       "not_applicable": 11
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Tutti gli articoli prelevati prima della spedizione",
+     "rule": {
+      "kind": "before",
+      "object_type": "packages",
+      "step": "pick item",
+      "other": "send package",
+      "linked": {
+       "type": "items",
+       "every": true
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 1128,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Ordine confermato prima del pagamento",
+     "rule": {
+      "kind": "before",
+      "step": "confirm order",
+      "other": "pay order"
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 2000,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Articoli del pacco confermati prima della spedizione",
+     "rule": {
+      "kind": "before",
+      "object_type": "packages",
+      "step": "confirm order",
+      "other": "send package",
+      "linked": {
+       "type": "items",
+       "every": true
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 129,
+       "unknown": 0,
+       "respected": 999,
+       "not_applicable": 0
+      },
+      "sql": 129,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Almeno un articolo già pagato alla spedizione",
+     "rule": {
+      "kind": "before",
+      "object_type": "packages",
+      "step": "pay order",
+      "other": "send package",
+      "linked": {
+       "type": "items",
+       "every": false
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 176,
+       "unknown": 0,
+       "respected": 952,
+       "not_applicable": 0
+      },
+      "sql": 176,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Articoli consegnati entro 30 giorni dalla conferma",
+     "rule": {
+      "kind": "after",
+      "step": "confirm order",
+      "other": "package delivered",
+      "within_days": 30,
+      "linked": {
+       "type": "items",
+       "every": true
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 213,
+       "unknown": 0,
+       "respected": 1787,
+       "not_applicable": 0
+      },
+      "sql": 213,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Ordine confermato con tutti gli articoli",
+     "rule": {
+      "kind": "with_all",
+      "step": "confirm order",
+      "linked": {
+       "type": "items"
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 2000,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Pacco creato con tutti gli articoli dell'ordine",
+     "rule": {
+      "kind": "with_all",
+      "object_type": "packages",
+      "step": "create package",
+      "linked": {
+       "type": "items"
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 1128,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Nessun pagamento con articoli da riordinare",
+     "rule": {
+      "kind": "not_while",
+      "object_type": "orders",
+      "step": "pay order",
+      "other": "item out of stock",
+      "until": "reorder item",
+      "linked": {
+       "type": "items"
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 175,
+       "unknown": 0,
+       "respected": 1825,
+       "not_applicable": 0
+      },
+      "sql": 175,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Articolo: nessun prelievo fra esaurito e riordino",
+     "rule": {
+      "kind": "not_while",
+      "object_type": "items",
+      "step": "pick item",
+      "other": "item out of stock",
+      "until": "reorder item"
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 7659,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Totale articoli pari all'importo dell'ordine",
+     "rule": {
+      "kind": "linked_amount",
+      "linked": {
+       "type": "items"
+      },
+      "amount": {
+       "column": "orders · price",
+       "linked_column": "items · price",
+       "total": "equal",
+       "tolerance_percent": 1
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 231,
+       "unknown": 0,
+       "respected": 1769,
+       "not_applicable": 0
+      },
+      "sql": 231,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Nessun sollecito per ordini con articoli in consegna fallita",
+     "rule": {
+      "kind": "not_together",
+      "step": "payment reminder",
+      "other": "failed delivery",
+      "linked": {
+       "type": "items"
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 147,
+       "unknown": 0,
+       "respected": 296,
+       "not_applicable": 1557
+      },
+      "sql": 147,
+      "in_doubt": {},
+      "different": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "procure-to-pay",
+   "dataset": "ocel-procure-to-pay",
+   "file": "procure_to_pay.json",
+   "mapping": {
+    "case_id": [
+     "purchase_order"
+    ],
+    "activity": [
+     "ocel:activity"
+    ],
+    "timestamp": "ocel:timestamp",
+    "resource": "resource"
+   },
+   "closed_by": [
+    "Execute Payment"
+   ],
+   "endings": {},
+   "rules": [
+    {
+     "name": "Ordine con una sola fattura",
+     "rule": {
+      "kind": "linked_count",
+      "linked": {
+       "type": "invoice receipt"
+      },
+      "minimum": 1,
+      "times": 1
+     },
+     "result": {
+      "counts": {
+       "violated": 671,
+       "unknown": 0,
+       "respected": 927,
+       "not_applicable": 0
+      },
+      "sql": 671,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Fattura con almeno un'entrata merci",
+     "rule": {
+      "kind": "linked_count",
+      "object_type": "invoice receipt",
+      "linked": {
+       "type": "goods receipt"
+      },
+      "minimum": 1
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 927,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Pagamento di una fattura alla volta",
+     "rule": {
+      "kind": "linked_count",
+      "object_type": "payment",
+      "step": "Execute Payment",
+      "linked": {
+       "type": "invoice receipt"
+      },
+      "minimum": 1,
+      "times": 1
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 927,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Merce ricevuta prima della fattura",
+     "rule": {
+      "kind": "before",
+      "object_type": "invoice receipt",
+      "step": "Create Goods Receipt",
+      "other": "Create Invoice Receipt",
+      "linked": {
+       "type": "goods receipt",
+       "every": true
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 927,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Verifica prima del pagamento di ogni fattura",
+     "rule": {
+      "kind": "before",
+      "object_type": "payment",
+      "step": "Perform Two-Way Match",
+      "other": "Execute Payment",
+      "linked": {
+       "type": "invoice receipt",
+       "every": true
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 927,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Fattura entro 10 giorni dall'entrata merci",
+     "rule": {
+      "kind": "after",
+      "object_type": "goods receipt",
+      "step": "Create Goods Receipt",
+      "other": "Create Invoice Receipt",
+      "within_days": 10,
+      "linked": {
+       "type": "invoice receipt",
+       "every": false
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 1208,
+       "unknown": 0,
+       "respected": 733,
+       "not_applicable": 0
+      },
+      "sql": 1208,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Approvazione della richiesta e dell'ordine da persone diverse",
+     "rule": {
+      "kind": "different_people",
+      "object_type": "quotation",
+      "step": "Approve Purchase Order",
+      "other": "Approve Purchase Requisition",
+      "linked": {
+       "type": "purchase_requisition"
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 607,
+       "not_applicable": 320
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Entrata merci e fattura da persone diverse",
+     "rule": {
+      "kind": "different_people",
+      "step": "Create Goods Receipt",
+      "other": "Create Invoice Receipt",
+      "linked": {
+       "type": "invoice receipt"
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 927,
+       "not_applicable": 671
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Nessun ordine da richieste delegate",
+     "rule": {
+      "kind": "not_together",
+      "object_type": "quotation",
+      "step": "Create Purchase Order",
+      "other": "Delegate Purchase Requisition Approval",
+      "linked": {
+       "type": "purchase_requisition"
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 122,
+       "unknown": 1,
+       "respected": 804,
+       "not_applicable": 0
+      },
+      "sql": 122,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Nessuna entrata merci dopo il pagamento",
+     "rule": {
+      "kind": "not_while",
+      "object_type": "goods receipt",
+      "step": "Create Goods Receipt",
+      "other": "Execute Payment",
+      "linked": {
+       "type": "purchase_order"
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 234,
+       "unknown": 0,
+       "respected": 1707,
+       "not_applicable": 0
+      },
+      "sql": 234,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Pagamento con tutte le entrate merci dell'ordine",
+     "rule": {
+      "kind": "with_all",
+      "step": "Execute Payment",
+      "linked": {
+       "type": "goods receipt"
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 927,
+       "not_applicable": 671
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Pagamento pari alle fatture",
+     "rule": {
+      "kind": "linked_amount",
+      "object_type": "payment",
+      "linked": {
+       "type": "invoice receipt"
+      },
+      "amount": {
+       "column": "payment · Amount (DMBTR)",
+       "linked_column": "invoice receipt · Debit Amount (BSEG-DMBTR)",
+       "total": "equal",
+       "tolerance_percent": 2
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 927,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    },
+    {
+     "name": "Fatture entro l'importo pagato",
+     "rule": {
+      "kind": "linked_amount",
+      "object_type": "payment",
+      "linked": {
+       "type": "invoice receipt"
+      },
+      "amount": {
+       "column": "payment · Amount (DMBTR)",
+       "linked_column": "invoice receipt · Credit Amount (BSEG-WRBTR)",
+       "total": "at_most",
+       "tolerance_percent": 0
+      }
+     },
+     "result": {
+      "counts": {
+       "violated": 0,
+       "unknown": 0,
+       "respected": 927,
+       "not_applicable": 0
+      },
+      "sql": 0,
+      "in_doubt": {},
+      "different": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "bpic2019",
+   "dataset": "bpic2019",
+   "file": "BPI_Challenge_2019.xes",
+   "objects": {
+    "Ordine": "case:Purchasing Document",
+    "Fornitore": "case:Vendor"
+   },
+   "mapping": {
+    "case_id": [
+     "case:concept:name"
+    ],
+    "activity": [
+     "concept:name"
+    ],
+    "end": "time:timestamp",
+    "resource": "org:resource",
+    "nobody": [
+     "NONE"
+    ],
+    "timestamps": {
+     "timezone": "UTC"
+    },
+    "objects": [
+     {
+      "column": "case:Purchasing Document",
+      "name": "Ordine"
+     },
+     {
+      "column": "case:Vendor",
+      "name": "Fornitore"
+     }
+    ]
+   },
+   "closed_by": [
+    "Clear Invoice"
+   ],
+   "endings": {},
+   "rules": [
+    {
+     "name": "Ordine con al massimo 50 righe",
+     "rule": {
+      "kind": "linked_count",
+      "object_type": "Ordine",
+      "linked": {
+       "type": "case:concept:name"
+      },
+      "times": 50
+     }
+    },
+    {
+     "name": "Riga con un solo ordine",
+     "rule": {
+      "kind": "linked_count",
+      "linked": {
+       "type": "Ordine"
+      },
+      "minimum": 1,
+      "times": 1
+     }
+    },
+    {
+     "name": "Merce ricevuta su ogni riga prima del primo pagamento",
+     "rule": {
+      "kind": "before",
+      "object_type": "Ordine",
+      "step": "Record Goods Receipt",
+      "other": "Clear Invoice",
+      "linked": {
+       "type": "case:concept:name",
+       "every": true
+      }
+     }
+    },
+    {
+     "name": "Merce ricevuta su almeno una riga prima del pagamento",
+     "rule": {
+      "kind": "before",
+      "object_type": "Ordine",
+      "step": "Record Goods Receipt",
+      "other": "Clear Invoice",
+      "linked": {
+       "type": "case:concept:name",
+       "every": false
+      }
+     }
+    },
+    {
+     "name": "Ogni riga pagata entro 60 giorni dalla fattura",
+     "rule": {
+      "kind": "after",
+      "object_type": "Ordine",
+      "step": "Record Invoice Receipt",
+      "other": "Clear Invoice",
+      "within_days": 60,
+      "linked": {
+       "type": "case:concept:name",
+       "every": true
+      }
+     }
+    },
+    {
+     "name": "Creazione dell'ordine e registrazione fattura da persone diverse",
+     "rule": {
+      "kind": "different_people",
+      "object_type": "Ordine",
+      "step": "Create Purchase Order Item",
+      "other": "Record Invoice Receipt",
+      "linked": {
+       "type": "case:concept:name"
+      }
+     }
+    },
+    {
+     "name": "Nessuna cancellazione di righe in ordini pagati",
+     "rule": {
+      "kind": "not_together",
+      "object_type": "Ordine",
+      "step": "Clear Invoice",
+      "other": "Delete Purchase Order Item",
+      "linked": {
+       "type": "case:concept:name"
+      }
+     }
+    },
+    {
+     "name": "Nessun pagamento con blocco attivo",
+     "rule": {
+      "kind": "not_while",
+      "step": "Clear Invoice",
+      "other": "Set Payment Block",
+      "until": "Remove Payment Block"
+     }
+    },
+    {
+     "name": "Nessun pagamento di ordini con righe bloccate",
+     "rule": {
+      "kind": "not_while",
+      "object_type": "Ordine",
+      "step": "Clear Invoice",
+      "other": "Set Payment Block",
+      "until": "Remove Payment Block",
+      "linked": {
+       "type": "case:concept:name"
+      }
+     }
+    },
+    {
+     "name": "Ordine creato con tutte le righe insieme",
+     "rule": {
+      "kind": "with_all",
+      "object_type": "Ordine",
+      "step": "Create Purchase Order Item",
+      "linked": {
+       "type": "case:concept:name"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

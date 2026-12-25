@@ -249,8 +249,8 @@ def test_a_half_written_rule_is_refused(bad: dict) -> None:
 def test_a_new_rule_does_not_check_the_known_ones_again(monkeypatch: pytest.MonkeyPatch) -> None:
     log, table = _log({"senza": [("Ordine", 30), ("Paga", 35)]})
     checked: list[str] = []
-    original = rules_module._Checker.verdicts
-    monkeypatch.setattr(rules_module._Checker, "verdicts", lambda self, rule: checked.append(rule.kind) or original(self, rule))
+    original = rules_module.Checker.verdicts
+    monkeypatch.setattr(rules_module.Checker, "verdicts", lambda self, rule: checked.append(rule.kind) or original(self, rule))
     first, second = Rule(kind="before", step="Merce", other="Paga"), Rule(kind="must_happen", step="Merce")
     known: dict = {}
     alone = check_rules(log, table, MAPPING, [first], known=known)
@@ -276,7 +276,7 @@ def test_a_new_rule_does_not_check_the_known_ones_again(monkeypatch: pytest.Monk
 ])
 def test_the_next_event(steps: list, outcome: str, reason: str | None) -> None:
     log, table = _log({"caso": steps, "altro": [("Ordine", 1), ("Merce", 2), ("Fattura", 3), ("Paga", 30)]})
-    checker = rules_module._Checker(log, table, MAPPING, ("Paga",))
+    checker = rules_module.Checker(log, table, MAPPING, ("Paga",))
     verdict = dict(checker.verdicts(Rule(kind="right_after", step="Ordine", other="Merce")))["caso"]
     assert (verdict.outcome, verdict.reason) == (outcome, reason)
 
@@ -286,7 +286,7 @@ def test_activities_that_exclude_each_other() -> None:
         "due": [("Ordine", 29), ("Merce", 30), ("Fattura", 32)], "uno": [("Ordine", 29), ("Merce", 30), ("Paga", 35)],
         "aperto": [("Ordine", 29), ("Merce", 30)], "nessuno": [("Ordine", 30)],
     })
-    checker = rules_module._Checker(log, table, MAPPING, ("Paga",))
+    checker = rules_module.Checker(log, table, MAPPING, ("Paga",))
     found = dict(checker.verdicts(Rule(kind="not_together", step="Merce", other="Fattura")))
     assert {case: verdict.outcome for case, verdict in found.items() if not case.startswith("r")} == {
         "due": "violated", "uno": "respected", "aperto": "unknown", "nessuno": "not_applicable",
