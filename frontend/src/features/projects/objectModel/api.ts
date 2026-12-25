@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { http } from "@/lib/http";
@@ -34,6 +34,7 @@ const objectSchema = z.object({
   items: z.array(itemSchema),
   data_type: z.string().nullable(),
   data_type_decision_id: z.string().nullable(),
+  name_decision_id: z.string().nullable(),
   joined: z.array(z.object({ decision_id: z.string(), name: z.string() })),
 });
 
@@ -88,12 +89,21 @@ export type Fact = {
   quantity?: Quantity;
   detail?: string;
 };
-/** `replaces` è la scelta che la pagina mostrava: se un collega l'ha cambiata, il server risponde 409. */
-export type Decision = { fact: Fact; accepted?: boolean; replaces?: string | null };
+/**
+ * `replaces` è la scelta che la pagina mostrava: se un collega l'ha cambiata, il server risponde 409.
+ * `adds` è un'aggiunta a mano: rimette anche ciò che era stato tolto.
+ */
+export type Decision = { fact: Fact; accepted?: boolean; replaces?: string | null; adds?: boolean };
 
 const url = (projectId: string) => `/v1/workspace/projects/${projectId}/object-model`;
 const modelKey = (projectId: string) => [...projectKeys.detail(projectId), "object-model"] as const;
 const comparisonKey = (projectId: string) => [...modelKey(projectId), "comparison"] as const;
+
+/** Si aspetta il modello, non il confronto: con event log grandi il confronto arriva dopo. */
+function refresh(queryClient: QueryClient, projectId: string): Promise<void> {
+  void queryClient.invalidateQueries({ queryKey: comparisonKey(projectId) });
+  return queryClient.invalidateQueries({ queryKey: modelKey(projectId), exact: true });
+}
 
 export function useObjectModel(projectId: string) {
   return useQuery({
@@ -120,7 +130,7 @@ export function useReadSources(projectId: string) {
         if (unread === 0 || read === 0) return;
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: modelKey(projectId) }),
+    onSettled: () => refresh(queryClient, projectId),
   });
 }
 
@@ -129,7 +139,7 @@ function useModelChange<Input>(projectId: string, send: (input: Input) => Promis
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: send,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: modelKey(projectId) }),
+    onSettled: () => refresh(queryClient, projectId),
   });
 }
 

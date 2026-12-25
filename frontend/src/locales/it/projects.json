@@ -635,7 +635,8 @@
       "empty": "Nessuna relazione dichiarata.",
       "per": "{{other}} per ogni {{object}}",
       "quantity": "Numero di {{other}} per ogni {{object}}",
-      "undeclared": "Non dichiarato"
+      "undeclared": "Non dichiarato",
+      "toChoose": "Da scegliere"
     },
     "quantity": {
       "one": "Esattamente 1",

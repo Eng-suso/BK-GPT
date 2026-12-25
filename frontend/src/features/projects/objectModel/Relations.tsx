@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Undo2 } from "lucide-react";
+import { Trash2, Undo2 } from "lucide-react";
 
 import { VocabularySelect } from "@/components/form";
 import { StatusIndicator, type StatusTone } from "@/components/status";
@@ -23,11 +23,26 @@ export function Relations({ links, statements, change }: {
     <ul className="flex flex-col gap-3">
       {links.map((sides) => (
         <li key={`${sides[0].object}|${sides[0].other}`} className="ui-surface ui-surface-panel flex flex-col px-4 py-3">
-          <h4 className="text-body-sm font-semibold text-foreground">{capital(sides[0].objectName)} – {capital(sides[0].otherName)}</h4>
+          <Heading side={sides[0]} change={change} />
           {sides.map((side) => <Side key={side.object} side={side} statements={statements} change={change} />)}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Togliere una relazione toglie tutti e due i versi: basta dirlo del primo. */
+function Heading({ side, change }: { side: CheckedSide; change: Change }): React.JSX.Element {
+  const { t } = useTranslation("projects");
+  const name = `${capital(side.objectName)} – ${capital(side.otherName)}`;
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <h4 className="min-w-0 text-body-sm font-semibold break-words text-foreground">{name}</h4>
+      <Button variant="ghost" size="icon-sm" disabled={change.pending} aria-label={t("objectModel.objects.remove", { name })}
+        onClick={() => change.decide({ fact: { kind: "link", object: side.objectName, name: side.otherName }, accepted: false, replaces: side.decision_id })}>
+        <Trash2 aria-hidden />
+      </Button>
+    </div>
   );
 }
 
@@ -45,7 +60,8 @@ function Side({ side, statements, change }: { side: CheckedSide; statements: Map
         <VocabularySelect
           aria-label={t("objectModel.links.quantity", { object, other })}
           value={side.quantity ?? ""}
-          placeholder={t("objectModel.links.undeclared")}
+          placeholder={t(side.disputed ? "objectModel.links.toChoose" : "objectModel.links.undeclared")}
+          disabled={change.pending}
           options={QUANTITIES.map((value) => ({ value, label: t(`objectModel.quantity.${value}`) }))}
           onChange={(value) => change.decide({ fact: { kind: "link", object, name: other, quantity: value as Quantity }, replaces: side.decision_id })}
         />

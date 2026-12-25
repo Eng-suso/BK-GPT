@@ -93,7 +93,7 @@ function Model({ projectId, model }: { projectId: string; model: ObjectModel }):
               <li key={`${one.log}|${one.type}`} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-body-sm">
                 {t("objectModel.undeclared.item", { type: one.type, count: one.objects, log: one.log })}
                 <Button size="xs" variant="ghost" disabled={change.pending} aria-label={`${t("objectModel.add.object")}: ${one.type}`}
-                  onClick={() => change.decide({ fact: { kind: "object", object: one.type } })}><Plus aria-hidden />{t("objectModel.add.object")}</Button>
+                  onClick={() => change.decide({ adds: true, fact: { kind: "object", object: one.type } })}><Plus aria-hidden />{t("objectModel.add.object")}</Button>
               </li>
             ))}
           </ul>

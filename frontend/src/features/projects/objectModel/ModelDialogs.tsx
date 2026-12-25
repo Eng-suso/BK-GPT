@@ -27,15 +27,15 @@ export function ModelDialog({ projectId, opened, names, onClose }: { projectId: 
   const decision = (): Decision | null => {
     switch (opened.form) {
       case "object":
-        return first ? { fact: { kind: "object", object: first } } : null;
+        return first ? { adds: true, fact: { kind: "object", object: first } } : null;
       case "link":
         return first && second && first.toLocaleLowerCase() !== second.toLocaleLowerCase()
-          ? { fact: { kind: "link", object: first, name: second, quantity: quantity || undefined } } : null;
+          ? { adds: true, fact: { kind: "link", object: first, name: second, quantity: quantity || undefined } } : null;
       case "edit":
-        return first && first !== opened.one.name ? { fact: { kind: "same", object: opened.one.name, name: first } } : null;
+        return first && first !== opened.one.name ? { replaces: opened.one.name_decision_id, fact: { kind: "same", object: opened.one.name, name: first } } : null;
       case "detail":
-        if (sentence) return more ? { fact: { kind, object: opened.one.name, detail: more } } : null;
-        return first ? { fact: { kind, object: opened.one.name, name: first, detail: (kind !== "activity" && more) || undefined } } : null;
+        if (sentence) return more ? { adds: true, fact: { kind, object: opened.one.name, detail: more } } : null;
+        return first ? { adds: true, fact: { kind, object: opened.one.name, name: first, detail: (kind !== "activity" && more) || undefined } } : null;
     }
   };
   const ready = decision();

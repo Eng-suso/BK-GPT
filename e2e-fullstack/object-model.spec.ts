@@ -90,6 +90,15 @@ test('dalle interviste al confronto con i dati', async ({ page, baseURL }) => {
     await page.getByText('1 elemento rimosso').click();
     await page.getByRole('button', { name: /^Ripristina: / }).click();
     await expect(page.getByRole('heading', { name: 'Fornitore', exact: true })).toBeVisible();
+    // Una relazione si toglie intera, e gli oggetti restano; riaggiunta a mano, torna.
+    await page.getByRole('button', { name: 'Rimuovi Ordine – Fornitore' }).click();
+    await expect(page.getByRole('heading', { name: 'Ordine – Fornitore' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Fornitore', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Aggiungi relazione' }).click();
+    await page.getByLabel('Per ogni').last().fill('ordine');
+    await page.getByLabel('Oggetto collegato').fill('fornitore');
+    await page.getByRole('dialog').getByRole('button', { name: 'Aggiungi' }).click();
+    await expect(quantity(page, 'ordine', 'fornitore')).toHaveText('Esattamente 1');
   });
 
   await test.step('arrivano i dati: le scelte restano e i contrasti si contano', async () => {

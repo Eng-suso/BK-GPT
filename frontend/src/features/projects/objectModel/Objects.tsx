@@ -56,7 +56,7 @@ function ObjectCard({ one, logs, statements, change, onEdit, onAddDetail }: Omit
       {types.length > 0 ? (
         <Field label={t("objectModel.objects.dataType")} hint={matches.length > 0 ? matches.map((match) => t("objectModel.objects.matched", { type: match.type, count: match.objects })).join(" · ") : t("objectModel.objects.unmatched")}>
           {(props) => (
-            <VocabularySelect {...props} value={one.data_type ?? AUTO} onChange={chooseType}
+            <VocabularySelect {...props} disabled={change.pending} value={one.data_type ?? AUTO} onChange={chooseType}
               options={[{ value: AUTO, label: t("objectModel.objects.dataTypeAuto") }, ...types.map((type) => ({ value: type, label: type }))]} />
           )}
         </Field>
@@ -72,7 +72,7 @@ function ObjectCard({ one, logs, statements, change, onEdit, onAddDetail }: Omit
                   onRemove={(label) => ({
                     label: t("objectModel.objects.remove", { name: label }),
                     run: () => change.decide({
-                      fact: { kind, object: one.name, name: item.name ?? undefined, detail: item.detail ?? undefined }, accepted: false, replaces: item.decision_id,
+                      fact: { kind, object: one.name, name: item.name ?? undefined, detail: item.name === null ? item.detail ?? undefined : undefined }, accepted: false, replaces: item.decision_id,
                     }),
                   })} />
               ))}
@@ -109,13 +109,11 @@ function Detail({ item, cited, change, onRemove }: {
   const label = item.name ?? item.detail ?? "";
   const extra = item.name === null || !item.detail ? null : item.kind === "state" ? t("objectModel.after", { state: item.detail }) : item.detail;
   const remove = onRemove(label);
-  // La frase di una regola è già il testo: sotto resta solo da chi viene.
-  const source = item.name === null ? [...new Set(cited.map((one) => one.statement.source))].join(", ") : "";
   return (
     <li className="flex items-start justify-between gap-2">
       <div className="min-w-0">
         <p className="text-body-sm leading-relaxed break-words text-foreground">{capital(label)}{extra ? <span className="text-muted-foreground"> – {extra}</span> : null}</p>
-        {source ? <p className="text-micro text-muted-foreground">{source}</p> : null}
+        <Statements items={cited} />
       </div>
       <Button variant="ghost" size="icon-xs" disabled={change.pending} aria-label={remove.label} onClick={remove.run}><X aria-hidden /></Button>
     </li>

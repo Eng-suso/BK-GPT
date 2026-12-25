@@ -635,7 +635,8 @@
       "empty": "No relationships stated.",
       "per": "{{other}} for each {{object}}",
       "quantity": "Number of {{other}} for each {{object}}",
-      "undeclared": "Not stated"
+      "undeclared": "Not stated",
+      "toChoose": "To be chosen"
     },
     "quantity": {
       "one": "Exactly 1",

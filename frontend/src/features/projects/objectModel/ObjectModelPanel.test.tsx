@@ -16,7 +16,7 @@ const { ObjectModelPanel } = await import("./ObjectModelPanel");
 const URL = "/v1/workspace/projects/p-1/object-model";
 const side = (object: string, other: string, more = {}) => ({ object, other, quantity: null, disputed: false, stated: [], decision_id: null, ...more });
 const thing = (key: string, more = {}) => ({
-  key, name: key, other_names: [], statement_ids: [], decision_id: null, items: [], data_type: null, data_type_decision_id: null, joined: [], ...more,
+  key, name: key, other_names: [], statement_ids: [], decision_id: null, items: [], data_type: null, data_type_decision_id: null, name_decision_id: null, joined: [], ...more,
 });
 const MODEL = {
   objects: [thing("ordine"), thing("fattura", { items: [{ kind: "state", name: "bloccata", detail: "ricevuta", statement_ids: [], decision_id: "d-9" }] }), thing("consegna")],
@@ -79,13 +79,13 @@ describe("ObjectModelPanel", () => {
     expect(screen.getByText(/Ordine: 20 nei dati · fattura: da 0 a 2 · 1 senza fattura · 1 con più di 1 fattura · Esempi: ORD-3 · ordini\.csv/)).toBeInTheDocument();
     expect(screen.getByText(/1 scostamento dai dati · 1 dichiarazione discordante/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Aggiungi oggetto: DDT" }));
-    expect(sent()).toEqual([["/decisions", "POST", { fact: { kind: "object", object: "DDT" } }]]);
+    expect(sent()).toEqual([["/decisions", "POST", { adds: true, fact: { kind: "object", object: "DDT" } }]]);
   });
 
   it("togliere un dettaglio dice quale scelta si aveva davanti", async () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: "Rimuovi bloccata" }));
-    expect(sent()).toEqual([["/decisions", "POST", { fact: { kind: "state", object: "fattura", name: "bloccata", detail: "ricevuta" }, accepted: false, replaces: "d-9" }]]);
+    expect(sent()).toEqual([["/decisions", "POST", { fact: { kind: "state", object: "fattura", name: "bloccata" }, accepted: false, replaces: "d-9" }]]);
   });
 
   it("se un collega è arrivato prima lo dice e rilegge il modello", async () => {
@@ -107,6 +107,28 @@ describe("ObjectModelPanel", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Analizza 90 affermazioni" })).toBeEnabled());
   });
 
+  it("una relazione si toglie intera, e finché si salva le tendine aspettano", async () => {
+    let done = () => {};
+    answers["POST /decisions"] = () => new Promise<void>((resolve) => { done = resolve; });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Rimuovi Ordine – Fattura" }));
+    expect(sent()).toEqual([["/decisions", "POST", { fact: { kind: "link", object: "ordine", name: "fattura" }, accepted: false, replaces: "d-1" }]]);
+    const select = screen.getByRole("combobox", { name: "Numero di consegna per ogni ordine" });
+    expect(select).toBeDisabled();
+    done();
+    await waitFor(() => expect(select).toBeEnabled());
+  });
+
+  it("con fonti discordi chiede di scegliere, e cambiare nome dice quale nome si aveva davanti", async () => {
+    model = { ...MODEL, objects: [thing("ordine", { name_decision_id: "d-7" }), ...MODEL.objects.slice(1)], links: [[{ ...MODEL.links[1][0], quantity: null }, MODEL.links[1][1]]] };
+    show();
+    expect(await screen.findByRole("combobox", { name: "Numero di fattura per ogni ordine" })).toHaveTextContent("Da scegliere");
+    await userEvent.click(screen.getByRole("button", { name: "Modifica Ordine" }));
+    await userEvent.type(screen.getByLabelText(/Nome/), " di acquisto");
+    await userEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(sent()).toEqual([["/decisions", "POST", { replaces: "d-7", fact: { kind: "same", object: "ordine", name: "ordine di acquisto" } }]]));
+  });
+
   it("un confronto fallito non nasconde il modello", async () => {
     answers["GET /comparison"] = () => { throw new HttpError(500, "500", undefined); };
     show();
@@ -124,6 +146,6 @@ describe("ObjectModelPanel", () => {
     await userEvent.type(within(dialog).getByLabelText(/Oggetto collegato/), " aperto");
     await userEvent.click(within(dialog).getByRole("button", { name: "Aggiungi" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(sent()).toEqual([["/decisions", "POST", { fact: { kind: "link", object: "Ordine", name: "ordine aperto" } }]]);
+    expect(sent()).toEqual([["/decisions", "POST", { adds: true, fact: { kind: "link", object: "Ordine", name: "ordine aperto" } }]]);
   });
 });
