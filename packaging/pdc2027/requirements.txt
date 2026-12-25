@@ -1,0 +1,13 @@
+# Ciò che serve a scripts/pdc_submission.py; le versioni sono quelle di uv.lock.
+anthropic
+defusedxml
+fastapi
+httpx
+langchain-core
+langchain-openai
+numpy
+psycopg[binary,pool]
+pydantic
+pydantic-settings
+python-calamine
+sqlalchemy

@@ -9,7 +9,9 @@ di prova viene dal processo vero; l'altra meta' da un processo simile ma cambiat
 scelta, un parallelo, un ritorno) o dalla scelta sbagliata fra due legate, e il processo vero non la ammette.
 Gli errori di prova non usano ``trial``: e' con quelli che l'algoritmo sceglie, e il voto sarebbe di parte.
 
-    uv run python -m scripts.benchmark_generated [--from 0] [--logs 40] [--detail detailed]
+Con ``--family`` la verita' non e' un albero di blocchi ma una rete di un'altra forma (``generated_nets``).
+
+    uv run python -m scripts.benchmark_generated [--from 0] [--logs 40] [--detail detailed] [--family tree]
 """
 
 from __future__ import annotations
@@ -20,7 +22,8 @@ import random
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import replace
+from functools import partial
 from statistics import fmean
 from time import perf_counter
 
@@ -29,6 +32,8 @@ from backend.eventlog.habits import learn
 from backend.eventlog.paths import Paths
 from backend.eventlog.split import _drawn
 from backend.eventlog.trial import alterations
+from scripts import generated_nets
+from scripts.generated_nets import Made
 
 NOTHING = Block("nothing", 1)
 _TRAINING, _TESTED = 1_000, 100
@@ -38,13 +43,6 @@ _LONGEST = 120
 FEATURES = tuple(
     {"doppioni": bool(at & 1), "errori": bool(at & 2), "scelte legate": bool(at & 4)} for at in range(8)
 )
-
-
-@dataclass(frozen=True, slots=True)
-class Made:
-    training: Counter[Trace]
-    tested: tuple[tuple[Trace, bool], ...]
-    steps: int
 
 
 def make(seed: int) -> Made:
@@ -129,10 +127,10 @@ def _changed(model: Block, draw: random.Random) -> Block:
 def _process(names: list[str], draw: random.Random, *, depth: int = 0) -> Block:
     if len(names) == 1:
         step = Block("step", 1, names[0])
-        kind = draw.random()
-        if depth and kind < 0.12:
+        luck = draw.random()
+        if depth and luck < 0.12:
             return Block("choice", 1, children=(step, NOTHING))
-        return Block("loop", 1, children=(step, NOTHING)) if depth and kind < 0.16 else step
+        return Block("loop", 1, children=(step, NOTHING)) if depth and luck < 0.16 else step
     kind = "sequence" if depth == 0 else draw.choices(("sequence", "choice", "parallel", "loop"), (45, 28, 17, 10))[0]
     count = 2 if kind == "loop" else min(len(names), draw.randint(2, 4))
     cuts = sorted(draw.sample(range(1, len(names)), count - 1))
@@ -186,8 +184,13 @@ def _run(block: Block, draw: random.Random, linked: tuple[int, int] | None, take
     return [next(waiting[at]) for at in order]
 
 
-def measure(seed: int, detail: str = "detailed", drawing: Callable[[Counter[Trace]], Block] | None = None) -> dict:
-    made = make(seed)
+def _of_family(seed: int, family: str) -> Made:
+    features = FEATURES[seed % 4]  # Le scelte legate le decide la famiglia.
+    return generated_nets.make(seed, family, noise=0.2 if features["errori"] else 0.0, repeated=features["doppioni"])
+
+
+def measure(seed: int, detail: str = "detailed", drawing: Callable[[Counter[Trace]], Block] | None = None, *, family: str = "tree") -> dict:
+    made = make(seed) if family == "tree" else _of_family(seed, family)
     start = perf_counter()
     block = drawing(made.training) if drawing else _drawn(made.training, detail)
     seconds = perf_counter() - start
@@ -198,7 +201,7 @@ def measure(seed: int, detail: str = "detailed", drawing: Callable[[Counter[Trac
         right[good].append((paths.admits(trace) and not habits.unusual(trace)) == good)
     positive, negative = fmean(right[True]), fmean(right[False])
     both = 2 * positive * negative / (positive + negative) if positive + negative else 0.0
-    return {"seed": seed, "steps": made.steps, **FEATURES[seed % 8], "P": positive, "N": negative, "F": both, "seconds": seconds}
+    return {"seed": seed, "steps": made.steps, **FEATURES[seed % (8 if family == "tree" else 4)], "P": positive, "N": negative, "F": both, "seconds": seconds}
 
 
 def main() -> None:
@@ -206,11 +209,12 @@ def main() -> None:
     parser.add_argument("--from", dest="first", type=int, default=0, help="primo seme: un intervallo nuovo sono processi mai visti")
     parser.add_argument("--logs", type=int, default=40)
     parser.add_argument("--detail", choices=("essential", "balanced", "detailed"), default="detailed")
+    parser.add_argument("--family", choices=("tree", *generated_nets.FAMILIES), default="tree")
     parser.add_argument("--workers", type=int, default=3)
     args = parser.parse_args()
     seeds = range(args.first, args.first + args.logs)
     with ProcessPoolExecutor(args.workers) as pool:
-        found = list(pool.map(measure, seeds, [args.detail] * len(seeds)))
+        found = list(pool.map(partial(measure, detail=args.detail, family=args.family), seeds))
     report(found)
 
 

@@ -39,6 +39,17 @@ host `zenodo.org` e `data.4tu.nl` (ambiente **BK-GPT**); GitHub passa dal proxy 
 | `simod` | cache (git) | Apache-2.0 | repository completo SIMOD: baseline di H1 |
 | `bpic2020` | cache, 5 log, 5,5 MB | CC BY-NC 4.0 | note spese di viaggio: **solo ricerca accademica**, mai nei numeri commerciali |
 
+## Log della ricerca sulla discovery
+
+[`registry.json`](./registry.json) dice per ogni log famiglia, provenienza, verità nota, divisione, uso già fatto e grandezza;
+[`splits.json`](./splits.json) congela le divisioni; [`access_log.jsonl`](./access_log.jsonl) elenca chi ha aperto un log chiuso.
+Un log `final` o `sealed` si scarica solo con `fetch <id> --open-sealed "motivo"`, che aggiunge la riga al registro.
+
+```bash
+uv run python -m scripts.dataset_registry check             # le divisioni del PDC non sono cambiate
+uv run python -m scripts.dataset_registry measure pdc2016   # eventi, casi, attività, varianti e impronte
+```
+
 ## Research Radar
 
 34 voci in più (22 dataset, 12 repository di ricerca) con `"collection": "radar"`: log

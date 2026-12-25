@@ -1,0 +1,58 @@
+{
+  "protocol": "PROTO-03, docs/vpt/PROTOCOL.md §15",
+  "frozen_on": "2026-12-25",
+  "rule": "Questi log non si leggono per sviluppare, scegliere modelli, iperparametri o componenti. Si aprono una volta, in protocol.final_evaluation(), a selezione congelata.",
+  "holdouts": [
+    {
+      "id": "sevilla_shp",
+      "title": "SHP (Marquez-Chamorro et al., IEEE Access 2020)",
+      "category": "osservabilita parziale",
+      "dataset": "sevilla-shp",
+      "organization": "non nominata nella scheda pubblica; pubblicato dall'Universita' di Siviglia",
+      "sector": "gestione di segnalazioni",
+      "independent_because": "nessun altro log viene da questo autore, mai letto da DeliR; la scheda non nomina l'organizzazione: indipendenza di processo, non garantita di organizzazione",
+      "split": "meta' dei casi per inizio",
+      "names": [
+        "shp"
+      ],
+      "license": "CC-BY-4.0",
+      "source": "https://doi.org/10.5281/zenodo.5939568",
+      "files": [
+        {
+          "path": "shp.csv",
+          "sha256": "d8f0e2eb6824cc726fc4f10daeff2bbbf78004f83eec99589aa01c84b7d90d7c",
+          "bytes": 99547960
+        }
+      ]
+    },
+    {
+      "id": "sevilla_techmaster",
+      "title": "Techmaster (Marquez-Chamorro et al., IEEE Access 2020)",
+      "category": "osservabilita parziale",
+      "dataset": "sevilla-techmaster",
+      "organization": "non descritta nella scheda pubblica; pubblicato dall'Universita' di Siviglia",
+      "sector": "gestione di segnalazioni",
+      "independent_because": "nessun altro log viene da questo autore, mai letto da DeliR; la scheda non nomina l'organizzazione: indipendenza di processo, non garantita di organizzazione",
+      "split": "meta' dei casi per inizio",
+      "names": [
+        "techmaster"
+      ],
+      "license": "CC-BY-4.0",
+      "source": "https://doi.org/10.5281/zenodo.4284349",
+      "files": [
+        {
+          "path": "techmaster.csv",
+          "sha256": "8e5ae0c33562289724aed5a38d6a5b8eec014508eb8c9fdd79a1ca1a89e95863",
+          "bytes": 9327255
+        }
+      ]
+    }
+  ],
+  "containers": [],
+  "replaces": [
+    "bpic2015_municipality1",
+    "road_traffic_fines",
+    "road_traffic_fines_das"
+  ],
+  "independent_of": "primo set, lucchetto 1cfaa147a37187c1a319968f200c99d1cc5918ac0795c8a95e8ee70286c35cdb"
+}

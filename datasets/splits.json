@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "frozen_on": "2026-12-25",
+ "pdc": {
+  "rule": "Metà A se il primo byte dell’MD5 del nome del modello è pari, altrimenti B: varianti dello stesso modello restano insieme. sha256 = impronta dell’elenco «log metà» in ordine.",
+  "editions": {
+   "pdc2016": {
+    "A": 7,
+    "B": 3,
+    "sha256": "9571b5b2ebc78c12a536165922e273960d62791e7d381daa36f5f7f496f97d32"
+   },
+   "pdc2017": {
+    "A": 6,
+    "B": 4,
+    "sha256": "187cdf6f89c6de3ab71449ad1dc97e9bae7569391cc26eb5f20ae6555fac6e00"
+   },
+   "pdc2019": {
+    "A": 3,
+    "B": 7,
+    "sha256": "5319bb6e89cd466fc6d2acfbf5a6f4ecc65d2c34b4a4922d933a3c708b87303d"
+   },
+   "pdc2020": {
+    "A": 92,
+    "B": 100,
+    "sha256": "a19cee25a1ed7094af6b872c8c1e2d176c9ec66c40eb288860104282b5494587"
+   },
+   "pdc2021": {
+    "A": 250,
+    "B": 230,
+    "sha256": "d3e420cc061f17cc8865e1b03613058e9cf6a34e1a41abc829bacdcaaaeaf6d4"
+   },
+   "pdc2022": {
+    "A": 240,
+    "B": 240,
+    "sha256": "ded4389210b276805f91c2e2bc162ae305ab3254252bbff06b1cd7ddcf731e99"
+   },
+   "pdc2025": {
+    "A": 177,
+    "B": 111,
+    "sha256": "2f4066ea24f7ebec70273a5e94e6525ae1f54b53f52939d297ee949a34d3798f"
+   }
+  }
+ },
+ "generated": {
+  "rule": "Il seme decide il processo. Un intervallo usato per scegliere non torna più prova.",
+  "development": [
+   [
+    0,
+    8999
+   ]
+  ],
+  "validation": [
+   [
+    9000,
+    9999
+   ]
+  ],
+  "final": [
+   [
+    1000000,
+    1000999
+   ]
+  ]
+ },
+ "relational": {
+  "development": [
+   "procurechange",
+   "forgeflow"
+  ],
+  "validation": [
+   "claimstream",
+   "permitflow"
+  ],
+  "final": [
+   "batteryvault",
+   "trialversion"
+  ]
+ }
+}

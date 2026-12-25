@@ -35,6 +35,7 @@ ALLOWED = {
     "tests/simulation/benchmark/protocol_freeze.py",
     "tests/simulation/benchmark/protocol/holdout.lock.json",
     "tests/simulation/benchmark/protocol/holdout2.lock.json",
+    "tests/simulation/benchmark/protocol/holdout3.lock.json",
     "tests/simulation/benchmark/ground_truth/build.py",  # GT-01: costruisce e congela le aziende finali
     "tests/simulation/benchmark/protocol/gt01.lock.json",
     "tests/simulation/benchmark/test_protocol.py",
@@ -574,6 +575,20 @@ def test_frozen_second_set_in_the_cache_matches_the_lock():
     if not all((root / d).is_dir() for d in datasets):
         pytest.skip("secondo set non scaricato: scripts/fetch_datasets.py fetch " + " ".join(datasets))
     assert protocol.verify_frozen(root, protocol.LOCK2_PATH) == []
+
+
+def test_the_third_set_replaces_the_logs_opened_by_mistake_and_is_independent_of_the_others():
+    first, second, third = (protocol.load_lock(path) for path in (protocol.LOCK_PATH, protocol.LOCK2_PATH, protocol.LOCK3_PATH))
+    assert protocol.LOCK3_PATH in protocol.lock_paths()
+    assert protocol.lock_digest(protocol.LOCK3_PATH) in protocol.PROTOCOL_DOC.read_text(encoding="utf-8")
+    before = [h for lock in (first, second) for h in lock["holdouts"]]
+    assert set(third["replaces"]) < {h["id"] for h in before}
+    assert not {f["sha256"] for h in before for f in h["files"]} & {f["sha256"] for h in third["holdouts"] for f in h["files"]}
+    assert protocol.is_holdout("cache/sevilla-shp/shp.csv") and protocol.is_holdout("altrove/techmaster_pulito.parquet")
+    # I sostituiti restano chiusi: averli letti una volta non autorizza a rileggerli.
+    assert protocol.is_holdout("cache/bpic2015-municipality1/BPIC15_1.xes")
+    for log in protocol.development_logs():
+        assert not protocol.is_holdout(log.source, [protocol.LOCK3_PATH]), log.source
 
 
 def test_every_radar_entry_has_a_declared_role():

@@ -138,6 +138,10 @@ volta sola, a selezione chiusa, per la valutazione finale (§3).
 | BPIC 2015 Municipality 1 | osservabilità parziale | comune olandese | 4TU, General Terms | metà dei casi per inizio |
 | BPIC 2011 Hospital log | osservabilità parziale | ospedale universitario olandese | 4TU, General Terms | metà dei casi per inizio |
 
+**Aperti per errore** (2026-12-24 e 25): durante lo sviluppo della discovery sono state lette le sequenze di attività di BPIC 2015 Municipality 1 e di
+Road Traffic Fines (§10). Nessun orario, risorsa o attributo, e nessuna scelta della simulazione. Date, uso ed effetti in `datasets/access_log.jsonl`.
+Restano nel lucchetto e bloccati, ma **non contano più come prova**, né per la simulazione né per la discovery: li sostituisce il terzo set (§15).
+
 ## 3. Holdout: scelta, congelamento, apertura
 
 **Criteri**, dichiarati prima di aprire qualsiasi log:
@@ -599,3 +603,22 @@ correttezza (nessun blocco, nessuna attività irraggiungibile) e secondi. Del pu
 
 Difetto trovato e corretto prima di cominciare: i casi sbagliati dei processi generati usavano la stessa alterazione con cui
 l'algoritmo sceglie il disegno. Con errori indipendenti F passa da 98,2 a 98,1 (80 processi, semi 0-79).
+
+## 15. Terzo set di holdout: i sostituti (PROTO-03)
+
+Deciso da Sohayb il 2026-12-25: i due log aperti per errore (§2) si sostituiscono con altri mai toccati. I primi due lucchetti non cambiano, così
+le loro impronte restano valide; `holdout3.lock.json` dichiara in `replaces` che cosa non conta più. Nella valutazione finale si aprono tutti e tre i
+set, e i risultati su BPIC 2015 Municipality 1, Road Traffic Fines e il suo estratto in DAS-RP non si riportano fra le prove.
+
+| Holdout | Categoria | Fonte | Divisione | Che cosa è stato letto per sceglierlo |
+| --- | --- | --- | --- | --- |
+| SHP | osservabilità parziale | Università di Siviglia, [Zenodo 5939568](https://doi.org/10.5281/zenodo.5939568), CC BY 4.0 | metà dei casi per inizio | scheda pubblica, dimensione, riga di intestazione |
+| Techmaster | osservabilità parziale | Università di Siviglia, [Zenodo 4284349](https://doi.org/10.5281/zenodo.4284349), CC BY 4.0 | metà dei casi per inizio | scheda pubblica, dimensione, riga di intestazione |
+
+- **Limiti dichiarati:** le schede non nominano le aziende, quindi l'indipendenza è di processo, non garantita di organizzazione. Sono tutti e due log di
+  segnalazioni: il set perde la pubblica amministrazione che coprivano i sostituiti. Casi, eventi e attività non sono stati contati.
+- **Dati personali:** le colonne sul mittente e sull'utente possono contenere nomi. I file restano nella cache; nel repository va solo l'impronta.
+- **Scartato:** *IT incidents* dell'Universidad de los Andes: ConsultaDataMining viene da un'università colombiana, forse la stessa.
+- **Guardia e apertura:** quelle dei §§3 e 10. In più `fetch_datasets.py` non li scarica senza un motivo scritto.
+
+Impronta SHA-256 del terzo lucchetto: `4a6a89c4b55171e83705615496465783fb5abc8449115ed919a9b1214a36bc6f`
