@@ -18,6 +18,20 @@ Modello:
 
 ---
 
+## 2026-12-25 — KD-M0, M1, M2: banco di misura della Knowledge Discovery — fatto
+
+- Branch / PR: `claude/pensive-noether-ofn1bn`, #312. Roadmap di Sohayb: battere lo stato dell'arte, non solo la versione precedente di DeliR.
+- Meta: una misura affidabile prima di toccare il motore. Ogni riferimento PMo contro se stesso vale 1; 1.862 sequenze concordi con PM4Py su
+  35 modelli; numeri pubblicati su PET entro 0,01; i 20 modelli di verità di Kourani identici ai pubblicati.
+- Trovato: due persone sullo stesso testo si somigliano poco (attività 0,56, flusso 0,16, comportamento 0,10). Un riferimento solo non basta a dire
+  chi è migliore: contano le differenze a coppie. PMo prende 18 riferimenti da uno dei modelli umani: la copia è esclusa.
+- Esperimento precedente riprodotto: passi persi 53 / 9 / 9 / 9, gateway 54 / 148 / 218 / 244 (oggi, legami uniti, miner di `main`, miner PDC).
+- Scartato: Gemma 31B per le corse dal vivo (JSON degenere); GloVe, vettori medi e Levenshtein per abbinare le etichette (peggio delle radici).
+- Review: `code-review`, 7 difetti corretti con una prova. Il più serio: B2 leggeva il miner del checkout e sarebbe cambiato da solo.
+  Sicurezza: nessun rilievo.
+- Skill: code-review, security-review. Nessuna schermata toccata.
+- Prossimo: KD-M3, tabelle delle baseline sulle corse dal vivo.
+
 ## 2026-12-25 — BENCH-PDC: percorsi distinti, rarità per ramo, tempi — in corso
 
 - Branch `claude/amazing-cerf-r1fvwc`. Obiettivo 98 su tutte le edizioni **non raggiunto**: 2016 97,8, 2017 96,1, 2019 97,1, 2022 97,1; raggiunto su
