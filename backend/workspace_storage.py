@@ -886,6 +886,50 @@ class WorkspaceEvidenceSegment(WorkspaceBase):
     attributes_json: Mapped[str] = mapped_column(Text, nullable=False)
 
 
+class WorkspaceSourceTidy(WorkspaceBase):
+    """La tabella ordinata di un foglio (ONB-8): lo stato del lavoro, le colonne, cio' che e' rimasto fuori."""
+
+    __tablename__ = "workspace_source_tidies"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'done', 'failed')", name="ck_source_tidy_status"),
+        Index("ix_source_tidies_queue", "status", "next_attempt_at"),
+    )
+
+    source_id: Mapped[str] = mapped_column(ForeignKey("workspace_sources.id", ondelete="CASCADE"), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[str | None] = mapped_column(String)
+    error: Mapped[str | None] = mapped_column(Text)
+    #: Le colonne chieste dal consulente; vuoto, le propone il modello.
+    titles_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    columns_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    unplaced_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    left_out: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    requested_by: Mapped[str | None] = mapped_column(String)
+    prompt_version: Mapped[str | None] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class WorkspaceSourceTidyRow(WorkspaceBase):
+    """Una riga della tabella ordinata: i valori per colonna, le loro celle, cio' che va verificato."""
+
+    __tablename__ = "workspace_source_tidy_rows"
+    __table_args__ = (Index("ix_source_tidy_rows_order", "source_id", "position"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    source_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_source_tidies.source_id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    values_json: Mapped[str] = mapped_column(Text, nullable=False)
+    cells_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    doubts_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    removed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    edited: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
 class WorkspacePlanMaterialization(WorkspaceBase):
     """La coda dei piani da ricostruire perche' la conoscenza e' cambiata.
 

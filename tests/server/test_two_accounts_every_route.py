@@ -10,6 +10,7 @@ Ogni testo di Anna porta una parola-spia che nelle risposte di Bruno non c'e' ma
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import uuid
@@ -17,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import pytest
+from openpyxl import load_workbook
 
 from backend.settings import settings
 from tests.agents.test_product_language import _thin_understanding
@@ -82,6 +84,7 @@ class Account:
         objects = _ok(p.get(f"{W}/projects/{ids['project_id']}/object-model"))["objects"]
         ids["decision_id"] = objects[0]["decision_id"]
         self._divergence()
+        self._tidy()
         self._event_log()
         self._next_process()
         self._simulation(model)
@@ -119,6 +122,22 @@ class Account:
             ids["relation_id"] = relation.id
         self.put(f"{W}/sources/{ids['source_id']}/relations/{ids['relation_id']}/decision",
                  {"holds": "claim", "note": f"Deciso {spy}"})
+
+    def _tidy(self) -> None:
+        """Il foglio rimesso in tabella: lo scrive il worker, qui la riga."""
+        from backend import workspace_database as wd
+        from backend.security import acting_as
+        from backend.workspace_services.evidence.tidy import TidyColumn, TidyResult, TidyRow
+        from backend.workspace_storage import WorkspaceSourceTidy
+
+        with acting_as(self.person.tenant), wd.workspace_connection() as session:
+            source = str(self.ids["source_id"])
+            session.add(WorkspaceSourceTidy(
+                source_id=source, tenant_id=self.person.tenant, status="pending", updated_at="2026-12-25T10:00:00Z"))
+        with acting_as(self.person.tenant):
+            row = TidyRow({"c1": f"Nota {self.spy}"}, {"c1": ["§1"]}, {"c1": "reworded"})
+            wd.complete_source_tidy(source, TidyResult([TidyColumn("c1", f"Nota {self.spy}", "text")], [row], ["§1"], 0, "1"))
+            self.ids["row_id"] = wd.tidy_rows(source, offset=0, limit=1)["rows"][0]["id"]
 
     def _event_log(self) -> None:
         p, ids = self.person, self.ids
@@ -263,6 +282,12 @@ BODIES: dict[str, Body] = {
     "PATCH /macro-processes/{macro_process_id}": lambda a: {"json": {"name": "Preso"}},
     "PUT /clients/{client_id}/process-links/{process_id}/{other_id}": lambda a: {"json": {}},
     "PUT /clients/{client_id}/process-handoffs/{process_id}/{other_id}": lambda a: {"json": {"state": "rejected"}},
+    "POST /sources/{source_id}/tidy": lambda a: {"json": {}},
+    "PUT /sources/{source_id}/tidy/columns": lambda a: {"json": {"columns": [{"key": "c1", "title": "Preso"}]}},
+    "POST /sources/{source_id}/tidy/rows": lambda a: {"json": {"values": {"c1": "Preso"}}},
+    "PUT /sources/{source_id}/tidy/rows/{row_id}": lambda a: {"json": {"values": {"c1": "Preso"}}},
+    "PUT /sources/{source_id}/tidy/rows/{row_id}/removed": lambda a: {"json": {"removed": True}},
+    "POST /sources/{source_id}/tidy/confirm": lambda a: {"json": {"doubt": "reworded"}},
     "PUT /sources/{source_id}/relations/{relation_id}/decision": lambda a: {"json": {"holds": "other"}},
     "PUT /clients/{client_id}/handoff-contents/{process_id}/{other_id}": lambda a: {"json": {"what": "Preso"}},
     "GET /clients/{client_id}/process-links/{process_id}/{other_id}/cases": lambda a: {"params": {"finding": "after"}},
@@ -322,9 +347,17 @@ def _without_ids(text: str, ids: dict) -> str:
     return text
 
 
+def _readable(response) -> str:
+    """Il testo della risposta. Un file Excel e' compresso e porta la sua ora: conta quello che c'e' nelle celle."""
+    if not response.content.startswith(b"PK"):
+        return response.text
+    book = load_workbook(io.BytesIO(response.content))
+    return json.dumps([[[str(cell.value) for cell in line] for line in sheet.iter_rows()] for sheet in book])
+
+
 def _shape(response, ids: dict) -> tuple[int, str]:
     """La risposta senza cio' che cambia a ogni richiesta: l'id chiesto, orari, id di traccia."""
-    text = re.sub(r'"duration_ms": ?\d+', "<durata>", response.text)
+    text = re.sub(r'"duration_ms": ?\d+', "<durata>", _readable(response))
     text = _without_ids(text, ids)
     text = re.sub(r'"(request_id|trace_id)": ?"[^"]*"', "<traccia>", text)
     return response.status_code, re.sub(r"\d{4}-\d\d-\d\dT[\d:.+Z]+", "<ora>", text)

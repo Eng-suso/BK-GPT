@@ -85,6 +85,7 @@ class OperationKind:
     KG_INGESTION = "kg_ingestion"
     SOURCE_CLAIMS = "source_claims"
     SOURCE_RECONCILE = "source_reconcile"
+    SOURCE_TIDY = "source_tidy"
     MEMORY_PROJECTION = "memory_projection"
     TRANSCRIPTION = "transcription"
     # La passata col nome di chi parla che segue una registrazione dal vivo: si

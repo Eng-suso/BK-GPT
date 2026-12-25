@@ -15,6 +15,7 @@ Dentro, un modulo per aggregato:
 - `sources`: fonti di progetto e cliente, acquisizione, verifica e scarto;
 - `evidence`: affermazioni, riconciliazione, divergenze e proiezione nel grafo;
 - `claim_decisions`: quale versione vale fra due file che si contraddicono;
+- `source_tidy`: la tabella ordinata di un foglio e la coda che la prepara;
 - `plans`: estrazioni del piano, audit delle fonti e coda di ricostruzione;
 - `decisions`: le decisioni registrate su un incarico;
 - `lifecycle`: impatto, archivio, ripristino, cancellazione, azzeramento.
@@ -143,6 +144,23 @@ from backend.workspace_database.conformance import (
     release_conformance_check,
     request_conformance_check,
 )
+from backend.workspace_database.source_tidy import MAX_ROWS as MAX_TIDY_ROWS
+from backend.workspace_database.source_tidy import (
+    TidyNotFound,
+    TidyRefused,
+    add_tidy_row,
+    change_tidy_row,
+    complete_source_tidy,
+    confirm_tidy_doubts,
+    due_source_tidies,
+    fail_source_tidy,
+    remove_tidy_row,
+    rename_tidy_columns,
+    request_source_tidy,
+    source_tidy,
+    tidy_rows,
+    tidy_unplaced,
+)
 from backend.workspace_database.sources import (
     ACQUISITION_BACKOFF_SECONDS,
     ACQUISITION_LEASE_SECONDS,
@@ -248,6 +266,21 @@ from backend.workspace_storage import (
 
 __all__ = [
     "RelationNotFound",
+    "MAX_TIDY_ROWS",
+    "TidyNotFound",
+    "TidyRefused",
+    "add_tidy_row",
+    "change_tidy_row",
+    "complete_source_tidy",
+    "confirm_tidy_doubts",
+    "due_source_tidies",
+    "fail_source_tidy",
+    "remove_tidy_row",
+    "rename_tidy_columns",
+    "request_source_tidy",
+    "source_tidy",
+    "tidy_rows",
+    "tidy_unplaced",
     "StructureProblem",
     "decide_relation",
     "forget_relation_decision",

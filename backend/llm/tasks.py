@@ -35,6 +35,7 @@ class LlmTask(StrEnum):
     PLAN_EXTRACTION = "plan_extraction"
     SOURCE_CLAIMS = "source_claims"
     SOURCE_RECONCILE = "source_reconcile"
+    SOURCE_TIDY = "source_tidy"
     PLAN_QUALITY = "plan_quality"
     PLAN_UNIFICATION = "plan_unification"
     PLAN_STRUCTURE = "plan_structure"
@@ -167,6 +168,12 @@ _PROFILES: dict[LlmTask, TaskProfile] = {
     # conflitto da guardare, non un conflitto nascosto. Nessuno lo aspetta.
     LlmTask.SOURCE_RECONCILE: TaskProfile(
         LlmTask.SOURCE_RECONCILE, reasoning_effort="medium", scales_with_input=True, deferrable=True
+    ),
+    # Un foglio rimesso in tabella: si copia e si ordina, e il codice ricontrolla ogni
+    # valore sulle celle. La risposta riporta il testo, quindi il tetto sta sopra quello
+    # del client; dietro c'e' una coda.
+    LlmTask.SOURCE_TIDY: TaskProfile(
+        LlmTask.SOURCE_TIDY, reasoning_effort="low", max_output_tokens=16_000, scales_with_input=True, deferrable=True
     ),
     LlmTask.PLAN_QUALITY: TaskProfile(
         LlmTask.PLAN_QUALITY, reasoning_effort="low", scales_with_input=True

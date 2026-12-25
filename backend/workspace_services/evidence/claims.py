@@ -34,11 +34,9 @@ from backend.llm import run as llm_run
 from backend.memory.provenance import exact_span
 from backend.workspace_services.evidence.xlsx_colors import color_words
 
-# Una porzione lunga (una tabella intera, un paragrafo fiume) si tronca: per
-# capire cosa afferma bastano le prime righe, e il resto costerebbe token senza
-# cambiare l'affermazione. Il documento si legge a tratti (ONB-5): un tratto e' una
-# chiamata, e ognuna puo' dare `MAX_CLAIMS` affermazioni.
-MAX_SEGMENT_CHARS = 1_200
+# Il documento si legge a tratti (ONB-5): un tratto e' una chiamata, e ognuna puo' dare
+# `MAX_CLAIMS` affermazioni. Una porzione lunga (un paragrafo fiume, una cella piena) si
+# legge intera, da sola se serve: a 1.200 caratteri se ne perdeva la fine senza dirlo.
 MAX_INPUT_CHARS = 30_000
 MAX_CLAIMS = 60
 # Quanti tratti al massimo: devono stare tutti nel lease della coda
@@ -168,10 +166,10 @@ def _row_key(segment: dict[str, Any]) -> tuple[Any, ...]:
 
 
 def _line(segment: dict[str, Any]) -> str:
-    clipped = str(segment.get("text") or "").strip()[:MAX_SEGMENT_CHARS]
+    text = str(segment.get("text") or "").strip()
     color = color_words(segment.get("attributes") or {})
     where = f"{segment.get('ref') or segment.get('anchor_ref')}{f', {color}' if color else ''}"
-    return f"[S{segment['ordinal']}] ({where}) {clipped}"
+    return f"[S{segment['ordinal']}] ({where}) {text}"
 
 
 def extract_claims(
