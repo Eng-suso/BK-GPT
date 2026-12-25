@@ -15,7 +15,8 @@ _DATE = re.compile(r"\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}([ T].*)?")
 _AMOUNT = re.compile(r"[-+]?[\d.,' ]*[.,]\d{1,3}")
 #: «1», «27», «350»: quantita' e progressivi si ripetono in ogni file senza voler dire niente.
 _SMALL_NUMBER = re.compile(r"[-+]?0*\d{1,4}")
-_LONGEST = 64
+#: Oltre, e' un testo.
+LONGEST = 64
 
 
 def same_code(value: str) -> str:
@@ -32,7 +33,7 @@ def looks_like_codes(values: Iterable[str]) -> bool:
 
 def could_be_codes(values: Iterable[str]) -> bool:
     """Se i valori possono indicare un oggetto, anche con un nome o un progressivo: tutto tranne date, importi e testi."""
-    return _mostly(values, lambda text: len(text) <= _LONGEST and not _DATE.fullmatch(text) and not _AMOUNT.fullmatch(text))
+    return _mostly(values, lambda text: len(text) <= LONGEST and not _DATE.fullmatch(text) and not _AMOUNT.fullmatch(text))
 
 
 def _mostly(values: Iterable[str], wanted: Callable[[str], bool]) -> bool:
@@ -47,6 +48,6 @@ def _mostly(values: Iterable[str], wanted: Callable[[str], bool]) -> bool:
 
 def _is_code(text: str) -> bool:
     return (
-        len(text) <= _LONGEST and any(char.isdigit() for char in text)
+        len(text) <= LONGEST and any(char.isdigit() for char in text)
         and not any(kind.fullmatch(text) for kind in (_DATE, _AMOUNT, _SMALL_NUMBER))
     )

@@ -24,7 +24,7 @@ from functools import cached_property
 from itertools import pairwise
 from typing import Literal
 
-from backend.eventlog.codes import CODE_SHARE, MIN_SHARED, could_be_codes, looks_like_codes, same_code
+from backend.eventlog.codes import CODE_SHARE, LONGEST, MIN_SHARED, could_be_codes, looks_like_codes, same_code
 
 #: Quota dei codici che si devono trovare nell'altra tabella perche' il legame sia certo: gli altri sono codici che mancano.
 CERTAIN_SHARE = 0.9
@@ -168,7 +168,7 @@ class _Codes:
     @cached_property
     def chance(self) -> float:
         """La probabilita' che un numero qualunque, lungo uguale, sia fra questi codici."""
-        numbers = [int(one) for one in self.distinct if one.isdecimal()]
+        numbers = [int(one) for one in self.distinct if len(one) <= LONGEST and one.isdecimal()]
         if len(numbers) < len(self.distinct) * CERTAIN_SHARE:
             return 0.0
         return (max(numbers) - min(numbers) + 1) / 10 ** len(str(max(numbers)))
@@ -217,7 +217,7 @@ class _Profile:
             if one.filled < len(one.values) * (1 - MAX_WITHOUT_CODE) or len(one.distinct) == one.filled:
                 continue
             for at, line in self.codes.items():
-                if at == above or not _restarts(one.values, line.values):
+                if at == above or not _may_number(one, line) or not _restarts(one.values, line.values):
                     continue
                 both = _Codes(self.table, (above, at))
                 # Due colonne con gli stessi ordini: di quale sia il numero di riga non si sa.
@@ -230,6 +230,13 @@ class _Profile:
 def _same_objects(one: _Codes, other: _Codes) -> bool:
     alike = other.chance <= MAX_CHANCE or _named(_words(one.columns[0]), _words(other.columns[0])) == 1
     return alike and one.share_in(other) >= CERTAIN_SHARE
+
+
+def _may_number(above: _Codes, line: _Codes) -> bool:
+    """Se i soli conteggi permettono che ``line`` numeri le righe di ``above``: una tabella larga ha migliaia di coppie da provare."""
+    # Tante coppie diverse quante righe, e il primo numero di riga in quasi tutti i gruppi.
+    enough = len(above.distinct) * len(line.distinct) >= len(above.values) * (1 - MAX_WITHOUT_CODE) * (1 - MAX_REPEATED)
+    return enough and max(line.rows.values(), default=0) >= len(above.distinct) * CERTAIN_SHARE
 
 
 def _restarts(above: Sequence[str], lines: Sequence[str]) -> bool:

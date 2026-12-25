@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from backend.eventlog import relations
 from backend.eventlog.codes import same_code
 from backend.eventlog.relations import SourceTable, discover
 from scripts.link_truth import RESULT, failures
@@ -108,6 +109,22 @@ def test_zeros_are_the_code_zero():
 
 def test_the_measured_links_meet_the_criteria():
     assert failures(json.loads(RESULT.read_text(encoding="utf-8"))) == []
+
+
+def test_a_cell_with_thousands_of_digits_does_not_stop_the_search():
+    orders = _table("Ordini", "id", *(f"45{n:05}" for n in range(50)), "9" * 5000)
+    notes = _table("Note", "nota,ordine", *(f"N{n},45{n:05}" for n in range(20)))
+    assert _found(orders, notes)[("Note", "ordine", "Ordini")] is None
+
+
+def test_a_wide_table_without_a_key_tries_only_the_pairs_that_can_number_rows(monkeypatch):
+    # Un'esportazione con decine di colonne di quantita' e categorie: le coppie sono migliaia.
+    tried = []
+    real = relations._restarts
+    monkeypatch.setattr(relations, "_restarts", lambda above, line: tried.append(1) or real(above, line))
+    sizes = [(3, 20, 400)[at % 3] + at for at in range(30)]
+    wide = _table("Esportazione", ",".join(f"f{at}" for at in range(30)), *(",".join(str(n * 7919 // (at + 1) % size) for at, size in enumerate(sizes)) for n in range(1500)))
+    assert discover([wide]).relations == () and len(tried) < 100
 
 
 def test_every_possible_link_is_offered_once():
