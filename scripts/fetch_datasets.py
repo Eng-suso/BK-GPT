@@ -12,6 +12,9 @@ collezione separata dal nucleo: ``fetch --all`` non le prende, si scaricano con
 ``fetch --collection radar`` o per id. Nessuna e' un log di sviluppo o holdout
 finche' ``docs/vpt/PROTOCOL.md`` non la dichiara.
 
+Un log chiuso o tenuto per la prova finale (``split`` in ``datasets/registry.json``) si scarica solo dicendo
+perche', con ``--open-sealed "motivo"``: la riga resta in ``datasets/access_log.jsonl``, da mettere nel commit.
+
 Le voci ``sealed`` sono holdout chiusi: nessun comando le scarica senza
 ``--open-holdout``, che si usa solo dopo il congelamento dell'algoritmo.
 
@@ -36,10 +39,15 @@ import sys
 import tarfile
 import urllib.request
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "datasets" / "manifest.json"
+REGISTRY = ROOT / "datasets" / "registry.json"
+ACCESS_LOG = ROOT / "datasets" / "access_log.jsonl"
+#: Le divisioni che non si aprono durante lo sviluppo.
+LOCKED = frozenset({"sealed", "final"})
 
 
 class DatasetError(RuntimeError):
@@ -52,6 +60,30 @@ def load_manifest(path: Path = MANIFEST) -> dict[str, dict]:
     if len(entries) != len(data["datasets"]):
         raise DatasetError("id duplicati nel manifest")
     return entries
+
+
+def locked(dataset_id: str) -> str | None:
+    """La divisione del dataset se non si apre durante lo sviluppo."""
+    registry = json.loads(REGISTRY.read_text(encoding="utf-8"))["datasets"]
+    split = next((one["split"] for one in registry if one["id"] == dataset_id), None)
+    return split if split in LOCKED else None
+
+
+def _open_locked(dataset_id: str, split: str, reason: str | None) -> None:
+    """Raises: DatasetError se manca il motivo."""
+    if not (reason and reason.strip()):
+        raise DatasetError(
+            f"{dataset_id} è chiuso ({split}) per la ricerca sulla discovery: vedi datasets/registry.json; "
+            'per aprirlo serve --open-sealed "motivo"'
+        )
+    line = {
+        "at": datetime.now(UTC).isoformat(timespec="minutes"),
+        "dataset": dataset_id,
+        "split": split,
+        "what": reason.strip(),
+    }
+    with ACCESS_LOG.open("a", encoding="utf-8") as log:
+        log.write(json.dumps(line, ensure_ascii=False) + "\n")
 
 
 def cache_dir() -> Path:
@@ -133,7 +165,7 @@ def _extract(archive: Path, target: Path) -> bool:
 
 
 def fetch(
-    entry: dict, *, allow_noncommercial: bool = False, open_holdout: bool = False
+    entry: dict, *, allow_noncommercial: bool = False, open_sealed: str | None = None, open_holdout: bool = False
 ) -> Path:
     mode = entry["mode"]
     if entry.get("sealed") and not open_holdout:
@@ -145,6 +177,9 @@ def fetch(
             f"{entry['id']}: licenza {entry['license']}, serve --allow-noncommercial"
         )
     target = dataset_path(entry)
+    # Gia' in cache vuol dire gia' aperto con un motivo scritto.
+    if not target.exists() and (split := locked(entry["id"])):
+        _open_locked(entry["id"], split, open_sealed)
     if "git" in entry:
         _fetch_git(entry, target)
         return target
@@ -183,6 +218,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_fetch.add_argument(
         "--collection", help="tutte le voci scaricabili di una collezione (es. radar)"
+    )
+    p_fetch.add_argument(
+        "--open-sealed", metavar="MOTIVO", help="apre un log chiuso e lo scrive nel registro degli accessi"
     )
     p_path = sub.add_parser("path")
     p_path.add_argument("id")
@@ -224,6 +262,7 @@ def main(argv: list[str] | None = None) -> int:
         if e["mode"] in wanted
         and e.get("collection") in collections
         and (args.open_holdout or not e.get("sealed"))
+        and not locked(i)  # un log chiuso si apre uno alla volta, per nome
     ] + args.ids
     if not ids:
         parser.error("indica gli id, --all o --collection")
@@ -237,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
             path = fetch(
                 manifest[dataset_id],
                 allow_noncommercial=args.allow_noncommercial,
+                open_sealed=args.open_sealed,
                 open_holdout=args.open_holdout,
             )
             print(f"ok  {dataset_id}: {path}")

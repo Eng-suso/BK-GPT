@@ -127,6 +127,11 @@ class Score:
         return 2 * self.positive * self.negative / total if total else 0.0
 
 
+def distance(case: Trace, corrections: float, rarity: float) -> Distance:
+    """Le correzioni per passo: un errore in un caso lungo pesa meno che in uno breve."""
+    return corrections / (len(case) + 1), rarity
+
+
 def score(log: str, test: Sequence[Any], base: Sequence[Any], truth: list[bool], **measured: Any) -> Score:
     """I voti di un log con la regola del concorso: positivo solo se il caso di prova si allontana meno del caso base."""
     votes = [mine < other for mine, other in zip(test, base, strict=True)]
@@ -149,12 +154,22 @@ def dataset_dir(edition: str) -> Path:
     return dataset_path(load_manifest()[edition])
 
 
-def _children(element: Any, name: str) -> list[Any]:
+def children(element: Any, name: str) -> list[Any]:
     return [child for child in element if child.tag.rsplit("}", 1)[-1] == name]
 
 
 def _name(element: Any) -> str:
     return next(child.get("value") for child in element if child.get("key") == "concept:name")
+
+
+def trace_of(trace: Any) -> Trace:
+    """Le attivita' di un caso, nell'ordine del file."""
+    return tuple(_name(event) for event in children(trace, "event"))
+
+
+def is_positive(trace: Any) -> bool | None:
+    """Come il concorso ha classificato il caso; ``None`` se non lo dice."""
+    return next((child.get("value") == "true" for child in trace if child.get("key") == "pdc:isPos"), None)
 
 
 def _root(folder: Path, archive: str, log: str) -> Any:
@@ -192,16 +207,11 @@ def test_cases(folder: Path, log: str) -> tuple[list[Trace], list[Trace]]:
 
 
 def read_traces(folder: Path, archive: str, log: str) -> list[Trace]:
-    root = _root(folder, archive, log)
-    return [tuple(_name(event) for event in _children(trace, "event")) for trace in _children(root, "trace")]
+    return [trace_of(trace) for trace in children(_root(folder, archive, log), "trace")]
 
 
 def read_truth(folder: Path, log: str) -> list[bool]:
-    root = _root(folder, TRUTH, log)
-    return [
-        next(child.get("value") == "true" for child in trace if child.get("key") == "pdc:isPos")
-        for trace in _children(root, "trace")
-    ]
+    return [is_positive(trace) is True for trace in children(_root(folder, TRUTH, log), "trace")]
 
 
 def to_xes(cases: Iterable[tuple[str, Trace]]) -> bytes:
@@ -302,9 +312,7 @@ def measure(api: str, folder: Path, log: str, detail: str) -> Score:
     seconds = time.monotonic() - began
 
     def distances(kind: str, cases: list[tuple[str, ...]]) -> list[Distance]:
-        """Le correzioni per passo: un errore in un caso lungo pesa meno che in uno breve."""
-        found = (needed[f"{kind} {n}"] for n in range(len(cases)))
-        return [(corrections / (len(case) + 1), rarity) for (corrections, rarity), case in zip(found, cases, strict=True)]
+        return [distance(case, *needed[f"{kind} {n}"]) for n, case in enumerate(cases)]
 
     return score(
         log,

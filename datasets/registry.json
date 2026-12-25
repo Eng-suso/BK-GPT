@@ -1,0 +1,605 @@
+{
+ "schema": 1,
+ "about": "Che cosa è ogni log usato dalla ricerca sulla discovery, e per che cosa si può usare. Fonte, licenza e file stanno in manifest.json; le divisioni in splits.json; chi apre un log chiuso lascia una riga in access_log.jsonl.",
+ "splits": {
+  "development": "si guarda e ci si sceglie",
+  "validation": "si misura per confrontare due ipotesi, non si guarda dentro",
+  "final": "si misura una volta, a versione congelata",
+  "sealed": "chiuso: serve un motivo scritto per scaricarlo"
+ },
+ "datasets": [
+  {
+   "id": "pdc2016",
+   "group": "A",
+   "family": "pdc2016",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello e casi di prova",
+   "split": "development",
+   "used_in_development": true,
+   "note": "Divisa in due metà fisse (splits.json): si sceglie sulla A, si conferma sulla B.",
+   "measured": {
+    "sha256": {
+     "Training Logs.zip": "03791a74b112950e171f32fa6aaf052f35bc284ccaa2d08ddcb1644dd708f578",
+     "Test Logs.zip": "9cdcb901f8b4954e091340664afdaba4221be19f848bb0ba137dd3948113badd",
+     "Ground Truth Logs.zip": "a336dd9dcaee9af6b3716b972504ffc3dacdc12e563d92834a3db7117919a6d7",
+     "readme.txt": "ff6d0fbd5195af0faef2dd8deae976c7a6834e6847756040f60068a848d274cb"
+    },
+    "logs": 10,
+    "events": 128853,
+    "cases": 10000,
+    "variants": 7098,
+    "activities": [
+     18,
+     28
+    ]
+   }
+  },
+  {
+   "id": "pdc2017",
+   "group": "A",
+   "family": "pdc2017",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello e casi di prova",
+   "split": "development",
+   "used_in_development": true,
+   "note": "Divisa in due metà fisse (splits.json): si sceglie sulla A, si conferma sulla B.",
+   "measured": {
+    "sha256": {
+     "Training Logs.zip": "4bec13049f5893a5466f2f2216c908d934617da9187c729ff8facd53df4d2290",
+     "Test Logs.zip": "5d916f81fd365bbd61ecc55c31457d69dbf079dc4983662ad2d068a181f5e572",
+     "Ground Truth Logs.zip": "2d35ce238dc72011d131de194a056266ad0401f1c23ad642ec5a580d591593e5",
+     "readme.txt": "b2142296648378c6183c68b5b7f45e5a972544d2ed0fda8b26e5d844aefa2fee"
+    },
+    "logs": 10,
+    "events": 133307,
+    "cases": 10000,
+    "variants": 5995,
+    "activities": [
+     12,
+     23
+    ]
+   }
+  },
+  {
+   "id": "pdc2019",
+   "group": "A",
+   "family": "pdc2019",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello e casi di prova",
+   "split": "development",
+   "used_in_development": true,
+   "note": "Divisa in due metà fisse (splits.json): si sceglie sulla A, si conferma sulla B.",
+   "measured": {
+    "sha256": {
+     "Training Logs.zip": "bf69976cf97dc469b60556aa37d1a1dfb31fdc97af70874cb8f0b3eb4705c371",
+     "Test Logs.zip": "9421bbde52d4d8c55d01077eeace95bc395572053a74348ea69cd60caf8d369f",
+     "Ground Truth Logs.zip": "2a63402d3752a4b364f789efe392b83ac917904a47ac34ea27b17fbc98f2ede2",
+     "readme.txt": "354099abf787f085cf82c9262ad9cf7fce680dc235ea3065d5f1e731dbdd0096"
+    },
+    "logs": 10,
+    "events": 90713,
+    "cases": 7000,
+    "variants": 5267,
+    "activities": [
+     29,
+     48
+    ]
+   }
+  },
+  {
+   "id": "pdc2020",
+   "group": "A",
+   "family": "pdc2020",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello e casi di prova",
+   "split": "development",
+   "used_in_development": true,
+   "note": "Log varianti di pochi processi: non sono osservazioni indipendenti. Due metà fisse in splits.json.",
+   "measured": {
+    "sha256": {
+     "Training Logs.zip": "431affe71529ccb115e00a9ae740334d71728064fab39e124bf286c3bb71deac",
+     "Test Logs.zip": "5239a1942edbba3b3dceba647fc5346c79cd140e0d9bcb11c63b3c98d182172e",
+     "Ground Truth Logs.zip": "d843b0c118942c9d1f4dfa35408977399fca6ef8f8a308ec3b5614e158e753d1",
+     "Models.zip": "4c21d98f5a97f737eca050ddae588c094abb215748fb55e30422cc3cd3171e11",
+     "readme.txt": "892848987bdaa869b725dd6f768f073c6743016f7420c2013db4d17030a782e8"
+    },
+    "logs": 192,
+    "events": 5171754,
+    "cases": 192000,
+    "variants": 152956,
+    "activities": [
+     14,
+     36
+    ]
+   }
+  },
+  {
+   "id": "pdc2021",
+   "group": "A",
+   "family": "pdc2021",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello e casi di prova",
+   "split": "development",
+   "used_in_development": true,
+   "note": "Log varianti di pochi processi: non sono osservazioni indipendenti. Due metà fisse in splits.json.",
+   "measured": {
+    "sha256": {
+     "Training Logs.zip": "7c9fc6662103e77bdb87ee358b2bd006c37654077c3ebc6fe0ebe8606e1ff580",
+     "Test Logs.zip": "832c36b2403c2b977cf136b4bb0449dd73e0da4a6d63159b119efdb483ff6678",
+     "Ground Truth Logs.zip": "104a6e3fd08bf02f35339d9b03364e11ad9815d2eea4a6eb318647cf359901ca",
+     "Models.zip": "61caf59ecf010e9cdc8e0869796a8673914b1302a64469010697e406ef7dcb70",
+     "readme.txt": "99533ca4fd69f3473d423f6b975ab94d0eb782f6e456c6f351509a396055bc69"
+    },
+    "logs": 480,
+    "events": 8414006,
+    "cases": 480000,
+    "variants": 188871,
+    "activities": [
+     35,
+     63
+    ]
+   }
+  },
+  {
+   "id": "pdc2022",
+   "group": "A",
+   "family": "pdc2022",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello e casi di prova",
+   "split": "development",
+   "used_in_development": true,
+   "note": "Log varianti di pochi processi: non sono osservazioni indipendenti. Due metà fisse in splits.json.",
+   "measured": {
+    "sha256": {
+     "readme.txt": "3d479e0f6852f36d48ddce201ab330f9c67d289acd2bdff246822fb258714e74",
+     "Training Logs.zip": "b3a0cd3cae741172bc3eadd52fa03670ae07eb774bc2c49f427184bc9788eb5e",
+     "Test Logs.zip": "3ee878bcf6b794fb58e66324ba2cc7df175b52170ed5c18e861f30be82914474",
+     "Base Logs.zip": "cc74430402e01da15891eebbc5e368107831adfbe2fc796808d5366c60843474",
+     "Ground Truth Logs.zip": "088839ae20820c02a5479d0abc819fa8afc2920244281449e02ecd8564a80b3b",
+     "Models.zip": "8933045e32afc02f250ce1f19af5841388f6c414a57bdb9025bbcf9efe6929f7"
+    },
+    "logs": 480,
+    "events": 2671866,
+    "cases": 480000,
+    "variants": 120026,
+    "activities": [
+     10,
+     17
+    ]
+   }
+  },
+  {
+   "id": "pdc2025",
+   "group": "A",
+   "family": "pdc2025",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello e casi di prova",
+   "split": "development",
+   "used_in_development": true,
+   "note": "I modelli veri sono stati guardati il 2026-12-24: non è una prova cieca.",
+   "measured": {
+    "sha256": {
+     "Training Logs.zip": "2c956bcb5014b0f47d244de79b85fe597b35d164c3af40c79f83bc101532fda6",
+     "Test Logs.zip": "055a297df270429ba9e5463f279840f80715a5b5ade43bb4d260cec93fc7c3bd",
+     "Base Logs.zip": "0651abe8199ddb40dec16adb9006b83b96a5bf21a7f155502941444cef71042a",
+     "Ground Truth Logs.zip": "7d2972cf669376878e27f13543a0f7528357e25ef88655e42788d6c5960490be",
+     "Models.zip": "541f948e70d2b53d5931a5b6453410378a2313837afbe5bf24ace49a4ca1c705"
+    },
+    "logs": 288,
+    "events": 5340569,
+    "cases": 288000,
+    "variants": 211293,
+    "activities": [
+     15,
+     36
+    ]
+   }
+  },
+  {
+   "id": "pdc2023",
+   "group": "A",
+   "family": "pdc2023",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello e casi di prova",
+   "split": "sealed",
+   "used_in_development": false,
+   "note": "Mai scaricato. Si apre una volta, dopo il congelamento."
+  },
+  {
+   "id": "pdc2024",
+   "group": "A",
+   "family": "pdc2024",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello e casi di prova",
+   "split": "sealed",
+   "used_in_development": false,
+   "note": "Mai scaricato. Ultima prova."
+  },
+  {
+   "id": "bpic2012",
+   "group": "B",
+   "family": "prestiti-olanda",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "development",
+   "used_in_development": true,
+   "related": [
+    "bpic2017-full"
+   ],
+   "measured": {
+    "sha256": {
+     "BPI_Challenge_2012.xes.gz": "5cd9cc16b9bcb20bd4aae45666a5d87479ddbf47e6371618b6ad217174cecdf3"
+    },
+    "logs": 1,
+    "events": 262200,
+    "cases": 13087,
+    "variants": 4366,
+    "activities": 24
+   }
+  },
+  {
+   "id": "bpic2017-full",
+   "group": "B",
+   "family": "prestiti-olanda",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "development",
+   "used_in_development": true,
+   "note": "Stessa banca di BPI 2012.",
+   "related": [
+    "bpic2012",
+    "bpic-ocel2"
+   ],
+   "measured": {
+    "sha256": {
+     "BPI Challenge 2017.xes.gz": "183c5e5189282779c811c78c33ff936351b3dd201165d612211fc220936f8249"
+    },
+    "logs": 1,
+    "events": 1202267,
+    "cases": 31509,
+    "variants": 15930,
+    "activities": 26
+   }
+  },
+  {
+   "id": "bpic2019",
+   "group": "B",
+   "family": "acquisti-multinazionale",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "development",
+   "used_in_development": true,
+   "related": [
+    "bpic2019-demo",
+    "bpic-ocel2"
+   ],
+   "measured": {
+    "sha256": {
+     "BPI_Challenge_2019.xes": "af63bc687fc4152f2123b05c3af7772b37ef3fce2d3f67f812666c9e356baae7"
+    },
+    "logs": 1,
+    "events": 1595923,
+    "cases": 251734,
+    "variants": 11973,
+    "activities": 42
+   }
+  },
+  {
+   "id": "sepsis-cases",
+   "group": "B",
+   "family": "ospedale-regionale",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "development",
+   "used_in_development": true,
+   "related": [
+    "hospital-billing"
+   ],
+   "measured": {
+    "sha256": {
+     "Sepsis Cases - Event Log.xes.gz": "709c52340306415952811b9b9c5dc6bcc8f8d47d583eba39df9a538459dc543a",
+     "readme.txt": "4a7d7c259669a78989c5d8420a5805f3e2cb17910e4bb89aecde701a6d4458b6"
+    },
+    "logs": 1,
+    "events": 15214,
+    "cases": 1050,
+    "variants": 846,
+    "activities": 16
+   }
+  },
+  {
+   "id": "bpic2013-incidents",
+   "group": "B",
+   "family": "volvo-it",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "validation",
+   "used_in_development": false,
+   "related": [
+    "bpic2013-closed-problems",
+    "bpic2013-open-problems"
+   ]
+  },
+  {
+   "id": "bpic2013-closed-problems",
+   "group": "B",
+   "family": "volvo-it",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "validation",
+   "used_in_development": false,
+   "related": [
+    "bpic2013-incidents",
+    "bpic2013-open-problems"
+   ],
+   "measured": {
+    "sha256": {
+     "BPI_Challenge_2013_closed_problems.xes.gz": "6d2a6c64666621dd258765cabe38c013b5a8c59cc42b55d4191ddf57b6da072f"
+    },
+    "logs": 1,
+    "events": 6660,
+    "cases": 1487,
+    "variants": 183,
+    "activities": 4
+   }
+  },
+  {
+   "id": "bpic2013-open-problems",
+   "group": "B",
+   "family": "volvo-it",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "validation",
+   "used_in_development": false,
+   "related": [
+    "bpic2013-incidents",
+    "bpic2013-closed-problems"
+   ],
+   "measured": {
+    "sha256": {
+     "BPI_Challenge_2013_open_problems.xes.gz": "71cedbecdef25255af32f73719e75f43f4cf183f1e8c08e03687b684f3174190"
+    },
+    "logs": 1,
+    "events": 2351,
+    "cases": 819,
+    "variants": 108,
+    "activities": 3
+   }
+  },
+  {
+   "id": "bpic2020",
+   "group": "B",
+   "family": "note-spese",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "validation",
+   "used_in_development": false,
+   "note": "Licenza non commerciale."
+  },
+  {
+   "id": "bpic2018",
+   "group": "B",
+   "family": "contributi-agricoli",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "final",
+   "used_in_development": false,
+   "note": "È di sviluppo per la simulazione; la discovery non lo ha mai letto."
+  },
+  {
+   "id": "hospital-billing",
+   "group": "B",
+   "family": "ospedale-regionale",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "final",
+   "used_in_development": false,
+   "note": "Stessa organizzazione di Sepsis, processo diverso: non è una prova indipendente dell’organizzazione.",
+   "related": [
+    "sepsis-cases"
+   ]
+  },
+  {
+   "id": "bpic2011-hospital",
+   "group": "B",
+   "family": "ospedale-universitario",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "sealed",
+   "used_in_development": false,
+   "note": "Chiuso dal protocollo della simulazione."
+  },
+  {
+   "id": "bpic2015-municipality1",
+   "group": "B",
+   "family": "comuni-olandesi",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "sealed",
+   "used_in_development": true,
+   "note": "APERTO PER ERRORE il 2026-12-24 (access_log.jsonl): per la discovery non è più una prova cieca. Resta chiuso, sostituito da sevilla-shp e sevilla-techmaster. I comuni 2-5 sono la stessa famiglia e non si scaricano."
+  },
+  {
+   "id": "road-traffic-fines",
+   "group": "B",
+   "family": "polizia-locale",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "sealed",
+   "used_in_development": true,
+   "note": "APERTO PER ERRORE il 2026-12-24 e il 2026-12-25 (access_log.jsonl): per la discovery non è più una prova cieca. Resta chiuso, sostituito da sevilla-shp e sevilla-techmaster."
+  },
+  {
+   "id": "discovery-review-benchmark",
+   "group": "C",
+   "family": "raccolta",
+   "origin": "real",
+   "format": "XES",
+   "ground_truth": "no",
+   "split": "sealed",
+   "used_in_development": false,
+   "note": "Contiene copie filtrate di BPI 2015 e Road Traffic Fines: si apre solo quando quei log si aprono.",
+   "related": [
+    "bpic2012",
+    "bpic2015-municipality1",
+    "bpic2017-full",
+    "road-traffic-fines",
+    "sepsis-cases",
+    "bpic2013-incidents"
+   ]
+  },
+  {
+   "id": "discovery-scalability-logs",
+   "group": "C",
+   "family": "scalabilita-cpn",
+   "origin": "synthetic",
+   "format": "XES",
+   "ground_truth": "modello generatore pubblicato",
+   "split": "development",
+   "used_in_development": false,
+   "note": "Per tempi e memoria, non per la qualità."
+  },
+  {
+   "id": "ocel-order-management",
+   "group": "D",
+   "family": "ordini-cpn",
+   "origin": "synthetic",
+   "format": "OCEL",
+   "ground_truth": "modello generatore pubblicato",
+   "split": "development",
+   "used_in_development": true,
+   "measured": {
+    "sha256": {
+     "order-management.json": "af0ddc9c3f760b817e4ac407ef36d79f0f0cac56fac391da887887de52241b0f"
+    },
+    "logs": 1,
+    "events": 21008,
+    "objects": 10840
+   }
+  },
+  {
+   "id": "ocel-container-logistics",
+   "group": "D",
+   "family": "container-cpn",
+   "origin": "synthetic",
+   "format": "OCEL",
+   "ground_truth": "modello generatore pubblicato",
+   "split": "development",
+   "used_in_development": true,
+   "measured": {
+    "sha256": {
+     "ContainerLogistics.json": "e27f44196a6bc57f91044544b5f9ca307e126aff418a6e876bea179f6691fa13"
+    },
+    "logs": 1,
+    "events": 35413,
+    "objects": 13910
+   }
+  },
+  {
+   "id": "ocel-procure-to-pay",
+   "group": "D",
+   "family": "p2p-simulato",
+   "origin": "synthetic",
+   "format": "OCEL",
+   "ground_truth": "no",
+   "split": "development",
+   "used_in_development": true,
+   "related": [
+    "ocel-standard-collection"
+   ],
+   "measured": {
+    "sha256": {
+     "procure_to_pay.json": "cc0ffb008d6d0c67cccf17881a024838466253131fd1c253532d050d9560feeb"
+    },
+    "logs": 1,
+    "events": 14671,
+    "objects": 9054
+   }
+  },
+  {
+   "id": "ocel-state-aware",
+   "group": "D",
+   "family": "state-aware",
+   "origin": "synthetic",
+   "format": "OCEL",
+   "ground_truth": "no",
+   "split": "validation",
+   "used_in_development": false
+  },
+  {
+   "id": "ocel-lrms-simulated",
+   "group": "D",
+   "family": "lrms",
+   "origin": "synthetic",
+   "format": "OCEL",
+   "ground_truth": "no",
+   "split": "validation",
+   "used_in_development": false
+  },
+  {
+   "id": "ocel-relational-reference",
+   "group": "D",
+   "family": "relazionali-sintetiche",
+   "origin": "synthetic",
+   "format": "SQLite e OCEL",
+   "ground_truth": "OCEL di riferimento",
+   "split": "development",
+   "used_in_development": false,
+   "note": "Divisa per scenario in splits.json: due di sviluppo, due di convalida, due finali."
+  },
+  {
+   "id": "ocel-hinge-production",
+   "group": "D",
+   "family": "cerniere-cpn",
+   "origin": "synthetic",
+   "format": "OCEL",
+   "ground_truth": "no",
+   "split": "final",
+   "used_in_development": false
+  },
+  {
+   "id": "sevilla-shp",
+   "group": "B",
+   "family": "sevilla-shp",
+   "origin": "real",
+   "format": "CSV",
+   "ground_truth": "no",
+   "split": "sealed",
+   "used_in_development": false,
+   "note": "Sostituto di un log aperto per errore. Letta solo la riga di intestazione. Può contenere nomi di utenti: non copiarne righe."
+  },
+  {
+   "id": "sevilla-techmaster",
+   "group": "B",
+   "family": "sevilla-techmaster",
+   "origin": "real",
+   "format": "CSV",
+   "ground_truth": "no",
+   "split": "sealed",
+   "used_in_development": false,
+   "note": "Sostituto di un log aperto per errore. Letta solo la riga di intestazione. Può contenere nomi di utenti: non copiarne righe."
+  }
+ ]
+}

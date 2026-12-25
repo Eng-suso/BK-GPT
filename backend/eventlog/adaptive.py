@@ -23,12 +23,12 @@ comuni nei processi veri, e una quota fissa per i percorsi rari ne sbaglia una q
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from itertools import combinations, pairwise
-from math import inf, lgamma, nextafter
+from math import inf, lgamma, nextafter, sqrt
 from typing import Any, Literal
 
 from backend.eventlog.discovery import (
@@ -46,6 +46,7 @@ from backend.eventlog.discovery import (
     split_together,
     tidy,
 )
+from backend.eventlog.memory_paths import Walk, with_memory
 from backend.eventlog.passes import passes
 from backend.eventlog.refine import refined
 from backend.eventlog.roles import Role, likely_roles, role_of, together
@@ -80,24 +81,26 @@ def discover_adaptive(variants: Variants) -> Block:
     trial = held_out(log)
     if trial is None:
         return adaptive_with(log, SHARES[0])
-    found = _apart(_best_share(trial, _Cases(trial.used), ()), trial)
+    found = _remembering(_apart(_best_share(trial, _Cases(trial.used), ()), trial))
     for role in found.roles:
         log = role.apart(log)
-    drawing = adaptive_with(log, found.share)
+    drawing = adaptive_with(log, found.share, memory=found.cases.memory)
     # Con i casi tenuti da parte di nuovo nel log il disegno puo' cambiare forma: se peggiora vale quello provato.
     if trial.worth(together(drawing)) < found.distinguishes - _WORSE:
-        drawing, log = adaptive_with(found.cases.log, found.share), found.cases.log
+        drawing, log = adaptive_with(found.cases.log, found.share, memory=found.cases.memory), found.cases.log
     return together(refined(drawing, trial, log))
 
 
-def adaptive_with(log: Counter[Trace], share: float) -> Block:
+def adaptive_with(log: Counter[Trace], share: float, *, memory: bool = False) -> Block:
     """I blocchi con una quota data."""
-    return tidy(_AdaptiveMiner(share).mine(_Cases(log)))
+    return tidy(_AdaptiveMiner(share).mine(_Cases(log, memory=memory)))
 
 
 # --------------------------------------------------------------------------- #
 # Quale quota, e quali attivita' stanno in piu' punti
 # --------------------------------------------------------------------------- #
+#: Quante deviazioni sopra gli errori attesi perche' un passaggio di una copia non sia un errore.
+_MARGIN = 3
 
 
 @dataclass(frozen=True)
@@ -162,7 +165,7 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
             role = role_of(base.cases.log, step)
             if role is None:
                 continue
-            cases, roles = _Cases(role.apart(base.cases.log)), (*base.roles, role)
+            cases, roles = _Cases(role.apart(base.cases.log), known=plain.cases.known), (*base.roles, role)
             # Quasi sempre bastano le quote vicine a dire che la divisione non serve.
             at = SHARES.index(base.share)
             tried = _best_share(trial, cases, roles, SHARES[max(at - 1, 0):at + 2])
@@ -177,10 +180,22 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
         log = trial.used
         for other in fewer:
             log = other.apart(log)
-        without = _best_share(trial, _Cases(log), fewer, (best.share,))
+        without = _best_share(trial, _Cases(log, known=plain.cases.known), fewer, (best.share,))
         if without.reaches(best.worth - _GAIN):
             best = without
     return best
+
+
+def _remembering(plain: _Found) -> _Found:
+    """Lo stesso disegno con percorsi che ricordano da dove si arriva, se non distingue peggio.
+
+    Un caso alterato cambia un passo solo e quasi mai rompe un legame lontano: l'esame non vede il guadagno, e non lo si
+    chiede. La prova sta nei casi (``memory_paths``), e ricordare toglie strade senza aggiungerne.
+    """
+    at = SHARES.index(plain.share)
+    cases = _Cases(plain.cases.log, memory=True, known=plain.cases.known)
+    tried = _best_share(plain.trial, cases, plain.roles, SHARES[max(at - 1, 0):at + 2])
+    return tried if tried.reaches(plain.worth) else plain
 
 
 # --------------------------------------------------------------------------- #
@@ -191,6 +206,7 @@ def _apart(plain: _Found, trial: Trial) -> _Found:
 type _Parts = list[frozenset[str]]
 #: Da un nodo a un altro; ``None`` e' l'inizio o la fine.
 type _Link = tuple[int | None, int | None]
+type _Known = dict[tuple[frozenset[tuple[Trace, int]], bool], _Cases]
 
 
 class _Cases:
@@ -199,8 +215,12 @@ class _Cases:
     Quote diverse danno quasi sempre le stesse divisioni: il lavoro sui casi si fa una volta sola.
     """
 
-    def __init__(self, log: Counter[Trace]) -> None:
+    def __init__(self, log: Counter[Trace], *, memory: bool = False, known: _Known | None = None) -> None:
         self.log = log
+        #: Le parti gia' viste: dividere un'attivita' cambia un pezzo di processo, gli altri restano uguali.
+        self.known: _Known = {} if known is None else known
+        #: Se i percorsi ricordano da dove si arriva (``memory_paths``).
+        self.memory = memory
         self.total = log.total()
         self._drawn: dict[float, Block] = {}
         self._split: dict[tuple[Callable[..., Any], tuple[frozenset[str], ...]], list[_Cases]] = {}
@@ -215,8 +235,15 @@ class _Cases:
         """I casi divisi fra le parti; quelle vuote non ci sono."""
         key = (how, tuple(parts))
         if key not in self._split:
-            self._split[key] = [_Cases(part) for part in how(self.log, parts) if part]
+            self._split[key] = [self._part(part) for part in how(self.log, parts) if part]
         return self._split[key]
+
+    def _part(self, log: Counter[Trace]) -> _Cases:
+        key = frozenset(log.items()), self.memory
+        found = self.known.get(key)
+        if found is None:
+            found = self.known[key] = _Cases(log, memory=self.memory, known=self.known)
+        return found
 
     @cached_property
     def follows(self) -> Follows:
@@ -224,7 +251,7 @@ class _Cases:
 
     @cached_property
     def not_empty(self) -> _Cases:
-        return _Cases(Counter({trace: times for trace, times in self.log.items() if trace}))
+        return self._part(Counter({trace: times for trace, times in self.log.items() if trace}))
 
     @cached_property
     def together(self) -> tuple[Literal["loop", "parallel"], list[_Cases]] | None:
@@ -237,13 +264,13 @@ class _Cases:
             # Se si ripetono insieme e' un giro solo, non tanti cicli indipendenti.
             if len(back) > 1 and (found := passes(project(self.log, joined))):
                 if len(back) == len(parts):
-                    return "loop", [_Cases(part) for part in found]
+                    return "loop", list(map(self._part, found))
                 parts = sorted([joined, *(part for part in parts if part not in back)], key=min)
         return ("parallel", self.split(split_together, parts)) if len(parts) > 1 else None
 
     @cached_property
-    def path(self) -> tuple[_Parts, list[_Cases], Counter[_Link]]:
-        """I nodi del percorso, che cosa succede dentro ognuno e i passaggi dall'uno all'altro.
+    def path(self) -> tuple[_Parts, list[int], list[_Cases], Counter[_Link]]:
+        """I nodi del percorso, di quale nodo e' ogni copia, che cosa succede dentro ognuno e i passaggi dall'uno all'altro.
 
         I passi che lavorano insieme sono un nodo solo.
         """
@@ -255,8 +282,8 @@ class _Cases:
         if len(parts) == 1:
             parts = [frozenset({step}) for step in steps]
         part_of = {step: at for at, part in enumerate(parts) for step in part}
-        inside: list[Counter[Trace]] = [Counter() for _ in parts]
-        passages: Counter[_Link] = Counter()
+        visited: list[tuple[Walk, list[Trace], int]] = []
+        walks: Counter[Walk] = Counter()
         for trace, times in self.log.items():
             visits: list[tuple[int, list[str]]] = []
             for step in trace:
@@ -265,11 +292,20 @@ class _Cases:
                     visits[-1][1].append(step)
                 else:
                     visits.append((at, [step]))
-            for at, done in visits:
-                inside[at][tuple(done)] += times
-            for link in pairwise([None, *(at for at, _ in visits), None]):
+            walk = tuple(at for at, _ in visits)
+            visited.append((walk, [tuple(done) for _, done in visits], times))
+            walks[walk] += times
+        node_of, on_copies = with_memory(walks, len(parts)) if self.memory else (
+            list(range(len(parts))), {walk: walk for walk in walks})
+        inside: list[Counter[Trace]] = [Counter() for _ in node_of]
+        passages: Counter[_Link] = Counter()
+        for walk, pieces, times in visited:
+            copies = on_copies[walk]
+            for at, done in zip(copies, pieces, strict=True):
+                inside[at][done] += times
+            for link in pairwise([None, *copies, None]):
                 passages[link] += times
-        return parts, list(map(_Cases, inside)), passages
+        return parts, node_of, list(map(self._part, inside)), passages
 
 
 @dataclass(frozen=True, slots=True)
@@ -321,20 +357,27 @@ class _AdaptiveMiner:
 
     def _path(self, cases: _Cases) -> Block:
         """Ogni passo con quelli che lo seguono."""
-        parts, inside, passages = cases.path
-        children = tuple(
-            Block("step", done.total, next(iter(part))) if len(part) == 1 else self.mine(done)
-            for part, done in zip(parts, inside, strict=True)
-        )
-        return Block("flow", cases.total, children=children, links=self._links(passages, len(parts)))
-
-    def _links(self, passages: Counter[_Link], size: int) -> tuple[tuple[int | None, int | None, int], ...]:
-        """I passaggi non rari, piu' i piu' frequenti che servono perche' ogni nodo stia su una strada intera."""
-        leaving: Counter[int | None] = Counter()
-        arriving: Counter[int | None] = Counter()
+        nodes, node_of, inside, passages = cases.path
+        between: Counter[_Link] = Counter()
         for (begin, end), times in passages.items():
-            leaving[begin] += times
-            arriving[end] += times
+            between[None if begin is None else node_of[begin], None if end is None else node_of[end]] += times
+        links = self._links(between, len(nodes))
+        if len(node_of) > len(nodes):
+            links = self._links_of_copies(passages, node_of, between, links)
+        used = sorted({at for link in links for at in link if at is not None})
+        place: dict[int | None, int | None] = {None: None, **{copy: at for at, copy in enumerate(used)}}
+        children = tuple(
+            Block("step", inside[copy].total, next(iter(part))) if len(part := nodes[node_of[copy]]) == 1 else self.mine(inside[copy])
+            for copy in used
+        )
+        return Block("flow", cases.total, children=children, links=tuple(
+            (place[begin], place[end], passages[begin, end])
+            for begin, end in sorted(links, key=lambda link: (-passages[link], str(link)))
+        ))
+
+    def _links(self, passages: Counter[_Link], size: int) -> set[_Link]:
+        """I passaggi non rari, piu' i piu' frequenti che servono perche' ogni nodo stia su una strada intera."""
+        leaving, arriving = _ends(passages)
         kept = {
             link for link, times in passages.items() if times >= self.share * min(leaving[link[0]], arriving[link[1]])
         }
@@ -345,19 +388,80 @@ class _AdaptiveMiner:
                     (link for link in passages if link[near] in reached and link[far] in missing),
                     key=lambda link: (passages[link], str(link)),
                 ))
-        ordered = sorted(kept, key=lambda link: (-passages[link], str(link)))
-        return tuple((begin, end, passages[begin, end]) for begin, end in ordered)
+        return kept
+
+    def _links_of_copies(
+        self, passages: Counter[_Link], node_of: list[int], between: Counter[_Link], links: set[_Link]
+    ) -> set[_Link]:
+        """I passaggi fra le copie: solo quelli che valgono gia' fra i nodi, perche' ricordare restringe e non allarga.
+
+        Una copia si visita poco, e anche un errore solo sembra frequente: un passaggio deve superare gli errori attesi
+        con un margine. Chi resta fuori da ogni strada intera era nato da un errore e sparisce, ma di ogni nodo resta
+        almeno una copia.
+        """
+        of: dict[int | None, int | None] = {None: None, **dict(enumerate(node_of))}
+        leaving, visits = _ends(passages)
+        leaving_node, arriving_node = _ends(between)
+
+        def frequent(link: _Link, times: int) -> bool:
+            begin, end = link
+            if leaving[begin] == leaving_node[of[begin]]:
+                return True
+            errors = self.share * min(leaving[begin], arriving_node[of[end]])
+            return times >= errors + _MARGIN * sqrt(errors)
+
+        allowed = Counter({link: times for link, times in passages.items() if (of[link[0]], of[link[1]]) in links})
+        kept = {link for link, times in allowed.items() if frequent(link, times)}
+        while True:
+            whole = (_touched(kept, 0) & _touched(kept, 1)) - {None}
+            missing = set(node_of) - {of[copy] for copy in whole}
+            if not missing:
+                return {link for link in kept if all(at is None or at in whole for at in link)}
+            copy = max((copy for copy, node in enumerate(node_of) if node in missing), key=lambda copy: (visits[copy], -copy))
+            for near in (0, 1):
+                kept |= _strongest_way(passages, _touched(kept, near) | {None}, copy, near)
+
+
+def _ends(passages: Counter[_Link]) -> tuple[Counter[int | None], Counter[int | None]]:
+    """Quante volte si esce da ogni nodo, e quante ci si arriva."""
+    leaving: Counter[int | None] = Counter()
+    arriving: Counter[int | None] = Counter()
+    for (begin, end), times in passages.items():
+        leaving[begin] += times
+        arriving[end] += times
+    return leaving, arriving
+
+
+def _strongest_way(passages: Counter[_Link], reached: set[int | None], goal: int, near: int) -> set[_Link]:
+    """I passaggi piu' frequenti che portano a ``goal`` da dove si e' gia' arrivati."""
+    came: dict[int | None, _Link] = {}
+    known = set(reached)
+    while goal not in known:
+        link = max(
+            (link for link in passages if link[near] in known and link[1 - near] not in known),
+            key=lambda link: (passages[link], str(link)),
+        )
+        came[link[1 - near]] = link
+        known.add(link[1 - near])
+    way: set[_Link] = set()
+    at: int | None = goal
+    while at in came:
+        way.add(came[at])
+        at = came[at][near]
+    return way
 
 
 def _touched(links: set[tuple[int | None, int | None]], near: int) -> set[int | None]:
     """I nodi a cui si arriva dal bordo seguendo i collegamenti, in avanti (``near`` 0) o all'indietro (1)."""
+    beyond: defaultdict[int | None, list[int]] = defaultdict(list)
+    for link in links:
+        if (then := link[1 - near]) is not None:
+            beyond[link[near]].append(then)
     seen: set[int | None] = set()
     waiting: list[int | None] = [None]
     while waiting:
-        node = waiting.pop()
-        for link in links:
-            then = link[1 - near]
-            if link[near] == node and then is not None and then not in seen:
+        for then in beyond[waiting.pop()]:
+            if then not in seen:
                 seen.add(then)
                 waiting.append(then)
     return seen

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from functools import cached_property
+from math import inf
 
 from backend.eventlog.discovery import Block, Trace
 
@@ -32,7 +33,7 @@ class Paths:
         self._next: dict[int, dict[str, set[int]]] = {}
         self._moves: dict[frozenset[int], dict[str, frozenset[int]]] = {}
         self._id(("all", ()))  # _DONE: niente da fare.
-        self._start = frozenset({self._of(block)})
+        self.start = frozenset({self._of(block)})
 
     def precision(self, log: Counter[Trace], *, starts: Starts | None = None) -> float:
         """Quanto di cio' che il disegno permette succede davvero, sui passi che il disegno ha. 0 se non permette niente.
@@ -42,49 +43,53 @@ class Paths:
         if starts is None or not self.steps >= starts.steps:
             starts = Starts.of(log, self.steps)
         allowed = used = 0
-        pending = [(starts, self._start)]
+        pending = [(starts, self.start)]
         while pending:
             prefix, state = pending.pop()
             if not prefix.then:
                 continue
             allowed += prefix.continuing * self._open_steps(state)
             for step, following in prefix.then.items():
-                if after := self._step(state, step):
+                if after := self.step(state, step):
                     used += prefix.continuing
                     pending.append((following, after))
         return used / allowed if allowed else 0.0
 
     def can_start(self, step: str) -> bool:
         """Se un caso puo' cominciare da questo passo."""
-        return bool(self._step(self._start, step))
+        return bool(self.step(self.start, step))
 
     def admits(self, trace: Trace) -> bool:
         """Se il disegno permette il caso cosi' com'e'."""
-        state = self._start
+        state = self.start
         for step in trace:
-            state = self._step(state, step)
+            state = self.step(state, step)
             if not state:
                 return False
+        return self.may_end(state)
+
+    def may_end(self, state: frozenset[int]) -> bool:
+        """Se da qui il caso puo' finire."""
         return any(self._ends[rest] for rest in state)
 
-    def corrections(self, trace: Trace, *, patience: int, then_only: int = 0) -> int | None:
+    def corrections(self, trace: Trace, *, patience: int, then_only: int = 0, below: float = inf) -> int | None:
         """Passi in piu' e in meno rispetto alla strada piu' vicina: il minimo, come ``alignment.Corrections``.
 
         Si va avanti una correzione alla volta, quindi un caso che segue quasi il disegno costa quasi niente.
         Dopo ``patience`` situazioni diverse si lascia (``None``), oppure si seguono solo le ``then_only``
-        piu' avanti nel caso: il conto e' allora per eccesso.
+        piu' avanti nel caso: il conto e' allora per eccesso. Arrivati a ``below`` ci si ferma: il minimo non e' piu' piccolo.
         """
         size = len(trace)
-        waiting = [(0, self._start)]
+        waiting = [(0, self.start)]
         seen = set(waiting)
         spent = 0
-        while waiting:
+        while waiting and spent < below:
             later: list[tuple[int, frozenset[int]]] = []
             for at, state in waiting:  # Si allunga mentre si legge: i passi giusti non costano.
                 if at == size:
-                    if any(self._ends[rest] for rest in state):
+                    if self.may_end(state):
                         return spent
-                elif (after := self._step(state, trace[at])) and (at + 1, after) not in seen:
+                elif (after := self.step(state, trace[at])) and (at + 1, after) not in seen:
                     seen.add((at + 1, after))
                     waiting.append((at + 1, after))
             if len(seen) > patience:
@@ -104,7 +109,7 @@ class Paths:
                         later.append((at, after))
             waiting = later
             spent += 1
-        return None
+        return spent if waiting else None
 
     def kept_results(self) -> int:
         return len(self._shapes) + len(self._moves) + len(self._steps_on)
@@ -123,7 +128,7 @@ class Paths:
             found = self._moves[state] = {step: frozenset(rests) for step, rests in together.items()}
         return found
 
-    def _step(self, state: frozenset[int], step: str) -> frozenset[int]:
+    def step(self, state: frozenset[int], step: str) -> frozenset[int]:
         """Come ``_onward`` per un passo solo: quasi sempre basta, e costa molto meno. Vuoto se non si puo' fare."""
         known = self._moves.get(state)
         if known is not None:
