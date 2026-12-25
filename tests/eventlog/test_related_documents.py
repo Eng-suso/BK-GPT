@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from time import perf_counter
 
 import pytest
 from pydantic import ValidationError
@@ -97,3 +98,28 @@ def test_paths_are_separated_only_by_a_linked_object():
     table = Table(header=("Ordine", "Passo", "Quando"), rows=(("1", "Registra", "2026-01-01T10:00"),), format="csv")
     with pytest.raises(MappingError, match="Fattura"):
         apply_mapping(table, ColumnMapping.model_validate({**mapping, "separate": "Fattura"}))
+
+
+def test_a_start_without_its_invoice_goes_with_the_completion_that_says_it():
+    rows = [("Registra", "10:00", "start", ""), ("Registra", "10:05", "start", "F2"),
+            ("Registra", "10:10", "complete", "F2"), ("Registra", "11:00", "complete", "F1")]
+    table = Table(
+        header=("Ordine", "Passo", "Quando", "Stato", "Fattura"),
+        rows=tuple(("1", step, f"2026-01-01T{at}", state, bill) for step, at, state, bill in rows), format="csv",
+    )
+    log, quality = apply_mapping(table, MAPPING)
+    assert not quality.issues
+    assert {event.documents: event.end - event.start for event in log.events if event.start} == {
+        ("F1",): timedelta(hours=1), ("F2",): timedelta(minutes=5),
+    }
+
+
+def test_the_paths_of_a_case_with_thousands_of_invoices_are_read_at_once():
+    many = 20_000
+    log = EventLog(origin="real", events=tuple(
+        CanonicalEvent("fornitore", step, BEGIN + timedelta(seconds=at), documents=(f"F{n}",))
+        for at, (step, n) in enumerate((step, n) for step in ("Registra", "Approva") for n in range(many))
+    ))
+    began = perf_counter()
+    assert log.paths() == {"fornitore": [("Registra", "Approva")] * many}
+    assert perf_counter() - began < 5

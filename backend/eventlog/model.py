@@ -74,10 +74,12 @@ class EventLog:
         """
         found = {}
         for case, events in self.cases().items():
-            documents = dict.fromkeys(document for event in events for document in event.documents)
-            found[case] = [
-                tuple(event.activity for event in events if not event.documents or document in event.documents) for document in documents or [None]
-            ]
+            shared = [at for at, event in enumerate(events) if not event.documents]
+            own: dict[str, list[int]] = {}
+            for at, event in enumerate(events):
+                for document in event.documents:
+                    own.setdefault(document, []).append(at)
+            found[case] = [tuple(events[at].activity for at in sorted(shared + places)) for places in own.values() or [[]]]
         return found
 
     def activities(self) -> list[str]:
