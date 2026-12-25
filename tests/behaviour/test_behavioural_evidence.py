@@ -334,3 +334,12 @@ def test_the_extractor_is_not_asked_for_what_nobody_measured_yet():
 def test_an_old_plan_opens_as_it_was():
     plan = ProcessUnderstanding.model_validate({"title": "Vecchio", "steps": [{"id": "a", "label": "A"}]})
     assert (plan.relations, plan.steps[0].presence, plan.steps[0].frequency) == ([], None, None)
+
+
+def test_only_what_was_said_is_saved():
+    """Un piano che non usa i campi nuovi si salva come prima: i disegni gia' congelati restano identici."""
+    silent = _plan().model_dump(mode="json")
+    assert "relations" not in silent and not {"presence", "frequency"} & silent["steps"][0].keys()
+    told = _plan(relations=[RELATION])
+    told.steps[0].presence, told.steps[0].frequency = "optional", ProcessFrequency(basis="declared", wording="di solito")
+    assert ProcessUnderstanding.model_validate(told.model_dump(mode="json")) == told

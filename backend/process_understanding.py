@@ -51,6 +51,10 @@ class ProcessEvent(BaseModel):
     source_evidence: list[str] = Field(default_factory=list)
 
 
+def _unsaid(value: object) -> bool:
+    return not value
+
+
 class ProcessFrequency(BaseModel):
     """Quanto spesso, e chi lo dice. Sconosciuta e' uno stato, non uno zero ne' una quota media."""
 
@@ -113,9 +117,10 @@ class ProcessStep(BaseModel):
     outputs: list[str] = Field(default_factory=list)
     source_evidence: list[str] = Field(default_factory=list)
     # Se il passaggio c'e' in ogni caso, e quanto spesso. `None` e' "nessuno l'ha
-    # detto": non vuol dire facoltativo, ne' mai.
-    presence: SkipJsonSchema[Literal["mandatory", "optional"] | None] = None
-    frequency: SkipJsonSchema[ProcessFrequency | None] = None
+    # detto": non vuol dire facoltativo, ne' mai. Non detto, non si scrive: un piano
+    # che non li usa si salva e si disegna identico a prima.
+    presence: SkipJsonSchema[Literal["mandatory", "optional"] | None] = Field(default=None, exclude_if=_unsaid)
+    frequency: SkipJsonSchema[ProcessFrequency | None] = Field(default=None, exclude_if=_unsaid)
 
 
 class ProcessHandoff(BaseModel):
@@ -636,7 +641,7 @@ class ProcessUnderstanding(BaseModel):
     loops: list[ProcessLoop] = Field(default_factory=list)
     # Le relazioni affermate che una freccia non sa dire. Fuori dallo schema
     # dell'estrattore: finche' non le si misura, l'estrazione resta quella di prima.
-    relations: SkipJsonSchema[list[ProcessRelation]] = Field(default_factory=list)
+    relations: SkipJsonSchema[list[ProcessRelation]] = Field(default_factory=list, exclude_if=_unsaid)
     actor_relationships: list[ActorRelationship] = Field(default_factory=list)
     bpmn_modeling_hints: list[BpmnModelingHint] = Field(default_factory=list)
     consultant_findings: list[ConsultantFinding] = Field(default_factory=list)

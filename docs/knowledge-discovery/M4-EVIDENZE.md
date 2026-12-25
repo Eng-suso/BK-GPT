@@ -19,7 +19,7 @@ una scelta di prodotto. Costa nel confronto con PMo, che le disegna separate: si
 
 ## Lo schema
 
-Aggiunte a `backend/process_understanding.py`, tutte vuote per i piani già salvati.
+Aggiunte a `backend/process_understanding.py`. Se nessuno le usa non si scrivono: piani e disegni di prima restano identici, byte per byte.
 
 | Campo | Dice |
 | --- | --- |
