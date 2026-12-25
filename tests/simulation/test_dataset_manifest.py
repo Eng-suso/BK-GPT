@@ -138,7 +138,7 @@ def test_path_of_unknown_id_is_an_error(capsys) -> None:
 def _fetched_ids(monkeypatch, argv: list[str]) -> list[str]:
     seen: list[str] = []
 
-    def fake_fetch(entry: dict, *, allow_noncommercial: bool = False) -> Path:
+    def fake_fetch(entry: dict, **_: bool) -> Path:
         seen.append(entry["id"])
         return Path("/dev/null")
 
@@ -168,3 +168,55 @@ def test_radar_entries_declare_kind_and_plan_use() -> None:
         assert entry["kind"] in {"dataset", "code", "code+dataset"}, entry["id"]
         assert entry["use"], entry["id"]
         assert entry["mode"] != "vendored", f"{entry['id']}: il radar resta in cache"
+
+
+def test_a_sealed_holdout_needs_an_explicit_opening(monkeypatch) -> None:
+    sealed = {i for i, e in MANIFEST.items() if e.get("sealed")}
+    assert sealed, "nessun holdout chiuso nel manifest"
+    for dataset_id in sealed:
+        with pytest.raises(fetch_datasets.DatasetError, match="holdout chiuso"):
+            fetch_datasets.fetch(MANIFEST[dataset_id])
+        assert fetch_datasets.main(["fetch", dataset_id]) == 1
+    everything = ["fetch", "--all", "--collection", "kdb"]
+    assert not sealed & set(_fetched_ids(monkeypatch, everything))
+    assert sealed <= set(_fetched_ids(monkeypatch, [*everything, "--open-holdout"]))
+
+
+def test_a_tar_that_writes_outside_its_folder_is_refused(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import io
+    import tarfile
+
+    def make_tar(name: str) -> bytes:
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:gz") as bundle:
+            info = tarfile.TarInfo(name)
+            info.size = 2
+            bundle.addfile(info, io.BytesIO(b"ok"))
+        return buffer.getvalue()
+
+    monkeypatch.setenv("DELIR_DATASETS_CACHE", str(tmp_path / "cache"))
+
+    def entry_for(name: str) -> dict:
+        payload = make_tar(name)
+
+        def fake_download(url: str, target: Path, expected: str) -> None:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(payload)
+
+        monkeypatch.setattr(fetch_datasets, "_download", fake_download)
+        return {
+            "id": "demo",
+            "mode": "fetch",
+            "file": "demo.tgz",
+            "url": "https://example.test/demo.tgz",
+            "md5": fetch_datasets.hashlib.md5(payload).hexdigest(),  # noqa: S324
+            "extract": True,
+        }
+
+    out = fetch_datasets.fetch(entry_for("dentro.txt"))
+    assert (out / "dentro.txt").read_text() == "ok"
+    with pytest.raises(tarfile.OutsideDestinationError):
+        fetch_datasets.fetch(entry_for("../../fuori.txt"))
+    assert not (tmp_path / "fuori.txt").exists()
