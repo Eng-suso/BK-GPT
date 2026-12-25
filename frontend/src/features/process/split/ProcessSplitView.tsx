@@ -7,7 +7,7 @@ import { ROUTES } from "@/app/routes";
 import { ErrorState, InlineNotice } from "@/components/feedback";
 import type { ProjectProcess } from "@/contracts/workspace";
 import { useMacroProcessesQuery } from "@/features/projects/api";
-import { HttpError } from "@/lib/http";
+import { HttpError, httpErrorMessage } from "@/lib/http";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
@@ -55,6 +55,7 @@ function SplitForm({ state, onReload, onDone, onCancel }: { state: SplitState; o
   const redrawn = detail !== (state.decision?.detail ?? "phases") && (!separate || Boolean(state.decision));
   const units = [...new Set(state.proposal.map(one => one.unit).filter(Boolean))];
   const conflict = save.error instanceof HttpError && save.error.status === 409;
+  const refused = save.error instanceof HttpError && save.error.status === 422;
   const change = (at: number, fields: Partial<SplitGroup>) => setGroups(now => now.map((group, index) => index === at ? { ...group, ...fields } : group));
   const reshape = (next: SplitGroup[], focus: number) => {
     setGroups(next);
@@ -95,7 +96,7 @@ function SplitForm({ state, onReload, onDone, onCancel }: { state: SplitState; o
     <footer>
       {archived.length > 0 && <InlineNotice tone="warning" title={t("split.archives", { names: archived.join(", ") })}>{t("split.archivesHelp")}</InlineNotice>}
       {redrawn && <InlineNotice title={t("split.redraw")}>{t("split.redrawHelp")}</InlineNotice>}
-      {save.isError && <InlineNotice tone="error" title={t(conflict ? "split.conflict" : "split.error")} action={conflict ? <Button type="button" size="sm" variant="outline" onClick={() => void onReload().then(save.reset)}>{t("split.reload")}</Button> : undefined}>{t(conflict ? "split.conflictHelp" : "split.errorHelp")}</InlineNotice>}
+      {save.isError && <InlineNotice tone="error" title={t(conflict ? "split.conflict" : "split.error")} action={conflict ? <Button type="button" size="sm" variant="outline" onClick={() => void onReload().then(save.reset)}>{t("split.reload")}</Button> : undefined}>{conflict ? t("split.conflictHelp") : refused ? httpErrorMessage(save.error, t("split.errorHelp")) : t("split.errorHelp")}</InlineNotice>}
       <div className="split-actions">
         <Button type="submit" className="min-h-11" disabled={Boolean(problem) || save.isPending || conflict} aria-describedby={problem ? `${formId}-problem` : undefined}>{save.isPending ? <><Loader2 aria-hidden className="animate-spin motion-reduce:animate-none" />{t("split.saving")}</> : t(state.decision ? "split.update" : separate ? "split.create" : "split.keep", { count: groups.length })}</Button>
         {onCancel && <Button type="button" variant="ghost" className="min-h-11" disabled={save.isPending} onClick={onCancel}>{t("split.cancel")}</Button>}
