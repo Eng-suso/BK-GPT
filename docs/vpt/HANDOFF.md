@@ -71,8 +71,22 @@ Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `
   | Un caso = una coppia ordine-fattura | 100,0 | 100,0 | 99,7 | 99,6 |
 
   Oggi con più fatture per ordine sfugge circa una fattura irregolare su tre: i passi di fatture diverse si mescolano e sembrano ripetizioni.
-  Le coppie **non sono ancora nel prodotto**. Da fare: scegliere la colonna del secondo documento nella preparazione, contare ogni passo una volta sola
-  nei KPI (i passi dell'ordine compaiono in ogni coppia), provare su OCEL pubblici (VPT-07). Serve che il file dica di quale fattura è ogni evento.
+  Le coppie **sono nel prodotto** (`EventLog.paths`): «Documento collegato» nella preparazione del file, proposto da solo se la colonna
+  si riconosce. Passi e casi si contano una volta; un caso e' regolare se lo e' ogni suo documento. Il file deve dire di quale documento e' ogni riga.
+  - Dalle API, 4 aziende generate per relazione (semi 700-703), con il documento: 100 / 100 / 100 / 100; senza: 100 / 95,1 / 100 / 96,2.
+  - Log pubblici, motore da solo (`--public`; qui non c'e' verita': casi veri mai visti contro gli stessi alterati), F senza -> con documento:
+    ordini-articoli 1:n 83,3 -> 95,3; articoli-pacchi n:1 97,3 = 97,3; offerte-ordini 1:n 97,1 -> 98,9; ordini-consegne 1:n 99,1 -> **97,4 (peggio)**;
+    ordini-trasporti 1:1 96,8 = 96,8; trasporti-container 1:n 68,5 -> 98,3; trasporti-navi n:m 84,1 -> 89,5.
+  - **98 non ancora raggiunto sui log pubblici.** Causa vista su ordini-articoli: i percorsi veri ma rari (1%) sono rifiutati, e con piu' documenti
+    per caso il rischio si somma. Un evento che riguarda piu' documenti dello stesso caso ha una riga per documento e nei KPI conta piu' volte.
+  - Schermate: `docs/vpt/ux/linked-document/`, rifatte con `scripts/relations_screen.mjs`. Da sistemare: nei percorsi fuori disegno si legge
+    «Manca: Fattura pagata» anche se il passo c'e', solo prima del tempo.
+- **Poche inversioni non fanno piu' un parallelo** (`ordered.py`, livelli essenziale e bilanciato): 12 fatture su 746 pagate prima dell'approvazione
+  finivano nel disegno e l'aderenza diceva 100%. Ora restano deviazioni. BPIC 2019 identico in tutti e 6 i gruppi. **Scartato**: togliere le strade
+  rare dalla precision (il gruppo piu' grande di BPIC 2019 perdeva il vantaggio, 96,1 -> 95,2). Il livello dettagliato le tiene ancora: per il PDC
+  un comportamento che si ripete e' vero.
+- **Bilanciato, il livello predefinito, resta lontano dal dettagliato** sui processi con verita' nota: F 86,6 contro circa 98 (semi 4000-4059 e 2000+). Da
+  decidere prima di dire che il 98 vale per cio' che il consulente vede.
 - Il voto usa disegno **e abitudini** (`habits.py`), non il solo disegno.
 - **BPI 2019 contro il vincitore, stesso metro** (`scripts/benchmark_bpic2019_winner.py`, tutti i casi, i suoi disegni trascritti dalle figure).
   Media armonica fra trace fitness e precision, vincitore / `main` / livello «equilibrato» nuovo:
