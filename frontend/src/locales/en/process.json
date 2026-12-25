@@ -2542,6 +2542,7 @@
           "small_numbers": "Sequential numbers, common to several tables.",
           "few": "Too few codes to verify.",
           "missing": "Some of the codes are not found.",
+          "either_way": "Both tables list the same codes.",
           "other_name": "The column name refers to another table."
         },
         "links_zero": "no links",

@@ -45,8 +45,19 @@ def test_codes_present_in_two_tables_are_left_to_the_consultant():
     archive = _table("Archivio", "codice,data", *(f"45{n:05},2026-01-05" for n in range(1, 59)), "4599999,2026-01-05")
     notes = _table("note", "rif,testo", *(f"45{n:05},x" for n in range(1, 30)), *(f"45{n:05},y" for n in range(1, 30)))
     found = _found(ORDERS, archive, notes)
-    # L'archivio elenca gli stessi ordini: non e' un secondo tipo di oggetto.
-    assert found[("Archivio", "codice", "Ordini")] is None and found[("note", "rif", "Ordini")] is None
+    # Ordini o archivio: i codici sono gli stessi, e «numero» e «codice» non dicono quale dei due li descrive.
+    assert set(found.values()) == {"either_way"}
+    # Chi li cita puo' parlare dell'uno o dell'altro: si offrono tutti e due.
+    assert {target for table, _, target in found if table == "note"} == {"Ordini", "Archivio"}
+
+
+def test_the_table_that_lists_more_codes_does_not_own_them():
+    # I prelievi citano un ordine che manca: hanno un codice in piu', ma «ordine» e' il nome dell'altra tabella.
+    picked = _table("prelievi", "ordine,data", *(f"45{n:05},2026-01-05" for n in range(1, 60)), "4599999,2026-01-05")
+    for tables in ((ORDERS, picked), (picked, ORDERS)):
+        assert _found(*tables) == {("prelievi", "ordine", "Ordini"): None}
+    keys = discover([ORDERS, picked]).keys
+    assert (keys[0].columns, keys[0].certain, keys[1]) == (("numero",), True, None)
 
 
 def test_a_column_named_after_another_table_is_not_certain():
@@ -72,6 +83,9 @@ def test_half_the_codes_are_a_possibility_not_a_proof():
 def test_a_line_number_that_restarts_is_half_of_the_code():
     lines = _table("righe", "ordine,riga,articolo", *(f"45{n:05},{line * 10},A{line}" for n in range(1, 60) for line in range(1, n % 3 + 2)))
     picked = _table("prelievi", "ordine,riga,chi", *(f"45{n:05},10,anna" for n in range(1, 30)), "4500002,20,x", "4500002,30,x")
+    shipments = _table("spedizioni", "id,data", *(f"{n},2026-01-05" for n in range(1, 60)))
+    # La riga 10 non e' la spedizione 10.
+    assert not any(target == "spedizioni" for _, _, target in _found(ORDERS, lines, picked, shipments))
     result = discover([ORDERS, lines, picked])
     assert result.keys[1].columns == ("ordine", "riga") and result.keys[2] is None
     found = _found(ORDERS, lines, picked)

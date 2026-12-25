@@ -19,7 +19,7 @@ import re
 import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from itertools import pairwise
 from typing import Literal
@@ -38,10 +38,14 @@ MAX_WITHOUT_CODE = 0.05
 MAX_CHANCE = 0.05
 #: Un progressivo che percorre almeno questa parte dei codici dell'altra tabella non e' una quantita'.
 MIN_SPREAD = 0.5
+#: «numero» o «id», senza altro: e' il codice della sua tabella, ma lo dice meno di «numero ordine» fra gli ordini.
+MIN_NAMED = 0.1
 _EXAMPLES = 5
 
 #: Come si dice «codice» in un'intestazione: da sole non dicono di che cosa.
 _CODE_WORDS = frozenset("id ids codice cod code key chiave numero num number nr no n rif ref riferimento reference".split())
+#: Queste dicono «codice» di qualcos'altro: non sono il nome del codice della propria tabella.
+_REFERENCE_WORDS = frozenset(("rif", "ref", "riferimento", "reference"))
 _WORD = re.compile(r"[^\W\d_]+")
 _CAMEL = re.compile(r"(?<=[a-z])(?=[A-Z])")
 
@@ -50,6 +54,7 @@ Doubt = Literal[
     "small_numbers",  # progressivi: si trovano per caso, e il nome della colonna non dice di che cosa
     "few",  # troppo pochi codici per escludere una coincidenza
     "missing",  # una parte dei codici non si trova
+    "either_way",  # le due tabelle elencano gli stessi codici, e niente dice quale delle due li descrive
     "other_name",  # la colonna si chiama come un'altra tabella
 ]
 
@@ -110,10 +115,17 @@ def discover(tables: Sequence[SourceTable]) -> Relations:
     profiles = [_Profile(number, table) for number, table in enumerate(tables)]
     keys = _keys(profiles)
     relations = [one for profile in profiles for one in _relations(profile, profiles, keys)]
+    rivals = [(one.table, one.columns[0], one.target) for one in relations if one.doubt == "either_way"]
+    relations = [every for one in relations for every in _with_rivals(one, rivals, profiles, keys)]
+    # Un numero di riga gia' spiegato non e' anche il codice di una spedizione.
+    lines = {(one.table, one.columns[1]) for one in relations if one.certain and len(one.columns) == 2}
+    lines |= {(number, key.columns[1]) for number, key in enumerate(keys) if key is not None and len(key.columns) == 2}
+    relations = [one for one in relations if one.certain or (one.table, one.columns[0]) not in lines]
+    unsure = {target for _, _, target in rivals}
     used = {one.target for one in relations if one.certain}
     return Relations(
         tuple(
-            key.described(profile.number in used or len(key.positions) > 1 or profile.tells(key)) if key is not None else None
+            key.described(profile.number not in unsure and (profile.number in used or len(key.positions) > 1 or profile.tells(key))) if key is not None else None
             for profile, key in zip(profiles, keys, strict=True)
         ),
         tuple(relations),
@@ -277,7 +289,7 @@ def _keys(profiles: Sequence[_Profile]) -> list[_Codes | None]:
     while any(open_to.values()):
         number, chosen = max(
             ((number, codes) for number, found in open_to.items() for codes in found),
-            key=lambda item: _own(profiles[item[0]], item[1], len(open_to[item[0]])),
+            key=lambda item: _own(profiles[item[0]], item[1], len(open_to[item[0]]), profiles),
         )
         keys[number] = chosen
         del open_to[number]
@@ -286,9 +298,19 @@ def _keys(profiles: Sequence[_Profile]) -> list[_Codes | None]:
     return keys
 
 
-def _own(profile: _Profile, codes: _Codes, rivals: int) -> tuple[float, ...]:
+def _said(profile: _Profile, codes: _Codes, profiles: Sequence[_Profile]) -> float:
+    """Che cosa dice il nome: positivo se e' il codice della sua tabella, negativo se e' quello di un'altra, 0 se non dice."""
+    words = _words(" ".join(codes.columns))
+    if here := _named(words, profile.words):
+        return here
+    if words and words <= _CODE_WORDS - _REFERENCE_WORDS:
+        return MIN_NAMED
+    return -max((_named(words, other.words) for other in profiles if other is not profile), default=0.0)
+
+
+def _own(profile: _Profile, codes: _Codes, rivals: int, profiles: Sequence[_Profile]) -> tuple[float, ...]:
     """Quanto una colonna sembra il codice della sua tabella, e non un riferimento a un'altra."""
-    named = _named(_words(" ".join(codes.columns)), profile.words)
+    named = _said(profile, codes, profiles)
     return named, rivals == 1, -codes.positions[0], len(codes.distinct), len(profile.table.header), -profile.number
 
 
@@ -311,14 +333,31 @@ def _relations(profile: _Profile, profiles: Sequence[_Profile], keys: Sequence[_
     singles = [(owner, key) for owner, key in zip(profiles, keys, strict=True) if key is not None and len(key.positions) == 1]
     for codes in profile.codes.values():
         if codes.distinct and (own is None or codes.columns != own.columns or not _named(_words(own.columns[0]), profile.words)):
-            yield from _targets(profile, codes, own, singles)
+            yield from _targets(profile, codes, own, singles, profiles)
     for owner, key in zip(profiles, keys, strict=True):
         if key is not None and len(key.positions) == 2 and owner is not profile:
             yield from _by_line(profile, own, owner, key)
 
 
+def _with_rivals(
+    relation: Relation, rivals: Sequence[tuple[int, str, int]], profiles: Sequence[_Profile], keys: Sequence[_Codes | None]
+) -> Iterator[Relation]:
+    """Se non si sa quale tabella descrive quei codici, non lo sa nemmeno chi li cita: si offrono tutte."""
+    others = [(table, column) for table, column, target in rivals if target == relation.target and table != relation.table]
+    if not others or relation.doubt == "either_way":
+        yield relation
+        return
+    yield replace(relation, doubt=relation.doubt or "either_way")
+    profile = profiles[relation.table]
+    for table, column in others:
+        owner = profiles[table]
+        key = next(codes for codes in owner.codes.values() if codes.columns == (column,))
+        codes = next(codes for codes in profile.codes.values() if codes.columns == relation.columns)
+        yield _relation(profile, codes, keys[relation.table], owner, key, "either_way")
+
+
 def _targets(
-    profile: _Profile, codes: _Codes, own: _Codes | None, keys: Sequence[tuple[_Profile, _Codes]]
+    profile: _Profile, codes: _Codes, own: _Codes | None, keys: Sequence[tuple[_Profile, _Codes]], profiles: Sequence[_Profile]
 ) -> Iterator[Relation]:
     """Le tabelle a cui la colonna puo' portare: una, se e' certo; tutte quelle possibili, se non lo e'."""
     words = _words(codes.columns[0])
@@ -337,7 +376,7 @@ def _targets(
     called = [number for number, name in names.items() if name == best] if best else []
     doubts: dict[int, Doubt | None] = {}
     for owner, key, share in offered:
-        doubts[owner.number] = _doubt(
+        doubts[owner.number] = "either_way" if _either_way(profile, codes, own, owner, key, profiles) else _doubt(
             codes, key, share, words=words, owner=owner, called=called,
             alone=sum(other >= CERTAIN_SHARE for _, _, other in offered) == 1,
         )
@@ -345,6 +384,13 @@ def _targets(
     for owner, key, _ in offered:
         if not sure or owner.number in sure:
             yield _relation(profile, codes, own, owner, key, doubts[owner.number])
+
+
+def _either_way(
+    profile: _Profile, codes: _Codes, own: _Codes | None, owner: _Profile, key: _Codes, profiles: Sequence[_Profile]
+) -> bool:
+    """Se la colonna poteva essere il codice della sua tabella quanto lo e' di quell'altra."""
+    return (own is None or own is codes) and codes.identifies and _said(profile, codes, profiles) >= _said(owner, key, profiles)
 
 
 def _doubt(

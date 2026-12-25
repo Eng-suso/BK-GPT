@@ -2544,6 +2544,7 @@
           "small_numbers": "Numeri progressivi, comuni a più tabelle.",
           "few": "Pochi codici per una verifica.",
           "missing": "Una parte dei codici non si trova.",
+          "either_way": "Le due tabelle elencano gli stessi codici.",
           "other_name": "Il nome della colonna indica un'altra tabella."
         },
         "links_zero": "nessun collegamento",

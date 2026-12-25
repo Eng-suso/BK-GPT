@@ -430,7 +430,7 @@ const tableRelationsSchema = z.object({
   }).nullable(),
   relations: z.array(z.object({
     columns: z.array(z.string()), target: z.number(), rows: z.number(), missing_rows: z.number(), examples: z.array(z.string()), many: z.boolean(),
-    doubt: z.enum(["several", "small_numbers", "few", "missing", "other_name"]).nullable(),
+    doubt: z.enum(["several", "small_numbers", "few", "missing", "either_way", "other_name"]).nullable(),
   })),
 });
 export const tableRelationsListSchema = z.array(tableRelationsSchema);

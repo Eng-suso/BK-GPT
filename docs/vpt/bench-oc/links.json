@@ -16,14 +16,16 @@
   },
   "unnamed": {
    "links": 15,
-   "certain": 15,
+   "certain": 14,
    "certain_wrong": [],
-   "not_certain": [],
+   "not_certain": [
+    "('t8', ('c1',), 't2')"
+   ],
    "not_offered": [],
    "associations": 65894,
    "precision": 1.0,
-   "recall": 1.0,
-   "f1": 1.0,
+   "recall": 0.8838,
+   "f1": 0.9383,
    "offered": 1.0,
    "keys_wrong": [],
    "counts_wrong": []
