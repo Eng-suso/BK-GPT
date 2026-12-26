@@ -33,7 +33,7 @@ Modello:
   2. integrazione con Postgres: suite del backend, 7.614 prove; tre di simulazione fallite solo perché le tre parti in parallelo si dividono la coda dei lavori nello stesso database,
      passate due volte su due da sole; `test_anomalies_api.py`;
   3. sicurezza: rotte nuove con il log di un'altra azienda; attività, regole, giorni e tipi impossibili rifiutati; pagine limitate a cento oggetti;
-  4. end-to-end: 42 prove full-stack, con `anomalies-causes` nuova; `onboarding` fallita una volta a macchina carica, poi 9 su 9; 13 su 13 del registro con il server finto;
+  4. end-to-end: 41 prove full-stack, con `anomalies-causes` nuova; `onboarding` fallita una volta a macchina carica, poi 9 su 9; 13 su 13 del registro con il server finto;
   5. frontend e backend: le stesse prove usano le rotte vere;
   6. persistenza: anomalie e associazioni, anche da una regola salvata, identiche dopo il riavvio del server;
   7. più consulenti: due salvano conclusioni diverse insieme, ne passa uno e l'altro lo sa; sei letture intanto riescono; dal browser due colleghi vedono lo stesso elenco.
