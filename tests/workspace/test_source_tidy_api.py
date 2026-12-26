@@ -23,6 +23,7 @@ from backend.workers import source_worker  # noqa: E402
 from backend.workspace_services.evidence import tidy  # noqa: E402
 from backend.workspace_storage import WorkspaceSource, WorkspaceSourceTidy, WorkspaceSourceTidyRow  # noqa: E402
 from tests.evidence.diary import Reader, small_diary  # noqa: E402
+from tests.evidence.messy_diary import CSV_FACTS, FACTS, MESSY_CSV, messy_workbook  # noqa: E402
 
 
 class Office:
@@ -285,3 +286,40 @@ def test_deleting_the_file_deletes_its_table(office):
     with acting_as(office.tenant), wd.workspace_connection() as session:
         session.execute(delete(WorkspaceSource).where(WorkspaceSource.id == office.source))
         assert session.scalar(select(func.count()).select_from(WorkspaceSourceTidyRow)) == 0
+
+
+@pytest.mark.parametrize(("name", "payload", "facts"), [("confuso.xlsx", messy_workbook(), FACTS), ("confuso.csv", MESSY_CSV, CSV_FACTS)])
+def test_un_diario_confuso_arriva_intero_nel_file_scaricato(model, name, payload, facts):
+    """Sette fogli tenuti male, o un CSV senza intestazioni: ogni annotazione e' in una riga o fra quelle non riportate."""
+    office = Office()
+    source = office.upload(name, payload)
+    office.call("POST", body={"titles": []}, source=source)
+    office.work()
+    assert office.call("GET", source=source)["status"] == "done"
+    rows = office.call("GET", "/rows?limit=100", source=source)["rows"]
+    placed = {origin["ref"] for row in rows for origins in row["origins"].values() for origin in origins}
+    left = {cell["ref"] for cell in office.call("GET", "/unplaced?limit=100", source=source)["cells"]}
+    assert {fact.ref for fact in facts} <= placed | left
+
+    book = load_workbook(io.BytesIO(office.call("GET", "/export", source=source)))
+    written = " ".join(str(cell.value) for sheet in book for line in sheet.iter_rows() for cell in line if cell.value is not None)
+    assert [fact.word for fact in facts if fact.word not in written] == []
+
+
+def test_senza_credito_del_modello_il_file_resta_in_coda_e_riprende_da_solo(monkeypatch):
+    """Il credito finito non e' colpa del file: niente tabella a meta', e quando torna non serve richiederla."""
+    office = Office()
+
+    def exhausted(**_: Any) -> Any:
+        raise RuntimeError("Error code: 429 - {'error': {'code': 'credit_balance_exhausted', 'type': 'insufficient_quota'}}")
+
+    monkeypatch.setattr(tidy, "llm_run", exhausted)
+    state = office.tidy()
+    assert (state["status"], state["rows"], state["error"]) == ("pending", 0, "Riordino non riuscito. Riprova tra poco.")
+    office.call("POST", body={"titles": []}, status=409)
+
+    monkeypatch.setattr(tidy, "llm_run", Reader())
+    with acting_as(office.tenant), wd.workspace_connection() as session:
+        session.get(WorkspaceSourceTidy, office.source).next_attempt_at = "2026-01-01T00:00:00+00:00"
+    office.work()
+    assert office.call("GET")["status"] == "done"
