@@ -11,7 +11,7 @@ import { formatCount, formatDuration, formatPercent } from "../simulationResults
 import { Choice, ConcludedCases } from "./ConcludedCases";
 import type { EventLog } from "./eventLogTypes";
 import { LinkedDelays } from "./LinkedDelays";
-import { usePerformance, type Basis, type Meeting, type ObjectTimes, type Performance, type Spread } from "./performanceApi";
+import { usePerformance, workHours, type Basis, type Meeting, type ObjectTimes, type Performance, type Spread } from "./performanceApi";
 import { ResourceUse } from "./ResourceUse";
 import { ServiceLevels } from "./ServiceLevels";
 import { useLang } from "./useLang";
@@ -158,7 +158,7 @@ function TimesTable({ result }: { result: Performance }): React.JSX.Element {
       </p>
       <p className="sim-eventlog-hint">
         {t(`${KEY}.work`, { count: work.events, value: formatCount(work.events, lang) })}
-        {work.seconds !== null && ` ${t(`${KEY}.workHours`, { value: formatDuration(work.seconds, lang) })}`}
+        {work.seconds !== null && ` ${t(`${KEY}.workHours`, { value: workHours(work.seconds, lang) })}`}
         {work.repeated > 0 && ` ${t(`${KEY}.workRepeated`, { value: formatCount(work.repeated, lang) })}`}
       </p>
     </div>

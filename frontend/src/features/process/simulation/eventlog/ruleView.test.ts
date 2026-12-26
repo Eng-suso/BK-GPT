@@ -87,7 +87,7 @@ describe("rules between objects", () => {
     [{ ...base, kind: "linked_amount", step: null, linked: ARTICLES, amount: { column: "Totale", linked_column: "Prezzo", total: "equal", tolerance_percent: 2 } },
       "Totale di «Prezzo» degli oggetti «Articolo» collegati uguale a «Totale» (tolleranza 2%)."],
     [{ ...base, kind: "at_most", step: "Paga", times: 1, object_type: "Fattura" }, "Fattura: «Paga»: massimo 1 esecuzione per oggetto."],
-    [{ ...base, kind: "completed_within", step: null, within_days: 2.5, object_type: "Fattura" }, "Fattura: Durata massima: 2,5 giorni."],
+    [{ ...base, kind: "completed_within", step: null, within_days: 2.5, object_type: "Fattura" }, "Fattura: Durata massima di 2,5 giorni."],
   ];
 
   it.each(RULES)("says the rule and gives it back unchanged: %#", async (rule, words) => {

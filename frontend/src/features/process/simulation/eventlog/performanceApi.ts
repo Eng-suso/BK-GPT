@@ -75,3 +75,8 @@ export function useDelays(log: LogRef, { objectType, first, linkedType, then }: 
     retry: false,
   });
 }
+
+/** Ore di lavoro: mai in giorni, che per una persona non sono di 24 ore. */
+export function workHours(seconds: number, lang: string): string {
+  return `${(seconds / 3600).toLocaleString(lang, { maximumFractionDigits: 1 })} h`;
+}

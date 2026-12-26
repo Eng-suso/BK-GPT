@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/ui/button";
 
-import { formatCount, formatDuration, formatPercent } from "../simulationResults";
-import type { Performance } from "./performanceApi";
+import { formatCount, formatPercent } from "../simulationResults";
+import { workHours, type Performance } from "./performanceApi";
 import type { WorkingHours } from "./rulesApi";
 import { useLang } from "./useLang";
 
@@ -45,9 +45,9 @@ export function ResourceUse({ result, pending, onSave }: { result: Performance; 
                     <td>{formatCount(one.days, lang)}</td>
                     {timed && (
                       <>
-                        <td>{one.busy === null ? missing : formatDuration(one.busy, lang)}{Boolean(one.overlapping) && <small>{t(`${KEY}.overlapping`, { value: formatDuration(one.overlapping ?? 0, lang) })}</small>}</td>
+                        <td>{one.busy === null ? missing : workHours(one.busy, lang)}{Boolean(one.overlapping) && <small>{t(`${KEY}.overlapping`, { value: workHours(one.overlapping ?? 0, lang) })}</small>}</td>
                         <td>{one.utilization === null ? missing : formatPercent(one.utilization)}</td>
-                        <td>{one.outside === null ? missing : formatDuration(one.outside, lang)}</td>
+                        <td>{one.outside === null ? missing : workHours(one.outside, lang)}</td>
                       </>
                     )}
                   </tr>

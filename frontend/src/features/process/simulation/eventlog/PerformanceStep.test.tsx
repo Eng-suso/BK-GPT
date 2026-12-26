@@ -136,7 +136,7 @@ describe("PerformanceStep", () => {
     await user.selectOptions(within(form).getByLabelText("Oggetto"), "Articolo");
     await user.type(within(form).getByLabelText("Durata massima (giorni)"), "2");
     await user.click(within(form).getByRole("button", { name: "Aggiungi SLA" }));
-    expect(await screen.findByText("Articolo: Durata massima: 2 giorni.")).toBeVisible();
+    expect(await screen.findByText("Articolo: Durata massima di 2 giorni.")).toBeVisible();
     expect(saves()[0]).toMatchObject({ rules: [{ rule: { kind: "completed_within", within_days: 2, step: null, object_type: "Articolo" } }] });
     expect(within(form).getByLabelText("Durata massima (giorni)")).toHaveValue(null);
   });
