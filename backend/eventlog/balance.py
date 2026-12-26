@@ -40,7 +40,7 @@ def best_balanced(drawings: Iterable[Block], log: Counter[tuple[str, ...]]) -> B
     finalists = _near_best(dict.fromkeys(drawings), first, 2 * _SIMPLER)
     # Con il minimo di casi il primo confronto sbaglia di qualche centesimo: chi resta si misura di nuovo.
     good = _near_best(finalists, sample, _SIMPLER)
-    return min(good, key=lambda block: (_size(block), -good[block]))
+    return min(good, key=lambda block: (size(block), -good[block]))
 
 
 def _near_best(drawings: Iterable[Block], log: Counter[tuple[str, ...]], within: float) -> dict[Block, float]:
@@ -53,10 +53,10 @@ def _near_best(drawings: Iterable[Block], log: Counter[tuple[str, ...]], within:
     return {block: score for block, score in scores.items() if score >= best - within}
 
 
-def _size(block: Block) -> int:
+def size(block: Block) -> int:
     """Quanto c'e' da leggere: riquadri e frecce."""
     ways = {"choice": 2 * len(block.children), "parallel": 2 * len(block.children), "loop": 3, "flow": len(block.links)}
-    return ways.get(block.kind, 1) + sum(map(_size, block.children))
+    return ways.get(block.kind, 1) + sum(map(size, block.children))
 
 
 def only(log: Counter[tuple[str, ...]], kept: Collection[str]) -> Counter[tuple[str, ...]]:

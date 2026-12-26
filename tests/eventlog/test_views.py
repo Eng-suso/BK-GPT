@@ -71,7 +71,7 @@ def test_every_way_of_a_view_is_a_way_of_the_model(seed):
     dice = random.Random(seed)
     model = _block(dice, NAMES[:dice.randint(3, len(NAMES))])
     hidden = frozenset(dice.sample(sorted(model.steps()), dice.randint(0, len(model.steps()) - 1)))
-    view = simplified(model, hidden, dice.choice((0.0, 0.1, 0.4, 0.8)))
+    view = simplified(model, hidden, dice.choice((0.0, 0.1, 0.4, 0.8)), once=dice.random() < 0.5)
 
     assert view.steps() <= model.steps() - hidden
     for walk in _some_walks(view, dice):
@@ -132,3 +132,18 @@ def test_a_view_fits_on_a_sheet_and_is_never_empty():
     assert len(view_of(discover_adaptive(log), log, "balanced").steps()) == MAX_SHOWN
     log = Counter({tuple(names): 5, (): 200})
     assert view_of(discover_adaptive(log), log, "essential").steps() == {names[0]}
+
+
+def test_a_repeated_box_stays_when_it_says_more_and_the_drawing_is_small():
+    """Dopo due fatture arrivano due controlli: con un riquadro solo per passo il disegno non lo dice piu'."""
+    one, two = ("fattura", "controllo"), ("fattura", "fattura", "controllo", "controllo")
+    log = Counter({(*one, "paga"): 300, (*one, *one, "paga"): 160, (*two, "paga"): 100, (*one, *two, "paga"): 60, (*two, *one, "paga"): 60})
+    # Nodi 0 e 1: una fattura e il suo controllo. Nodi 0, 2, 3 e 4: due fatture e i loro due controlli.
+    boxes = tuple(Block("step", times, name) for name, times in (
+        ("fattura", 900), ("controllo", 680), ("fattura", 220), ("controllo", 220), ("controllo", 220)))
+    pairs = Block("flow", 680, children=boxes, links=(
+        (None, 0, 680), (0, 1, 680), (0, 2, 220), (2, 3, 220), (3, 4, 220), (1, 0, 220), (4, 0, 60), (1, None, 520), (4, None, 160)))
+    view = Paths(view_of(Block("sequence", 680, children=(pairs, Block("step", 680, "paga"))), log, "balanced"))
+
+    assert all(view.admits(trace) for trace in log)
+    assert not view.admits(("fattura", "fattura", "controllo", "paga"))

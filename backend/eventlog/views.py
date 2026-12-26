@@ -5,6 +5,7 @@ e le strade di pochi casi, e un foglio con tutto non si legge. Le viste non lo r
 
 - un passo **nascosto** sparisce, e quelli che gli stanno intorno restano collegati;
 - una **strada** presa da pochi sparisce: un'opzione di una scelta, un ritorno, un passaggio di un percorso;
+- i riquadri che il modello ripete per ricordare da dove si arriva diventano uno, a meno che il disegno resti piccolo;
 - due rami insieme che si fanno quasi sempre nello stesso ordine si leggono in fila (``ordered``), e i pezzi che si
   saltano insieme sono uno (``skipped``).
 
@@ -19,7 +20,7 @@ from collections.abc import Collection
 from dataclasses import replace
 from typing import Literal
 
-from backend.eventlog.balance import best_balanced
+from backend.eventlog.balance import best_balanced, size
 from backend.eventlog.discovery import Block, Trace, tidy
 from backend.eventlog.ordered import in_usual_order
 from backend.eventlog.skipped import skipped_together
@@ -29,6 +30,8 @@ from backend.eventlog.touch_up import joined
 MAX_SHOWN = 60
 #: «Essenziale»: i passi di almeno questa quota di casi, e le strade prese almeno questa parte di quella piu' battuta.
 _ESSENTIAL_STEPS, _ESSENTIAL_WAYS = 0.10, 0.40
+#: Oltre 50 elementi un modello si legge male (Mendling, Reijers e van der Aalst, 2010): un passo ripetuto non vale tanto.
+_READABLE = 50
 #: «Equilibrato»: le stesse due quote, scelte sul log.
 _STEPS = (0.0, 0.03, 0.05, 0.10, 0.20)
 _WAYS = (0.0, 0.02, 0.05, 0.12, 0.20, 0.30)
@@ -40,14 +43,19 @@ def view_of(model: Block, log: Counter[Trace], detail: Literal["essential", "bal
     """La vista di ``model`` a quel livello. ``log``: i casi da cui viene."""
     if detail == "essential":
         return in_usual_order(simplified(model, _seldom(log, _ESSENTIAL_STEPS), _ESSENTIAL_WAYS), log)
-    plain = [simplified(model, hidden, rare) for hidden in dict.fromkeys(_seldom(log, share) for share in _STEPS) for rare in _WAYS]
+    cuts = [(hidden, rare) for hidden in dict.fromkeys(_seldom(log, share) for share in _STEPS) for rare in _WAYS]
+    plain = [simplified(model, *cut) for cut in cuts]
+    plain += [view for cut in cuts if size(view := simplified(model, *cut, once=False)) <= _READABLE]
     return best_balanced([shape for view in plain for shape in (view, in_usual_order(skipped_together(view, log), log))], log)
 
 
-def simplified(model: Block, hidden: Collection[str], rare: float) -> Block:
-    """Il modello senza i passi ``hidden`` e senza le strade sotto ``rare`` volte la piu' battuta accanto; mai vuoto, se resta un passo."""
-    shown = tidy(_seen(model, hidden, rare))
-    return shown if shown.steps() or not rare else simplified(model, hidden, 0.0)
+def simplified(model: Block, hidden: Collection[str], rare: float, *, once: bool = True) -> Block:
+    """Il modello senza i passi ``hidden`` e senza le strade sotto ``rare`` volte la piu' battuta accanto; mai vuoto, se resta un passo.
+
+    ``once``: i riquadri uguali di un percorso diventano uno.
+    """
+    shown = tidy(_seen(model, hidden, rare, once))
+    return shown if shown.steps() or not rare else simplified(model, hidden, 0.0, once=once)
 
 
 def _seldom(log: Counter[Trace], share: float) -> frozenset[str]:
@@ -59,10 +67,10 @@ def _seldom(log: Counter[Trace], share: float) -> frozenset[str]:
     return frozenset(step for at, step in enumerate(ordered) if at and (at >= MAX_SHOWN or having[step] < share * log.total()))
 
 
-def _seen(block: Block, hidden: Collection[str], rare: float) -> Block:
+def _seen(block: Block, hidden: Collection[str], rare: float, once: bool) -> Block:
     if block.kind == "step":
         return Block("nothing", block.times) if block.name in hidden else block
-    children = tuple(tidy(_seen(child, hidden, rare)) for child in block.children)
+    children = tuple(tidy(_seen(child, hidden, rare, once)) for child in block.children)
     if block.kind == "choice":
         most = max(child.times for child in block.children)
         return replace(block, children=tuple(
@@ -71,7 +79,7 @@ def _seen(block: Block, hidden: Collection[str], rare: float) -> Block:
     if block.kind == "loop":
         return _loop(block, *children, returns=children[1].times >= max(rare * block.times, 1))
     if block.kind == "flow":
-        return _route(block, children, rare)
+        return _route(block, children, rare, once)
     return replace(block, children=children)
 
 
@@ -85,7 +93,7 @@ def _loop(block: Block, body: Block, redo: Block, *, returns: bool) -> Block:
     return Block("choice", block.times, children=(again, Block("nothing", block.times)))
 
 
-def _route(block: Block, children: tuple[Block, ...], rare: float) -> Block:
+def _route(block: Block, children: tuple[Block, ...], rare: float, once: bool) -> Block:
     """Un percorso senza i nodi rimasti vuoti - chi veniva prima arriva a chi veniva dopo - e senza i passaggi rari."""
     links: Counter[_Link] = Counter({(begin, end): times for begin, end, times in block.links})
     for empty in (at for at, child in enumerate(children) if child.kind == "nothing"):
@@ -96,7 +104,8 @@ def _route(block: Block, children: tuple[Block, ...], rare: float) -> Block:
         for begin, times in into.items():
             for end, after in out.items():
                 links[begin, end] += max(round(times * after / leaving), 1)
-    links, children = _folded(links, children)
+    if once:
+        links, children = _folded(links, children)
     nodes = [at for at, child in enumerate(children) if child.kind != "nothing"]
     skipped = links.pop((None, None), 0)
     if not nodes:
