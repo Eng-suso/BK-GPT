@@ -19,13 +19,15 @@ import statistics
 import subprocess
 import sys
 import zipfile
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from backend.process_understanding import ProcessUnderstanding
 from tests.evals.bef4llm import Model
 from tests.evals.graph_metrics import compare, load_golden_cases, parse_bpmn
 from tests.evals.kdb import corpus
-from tests.evals.kdb.baselines import ENGINES, FROZEN, compare_engines, headline, operations, scored
+from tests.evals.kdb.baselines import ENGINES, FROZEN, PUBLISHED, compare_engines, headline, operations, outcome, scored
+from tests.evals.kdb.diagnosis import lost_activities, order_kept, recognised
 from tests.evals.kdb.engines import MINERS, draw, use_miner
 from tests.evals.kdb.evaluate import Outcome, aggregate, score, told_order
 from tests.evals.kdb.published import rescore
@@ -243,7 +245,7 @@ def human_ceiling(_: argparse.Namespace) -> None:
 
 
 def compare_baselines(_: argparse.Namespace) -> None:
-    """Ogni motore contro il prodotto di oggi, a coppie, sullo stesso processo."""
+    """Ogni motore contro il prodotto di partenza e contro ProMoAI, a coppie, sullo stesso processo."""
     table: dict[str, dict] = {}
     for folder in sorted((RESULTS / "baselines").iterdir()):
         rows = {
@@ -251,12 +253,33 @@ def compare_baselines(_: argparse.Namespace) -> None:
             for engine in ENGINES
             if (folder / f"{engine}.json").exists()
         }
-        if "B0" in rows:
-            table[folder.name] = {f"{e} - B0": compare_engines(rows["B0"], rows[e]) for e in rows if e != "B0"}
+        table[folder.name] = {
+            f"{engine} - {base}": compare_engines(rows[base], rows[engine])
+            for base in ("B0", PUBLISHED)
+            for engine in rows
+            if base in rows and engine not in ("B0", base)
+        }
     _write("confronto.json", table)
 
 
+def diagnose(_: argparse.Namespace) -> None:
+    """Dove si perde il processo, sui piani congelati di PMo. Solo totali per split."""
+    lost: dict[str, Counter[str]] = defaultdict(Counter)
+    order: dict[str, Counter[str]] = defaultdict(Counter)
+    for instance in corpus.load("pmo"):
+        found = outcome(instance.id, "B0")
+        if found is None or found.plan is None:
+            continue
+        plan, reference = ProcessUnderstanding.model_validate(found.plan), read_model(instance.truth.bpmn or "")
+        sources = [{"id": one.name, "name": one.name, "content": one.content} for one in instance.sources]
+        matched = recognised(plan, reference, found.glossary)
+        lost[instance.split] += lost_activities(plan, reference, matched, [one["content"] for one in sources])
+        order[instance.split] += order_kept(plan, reference, matched, sources)
+    _write("diagnosi.json", {"commit": _commit(corpus.ROOT), "activities": lost, "order": order})
+
+
 COMMANDS = {
+    "diagnose": diagnose,
     "human": human_ceiling,
     "translate": translate,
     "baselines": baselines,

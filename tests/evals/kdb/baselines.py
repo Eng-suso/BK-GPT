@@ -2,7 +2,8 @@
 
 `B0` e' il canvas che il prodotto ha salvato davvero. `B1`-`B3` ridisegnano lo
 stesso piano (vedi `engines.py`). `S1` e' ProMoAI, il metodo pubblicato, sullo
-stesso testo e con lo stesso modello: non ha un piano, solo un BPMN.
+stesso testo e con lo stesso modello: non ha un piano, solo un BPMN. `KD-M4` e'
+il prodotto di questo checkout sugli stessi piani: dice quanto si e' mosso.
 """
 
 from __future__ import annotations
@@ -14,14 +15,14 @@ from collections.abc import Iterable, Iterator, Mapping
 from backend.process_understanding import ProcessUnderstanding
 from tests.evals.kdb import corpus
 from tests.evals.kdb.corpus import Instance
-from tests.evals.kdb.engines import draw
+from tests.evals.kdb.engines import CURRENT, draw
 from tests.evals.kdb.evaluate import Outcome, Report, score
 from tests.evals.kdb.live import TITLE, file_name
 from tests.evals.kdb.scores import paired_difference, percentile
 
 FROZEN = corpus.ROOT / "tests" / "fixtures" / "kdb"
 PUBLISHED = "S1"
-ENGINES = ("B0", "B1", "B2", "B3", PUBLISHED)
+ENGINES = ("B0", "B1", "B2", "B3", PUBLISHED, CURRENT)
 
 
 def _read(kind: str, instance_id: str) -> dict:
