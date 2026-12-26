@@ -563,7 +563,7 @@ piccolo qui dice che DeliR ritrova meccanismi noti, non che il mondo reale li se
   I punteggi di edizioni diverse non si confrontano fra loro: ognuna ha i suoi riferimenti.
 - Il metro si controlla con `check`: rifà i miner banali e deve ridare i numeri pubblicati.
 - Superare Pyrrhus sul solo 2025 prova poco: un modello che impara i casi a memoria, con il costo diviso per la lunghezza del caso, arriva al 92,4%.
-- I log portano la data dell'evento aggiunta dallo script, e il dettaglio usato è «dettagliato» (passi in almeno l'1% dei casi).
+- I log portano la data dell'evento aggiunta dallo script, e il verdetto è del modello di riferimento (passi in almeno l'1% dei casi), qualunque livello mostri il disegno.
 
 ### 14.1 Contro l'overfitting (Sohayb, 2026-12-24)
 
@@ -577,6 +577,16 @@ piccolo qui dice che DeliR ritrova meccanismi noti, non che il mondo reale li se
   Il risultato si pubblica com'è. Se è sotto, 2023 passa allo sviluppo e lo si dice.
 - **2024 resta chiuso** per l'ultima prova; 2027 è la prova esterna.
 - I modelli veri di `pdc2025` sono stati guardati il 2026-12-24, per capire come sono fatte le attività duplicate: 2025 non è una prova cieca.
+
+**Motore congelato il 2026-12-26**, prima di aprire il 2023. Non è stato aperto, e il 2024 resta sigillato.
+
+- Commit `375d764b`. Impronta SHA-256 dei 43 moduli da cui dipende il disegno e il verdetto (`adaptive`, `habits`, `alignment`, `split`, `paths` e i moduli di
+  `backend/eventlog` che importano, in ordine di nome e uno di seguito all'altro): `92be06b6735be16359db67ef6b85af52cf720ab96c17e7dc391cb15c7ddf42b9`.
+  Se cambia, il congelamento decade e si rifà.
+- Attesi sul 2023, dalle edizioni di sviluppo intere: F fra 97 e 99,5; media delle sette edizioni 98,3. Sotto 97 il motore non generalizza, e si scrive.
+- Dopo l'ultima misura intera sono cambiate due cose che i 1.470 log non toccano: i processi con una sola attività e i casi oltre 10.000 passi. Lì il
+  caso più lungo ha 344 passi e il processo più piccolo 10 attività.
+- Il 2023 si apre quando comincia V5, dopo un sì di Sohayb: V0 chiede il 98% su ogni edizione in meno di 4 secondi, e non ci siamo ancora.
 
 ### 14.2 Validazione (Sohayb, 2026-12-24)
 

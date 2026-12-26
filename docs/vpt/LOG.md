@@ -3369,3 +3369,19 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   senza `origin/HEAD`; controllati permessi, RLS, contenuto ostile e limiti, nessun rilievo.
 - Skill: react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review.
 - Prossimo: OC-M2, importazione OCEL 2.0.
+
+## 2026-12-26 — BENCH-PDC nel prodotto: un modello di riferimento e il disegno come vista — fatto
+
+- Branch: `claude/amazing-cerf-r1fvwc`. Prima (#320, #324): attività fino a 100 per i processi regolari (H11), ricerca senza i casi che sembrano errori
+  (H12), 1.470 log del PDC misurati interi.
+- Fatto: `eventlog/views.py`, `eventlog/reference.py`; tolti `discover_balanced`, `touch_ups` e i loro parametri. L'aderenza giudica con il modello e parla con i
+  riquadri del disegno. A schermo gli scostamenti sono distinti dalle violazioni delle regole.
+- Trovato dalla validazione e corretto: un tipo di oggetto con una sola attività ripetuta faceva sembrare irregolare il 20% dei pagamenti; la vista univa sempre i
+  riquadri uguali anche quando distinguerli dice di più; quattro casi lunghissimi su 981 costavano 7 minuti; riaprire l'aderenza rifaceva il confronto (6 s);
+  `lifecycle_reference.py` dava per invisibile il secondo riquadro con lo stesso nome.
+- Misure: in cima a `HANDOFF.md`; `bench-oc/*.result.json` (cambiano solo disegno e gruppi, gli altri otto motori sono identici).
+- Peggiora: fitness e precision a oggetti della rete intera (ocpa), Procure-to-Pay 0,954 → 0,929; su Order Management ocpa rinuncia per troppi stati.
+- Gate UX: `ux/modello-unico/`, desktop e telefono, aperte e lette. Corretta l'etichetta «Attività nel modello», che contava quelle del disegno.
+- Review: `code-review` e `simplify` a mano sul diff, `.ast-grep-rules` senza rilievi. `security-review`: l'unica lettura nuova del database filtra per azienda.
+- Skill: ui-ux-designer, ui-visual-validator, react-ui-patterns, frontend-dev-guidelines, code-review, simplify.
+- Prossimo: la prova di Sohayb dall'inizio alla fine; poi decide lui come proseguire.

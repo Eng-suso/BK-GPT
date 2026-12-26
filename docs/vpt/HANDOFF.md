@@ -1,5 +1,30 @@
 # Dove siamo adesso
 
+## Un modello solo, il disegno ne è una vista (2026-12-26): fatto, Sohayb prova il prodotto
+
+**Fermi qui per decisione di Sohayb**: vuole provare il prodotto dall'inizio alla fine e dirà lui quando proseguire.
+
+- **Com'è fatto**: dal log si ricava un modello (`adaptive`); dice se un caso è abituale (`reference.py`). Il disegno nel canvas ne è una vista semplificata
+  (`views.py`), ottenuta solo togliendo: non lo contraddice mai (0,00% dei casi sui tre log). Il legame è il nome dell'attività nel log.
+  Se il consulente cambia il **percorso** del disegno, da lì vale il suo disegno; nomi, posizioni e descrizioni non contano.
+- **A schermo**: «Aderenza al modello» parla di *scostamenti dal comportamento abituale* e rimanda a «Regole» per le violazioni. Le attività non
+  rappresentate sono elencate con casi e posizione. Schermate: `ux/modello-unico/`.
+- **Verità nota**: 220 log del PDC dalle API, disegno equilibrato contro completo: **stessi voti su tutti**. Prima il livello equilibrato dava 23 sul 2021 e 53 sul 2019.
+- **Log reali** (casi abituali; riquadri e frecce del disegno; attesa):
+
+  | | Prima | Ora | Riquadri / frecce | Processo rilevato | Crea e analizza | Aderenza, prima / poi |
+  |---|---|---|---|---|---|---|
+  | BPIC 2017 | 40,7% | 95,5% | 22 / 77 | 5 s | 27 s | 7 s / meno di 1 s |
+  | BPIC 2019 | 67,8% | 86,7% | 7 / 20 | 40 s | 31 s | 33 s / 1 s |
+
+- **Falsi positivi** (il modello impara da metà dei casi, si giudica l'altra): percorsi frequenti segnalati a torto 0,0% sul 2017 e 2,8% sul 2019. Casi
+  guastati apposta e visti: 77-99% sul 2017, 78-98% sul 2019. Un caso con un passo ripetuto o scambiato sfugge una volta su cinque sul 2019.
+- **Oggetti**: regole e tempi fra oggetti uguali alla seconda versione in SQL, nessuna differenza. Relazioni 1:1, 1:n, n:1, n:m dalle API: 100 / 99,8 / 100 / 100 con il
+  documento, 100 / 95,9 / 100 / 96,2 senza. Cicli di vita: `CORE-OC-BENCHMARK.md`.
+- **Motore PDC congelato** (`PROTOCOL.md` § 14.1). 2023 non aperto, 2024 sigillato.
+- **Resta**: 40 s per ricavare il modello di BPIC 2019; dopo un riavvio del server il modello si ricalcola alla prima apertura; 2017 e 2019 del PDC sotto 98;
+  tempi del PDC sopra 4 s su quattro edizioni; consegna PDC 2027 entro l'8 gennaio (Sohayb scrive a Eric Verbeek).
+
 ## Onboarding pilota: ONB-1…8 fatti (2026-12-26)
 
 Branch `claude/upbeat-brown-drsckp`, PR #321. Piano, stato e prove col modello: [`ONBOARDING-PILOTA.md`](./ONBOARDING-PILOTA.md).
@@ -142,13 +167,12 @@ dettagliato, 4 log alla volta sulla stessa macchina: i secondi sono per eccesso)
 I campioni usati prima davano 98,8 al 2021 e al 2022: erano favorevoli (rilievo di Sohayb). D'ora in poi un'edizione si dichiara solo intera.
 2021: il prodotto teneva al massimo 60 attività per disegno e 40 log ne hanno 63. Al livello dettagliato ora sono 100 se il processo è regolare (H11): metà A 80,7 → 96,9, metà B 86,8 → 98,4.
 2022: con il 20% di errori la ricerca non proponeva il disegno giusto; ora si cerca anche senza i casi che sembrano errori (H12, `slips.py`): metà A
-97,1 → 97,9, metà B 98,0 → 98,5. In corso: le altre edizioni intere con questa versione. **Sotto 98 restano 2017 e 2019**, e i positivi del 2016 (97,0).
+97,1 → 97,9, metà B 98,0 → 98,5. **Sotto 98 restano 2017 e 2019**, e i positivi del 2016 (97,0).
 #324 unita in `main` (revisione: cinque rilievi su log grandi o irregolari, corretti). Con H12 sulle altre edizioni, 682 log su 990: A 98,96 → 99,05,
 B 98,81 → 98,83, nessun danno. **Livello equilibrato, quello predefinito** (35 log a caso, parziale): 2021 5,7 · 2019 36,6 · 2022 81,5 · 2020 81,7 · 2025 93,0.
 Causa vista su `pdc2021_0111110`: lascia fuori 23 attività, alcune presenti in un caso su quattro, e solo 410 casi d'esempio su 1.000 lo seguono per intero.
-Semplificare serve a leggere, ma lo stesso disegno decide quali casi sono irregolari. Proposta a Sohayb: mostrare l'equilibrato, giudicare i casi col completo.
-Poi: livello bilanciato (quello che vede il cliente) sugli stessi log, 2017 e 2019, tempo sotto i 4 s, consegna entro l'8 gennaio (scrive Sohayb a
-Eric Verbeek). Ipotesi: [`DISCOVERY-RESEARCH.md`](./DISCOVERY-RESEARCH.md).
+Risolto il 2026-12-26: il verdetto è del modello completo, qualunque livello mostri il disegno (in cima a questo file).
+Ipotesi: [`DISCOVERY-RESEARCH.md`](./DISCOVERY-RESEARCH.md).
 
 Branch `claude/amazing-cerf-r1fvwc`. Obiettivo di Sohayb: F, positivi e negativi almeno al 98% su **tutte** le edizioni del Process
 Discovery Contest e al massimo 4 s per log. Regole e edizioni tenute da parte: `PROTOCOL.md` § 14. **Non raggiunto.**
