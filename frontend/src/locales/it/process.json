@@ -2917,6 +2917,7 @@
         "points": "{{value}} punti",
         "margin": "tra {{low}} e {{high}}",
         "average": "media",
+        "share": "quota di oggetti",
         "more_one": "{{value}} altra differenza sostenuta dai dati.",
         "more_other": "{{value}} altre differenze sostenute dai dati.",
         "supported": "Differenze sostenute dai dati",

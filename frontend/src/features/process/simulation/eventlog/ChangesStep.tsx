@@ -183,11 +183,13 @@ function Differences({ log, type, name, differences, before, after, more }: {
             {differences.map((one, index) => {
               const share = !["wait", "duration", "linked"].includes(one.sign.kind);
               const points = (value: number) => (share ? t(`${KEY}.points`, { value: signedValue(one.sign, value, lang) }) : signedValue(one.sign, value, lang));
+              const [low, high] = (one.margin ?? []).map((value) => signedValue(one.sign, value, lang));
               return (
                 <React.Fragment key={Object.values(one.sign).join("|")}>
                   <tr>
                     <th scope="row">{signWords(t, one.sign)}
                       {(one.sign.kind === "wait" || one.sign.kind === "duration") && <small>{t("simulation.eventLog.comparison.median")}</small>}
+                      {share && <small>{t(`${KEY}.share`)}</small>}
                       {one.sign.kind === "linked" && <small>{t(`${KEY}.average`)}</small>}
                       {one.examples.length > 0 && (
                         <Button size="sm" variant="ghost" aria-expanded={opened === index} aria-controls={`${id}-${index}`} aria-label={t(`${KEY}.examplesOf`, { name: signWords(t, one.sign) })}
@@ -197,7 +199,7 @@ function Differences({ log, type, name, differences, before, after, more }: {
                     <td>{signValue(one.sign, one.before, lang)}</td>
                     <td>{signValue(one.sign, one.after, lang)}</td>
                     <td>{one.before === null || one.after === null ? "–" : points(one.after - one.before)}
-                      {one.margin && <small>{t(`${KEY}.margin`, { low: signedValue(one.sign, one.margin[0], lang), high: signedValue(one.sign, one.margin[1], lang) })}</small>}
+                      {low !== high && <small>{t(`${KEY}.margin`, { low, high })}</small>}
                     </td>
                   </tr>
                   {opened === index && <tr id={`${id}-${index}`}><td colSpan={4} className="sim-change-proof"><LinkedProof log={log} type={type} label={t(`${KEY}.examplesLabel`)} codes={one.examples} proof={[]} open /></td></tr>}
