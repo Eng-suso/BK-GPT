@@ -19,8 +19,10 @@ from backend.eventlog import (
     diagnostics,
     documents,
     habits,
+    lifecycles,
     links,
     measured,
+    object_rules,
     ocel_writing,
     rules,
     split,
@@ -28,7 +30,9 @@ from backend.eventlog import (
 )
 from backend.eventlog.export import Exported
 from backend.eventlog.kpi import summarize
+from backend.eventlog.mapping import apply_mapping
 from backend.eventlog.model import CanonicalEvent, EventLog
+from backend.eventlog.objects import UnknownObjectType
 from backend.eventlog.periods import cases_started
 from backend.eventlog.validation import validate
 from backend.eventlog.workbench import Prepared
@@ -93,19 +97,17 @@ def measure(prepared: Prepared, **choices: Any) -> list[measured.Measured]:
 
 
 def check_rules(prepared: Prepared, **choices: Any) -> rules.RulesReport:
-    log, mapping, _ = prepared.mapped()
-    return rules.check_rules(log, prepared.table, mapping, known=prepared.answers, **choices)
+    return object_rules.check(prepared, **choices)
 
 
 def rule_cases(prepared: Prepared, **choices: Any) -> tuple[int, list[rules.CaseVerdict]]:
-    log, mapping, _ = prepared.mapped()
-    return rules.rule_cases(log, prepared.table, mapping, **choices)
+    return object_rules.cases(prepared, **choices)
 
 
-def rule_words(prepared: Prepared) -> tuple[list[str], tuple[rules.ColumnChoice, ...]]:
-    """I passi e le colonne con cui si puo' scrivere una regola."""
+def rule_words(prepared: Prepared) -> tuple[list[str], tuple[rules.ColumnChoice, ...], tuple[object_rules.ObjectWords, ...]]:
+    """I passi e le colonne con cui si puo' scrivere una regola, del caso e di ogni tipo di oggetto."""
     log, mapping, _ = prepared.mapped()
-    return log.activities(), rules.condition_columns(log, prepared.table, mapping)
+    return log.activities(), rules.condition_columns(log, prepared.table, mapping), object_rules.words(prepared)
 
 
 def match_documents(prepared: Prepared, **choices: Any) -> documents.DocumentsReport:
@@ -140,9 +142,15 @@ class OpenedCase:
     details: tuple[dict[str, str], ...]
 
 
-def open_case(prepared: Prepared, *, case_id: str) -> OpenedCase | None:
-    """Tutto quello che il file dice di un caso, in ordine di tempo."""
+def open_case(prepared: Prepared, *, case_id: str, object_type: str | None = None) -> OpenedCase | None:
+    """Tutto quello che il file dice di un caso, o di un oggetto di un altro tipo, in ordine di tempo."""
     log, mapping, _ = prepared.mapped()
+    if object_type is not None and object_type != mapping.case_type():
+        try:
+            mapping = lifecycles.seen_from(mapping, prepared.table, object_type)
+        except UnknownObjectType:
+            return None
+        log, _ = apply_mapping(prepared.table, mapping)
     events = log.cases().get(case_id)
     if events is None:
         return None

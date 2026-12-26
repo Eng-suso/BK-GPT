@@ -176,6 +176,8 @@
 .sim-rule-outcomes button:focus-visible, .sim-rule-cases button:focus-visible, .sim-rule-timeline:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .sim-rule-reasons { display: grid; gap: 2px; font-size: var(--font-size-100); color: var(--muted-foreground); }
 .sim-rule-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -8px; }
+.sim-rule-linked { display: flex; flex-wrap: wrap; gap: 4px; }
+.sim-rule-sources { display: grid; gap: 2px; font-size: var(--font-size-100); color: var(--muted-foreground); overflow-wrap: anywhere; }
 .sim-rule-cases { display: grid; gap: 8px; min-width: 0; }
 .sim-rule-cases > ul { display: grid; gap: 4px; }
 .sim-rule-cases > ul > li { display: grid; gap: 6px; min-width: 0; }

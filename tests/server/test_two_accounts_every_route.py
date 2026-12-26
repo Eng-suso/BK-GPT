@@ -92,7 +92,7 @@ class Account:
         return self
 
     def put(self, path: str, body: dict):
-        return _ok(self.person._client.put(path, headers=self.person.headers(), json=body))
+        return _ok(self.person.put(path, json=body))
 
     def _divergence(self) -> None:
         """Un secondo file che contraddice il primo: il confronto lo scrive il worker, qui la riga."""

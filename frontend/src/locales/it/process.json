@@ -2090,7 +2090,10 @@
         "andColumn": "e «{{column}}»",
         "dropColumn": "Togli «{{column}}»",
         "togetherWith": "Insieme a",
-        "addColumn": "Altra colonna"
+        "addColumn": "Altra colonna",
+        "objectClosedBy": "Attività conclusiva di «{{object}}»",
+        "concludedObjects": "{{concluded}} oggetti «{{object}}» conclusi su {{total}}.",
+        "objectOtherEndings": "Altre attività finali di «{{object}}»:"
       },
       "coverage": {
         "title": "Scegli il periodo da analizzare",
@@ -2159,7 +2162,11 @@
           "at_most": "Numero massimo di esecuzioni",
           "different_people": "Separazione dei compiti",
           "not_together": "Attività incompatibili",
-          "right_after": "Sequenza immediata"
+          "right_after": "Sequenza immediata",
+          "not_while": "Attività vietata in uno stato",
+          "linked_count": "Numero di oggetti collegati",
+          "with_all": "Presenza di tutti gli oggetti collegati",
+          "linked_amount": "Quadratura degli importi"
         },
         "form": {
           "kind": "Tipo di regola",
@@ -2173,14 +2180,18 @@
             "at_most": "Attività",
             "different_people": "Prima attività",
             "not_together": "Prima attività",
-            "right_after": "Attività iniziale"
+            "right_after": "Attività iniziale",
+            "not_while": "Attività vietata",
+            "linked_count": "Conteggio per attività",
+            "with_all": "Attività"
           },
           "other": {
             "before": "Attività successiva",
             "after": "Attività successiva",
             "different_people": "Seconda attività",
             "not_together": "Seconda attività",
-            "right_after": "Attività immediatamente successiva"
+            "right_after": "Attività immediatamente successiva",
+            "not_while": "Attività che apre lo stato"
           },
           "withinDays": "Termine (giorni)",
           "noLimit": "nessun termine",
@@ -2197,7 +2208,29 @@
           "value": "Valore",
           "range": "Valori nel log: da {{minimum}} a {{maximum}}.",
           "noPeople": "Il log non contiene una colonna risorsa: la separazione dei compiti non è verificabile.",
-          "incomplete": "Completa i campi obbligatori."
+          "incomplete": "Completa i campi obbligatori.",
+          "kindsSteps": "Attività",
+          "kindsAcross": "Oggetti collegati",
+          "object": "Oggetto della regola",
+          "linked": "Oggetto collegato",
+          "sameObject": "Nessuno: stesso oggetto",
+          "chooseObject": "Seleziona oggetto",
+          "ofObject": "{{label}} ({{object}})",
+          "allObjects": "Tutti gli oggetti",
+          "extent": "Estensione",
+          "extentAll": "Tutti gli oggetti collegati",
+          "extentAny": "Almeno un oggetto collegato",
+          "minimum": "Minimo",
+          "maximum": "Massimo",
+          "noMinimum": "nessun minimo",
+          "noMaximum": "nessun massimo",
+          "wholeLife": "Intero ciclo di vita",
+          "until": "Attività che chiude lo stato",
+          "noUntil": "Nessuna: stato permanente",
+          "column": "Importo di riferimento",
+          "linkedColumn": "Importo da sommare",
+          "chooseColumn": "Seleziona colonna",
+          "tolerance": "Tolleranza (%)"
         },
         "operator": {
           "at_least": "almeno",
@@ -2221,7 +2254,24 @@
           "and": "e {{column}} {{operator}} {{value}}",
           "when": "se {{column}} {{operator}} {{value}}",
           "not_together": "«{{step}}» e «{{other}}» incompatibili nello stesso caso",
-          "right_after": "«{{step}}» richiede «{{other}}» come evento immediatamente successivo"
+          "right_after": "«{{step}}» richiede «{{other}}» come evento immediatamente successivo",
+          "at_most_object_one": "«{{step}}»: massimo {{value}} esecuzione per oggetto",
+          "at_most_object_other": "«{{step}}»: massimo {{value}} esecuzioni per oggetto",
+          "not_while": "«{{step}}» vietata dopo «{{other}}»",
+          "not_while_until": "«{{step}}» vietata dopo «{{other}}» fino a «{{until}}»",
+          "with_all": "«{{step}}» richiede la presenza di tutti gli oggetti «{{linked}}» collegati",
+          "linked_amount": "totale di «{{linkedColumn}}» degli oggetti «{{linked}}» collegati {{total}} «{{column}}»",
+          "tolerance": " (tolleranza {{value}}%)",
+          "linkedAll": "su tutti gli oggetti «{{linked}}» collegati",
+          "linkedAny": "su almeno un oggetto «{{linked}}» collegato",
+          "linkedOther": "(seconda attività sugli oggetti «{{linked}}» collegati)",
+          "linkedState": "(stato degli oggetti «{{linked}}» collegati)",
+          "linked_count_one": "{{limits}} oggetto «{{linked}}» collegato",
+          "linked_count_other": "{{limits}} oggetti «{{linked}}» collegati",
+          "linked_count_case_one": "{{limits}} oggetto «{{linked}}» collegato per caso",
+          "linked_count_case_other": "{{limits}} oggetti «{{linked}}» collegati per caso",
+          "linked_count_step_one": "«{{step}}» con {{limits}} oggetto «{{linked}}»",
+          "linked_count_step_other": "«{{step}}» con {{limits}} oggetti «{{linked}}»"
         },
         "status": {
           "violated": "Violata",
@@ -2258,16 +2308,28 @@
           "cut_at_start": "caso iniziato prima del periodo del log",
           "same_time": "stesso orario, sequenza non determinabile",
           "no_person": "risorsa non registrata",
-          "no_value": "valore della condizione assente",
-          "changing_value": "valore della condizione non univoco nel caso",
-          "not_a_number": "valore della condizione non numerico",
+          "no_value": "valore assente",
+          "changing_value": "valore non univoco",
+          "not_a_number": "valore non numerico",
           "both": "attività incompatibili entrambe presenti",
-          "not_next": "evento immediatamente successivo diverso"
+          "not_next": "evento immediatamente successivo diverso",
+          "no_linked": "nessun oggetto collegato",
+          "too_few_linked": "oggetti collegati sotto il minimo",
+          "too_many_linked": "oggetti collegati oltre il massimo",
+          "not_with_all": "oggetti collegati mancanti",
+          "in_state": "attività eseguita nello stato vietato",
+          "amount_over": "totale superiore all'importo di riferimento",
+          "amount_under": "totale inferiore all'importo di riferimento",
+          "unclear_link": "collegamento tra oggetti non determinabile dal log"
         },
         "problem": {
           "unknown_step": "Attività «{{name}}» assente nel log. Modifica la regola se il nome è cambiato.",
           "unknown_column": "Colonna «{{name}}» assente nel log.",
-          "no_people_column": "Colonna risorsa non associata. Associala nel passo Colonne."
+          "no_people_column": "Colonna risorsa non associata. Associala nel passo Colonne.",
+          "unknown_object": "Oggetto «{{name}}» assente nel log.",
+          "same_object": "L'oggetto collegato coincide con l'oggetto della regola: «{{name}}».",
+          "no_links": "Il log non contiene collegamenti tra «{{object}}» e «{{name}}».",
+          "step_not_on_object": "Attività «{{name}}» assente per l'oggetto «{{object}}». Modifica la regola."
         },
         "casesFailed": "Impossibile leggere i casi",
         "caseFailed": "Impossibile aprire il caso",
@@ -2277,7 +2339,50 @@
         "caseData": "Dati del caso",
         "previous": "Precedenti",
         "next": "Successivi",
-        "page": "{{from}}–{{to}} di {{total}}"
+        "page": "{{from}}–{{to}} di {{total}}",
+        "total": {
+          "equal": "uguale a",
+          "at_most": "non superiore a",
+          "at_least": "non inferiore a"
+        },
+        "objectOutcomes": "Esiti per oggetto",
+        "objects_one": "{{value}} oggetto",
+        "objects_other": "{{value}} oggetti",
+        "objectOutcome": {
+          "violated_one": "oggetto in violazione",
+          "violated_other": "oggetti in violazione",
+          "respected_one": "oggetto conforme",
+          "respected_other": "oggetti conformi",
+          "unknown_one": "oggetto non determinabile",
+          "unknown_other": "oggetti non determinabili",
+          "not_applicable_one": "oggetto escluso",
+          "not_applicable_other": "oggetti esclusi"
+        },
+        "objectsOf": {
+          "violated": "Oggetti in violazione",
+          "respected": "Oggetti conformi",
+          "unknown": "Oggetti non determinabili",
+          "not_applicable": "Oggetti esclusi dalla regola"
+        },
+        "objectReason": {
+          "still_open": "oggetto non concluso",
+          "cut_at_start": "oggetto iniziato prima del periodo del log"
+        },
+        "onlyConcludedObjects": "L'assenza di un'attività è una violazione solo negli oggetti conclusi.",
+        "linkedProof": "Oggetti «{{object}}» determinanti",
+        "objectTimeline": "Sequenza eventi di {{object}} {{case}}",
+        "declared": "Regole dichiarate nelle fonti",
+        "declaredHint": "Vincoli emersi da interviste e documenti del progetto, da verificare sui dati.",
+        "declaredAdd": "Aggiungi e verifica",
+        "declaredFailed": "Impossibile leggere le regole dichiarate",
+        "sources": "Fonti della regola",
+        "limits": {
+          "atLeast": "almeno {{minimum}}",
+          "atMost": "al massimo {{maximum}}",
+          "exactly": "esattamente {{minimum}}",
+          "between": "da {{minimum}} a {{maximum}}"
+        },
+        "objectData": "Dati dell'oggetto"
       },
       "documents": {
         "intro": "Consegne, fatture, pagamenti: DeliR li abbina caso per caso. Dove il file non dice quale va con quale non indovina: te lo segnala, con il motivo.",
@@ -2846,7 +2951,8 @@
           "people": "Da verificare",
           "not_drawn": "Non verificabile",
           "as_today": "Come oggi",
-          "kept": "Rispettata"
+          "kept": "Rispettata",
+          "objects": "Non simulabile"
         },
         "detail": {
           "broken": "La violano {{after}} casi simulati su {{cases}}. Oggi: {{before}} su {{casesToday}}.",
@@ -2855,7 +2961,8 @@
           "people": "In {{after}} casi simulati su {{cases}} i due passi toccano alla stessa persona: il disegno non lo impedisce. Oggi: {{before}} su {{casesToday}}.",
           "not_drawn": "Un passo di questa regola non si ritrova nel disegno di oggi. Abbinalo in «Event log», al passo «Attività».",
           "as_today": "La violano {{after}} casi simulati su {{cases}}; oggi {{before}} su {{casesToday}}. La proposta non la peggiora.",
-          "kept": "Nessuno dei {{cases}} casi simulati la viola."
+          "kept": "Nessuno dei {{cases}} casi simulati la viola.",
+          "objects": "La regola riguarda uno stato o più oggetti collegati: la simulazione segue un caso alla volta. Si verifica sui dati, in «Event log», al passo «Regole»."
         },
         "downstream": "Processi a valle",
         "noDownstream": "I dati non mostrano altri processi che ricevono questi casi. Si collegano dalla mappa dei processi, caricando i loro log.",

@@ -98,7 +98,7 @@ def test_an_old_page_does_not_overwrite_a_colleagues_rules(client):
 
     assert _save(client, headers, process_id).status_code == 409
     # I finali scelti restano, se chi salva una regola non li tocca.
-    assert _save(client, headers, process_id, revision=1).json() == {"revision": 2, "closed_by": ["Paga fornitore"], "rules": []}
+    assert _save(client, headers, process_id, revision=1).json() == {"revision": 2, "closed_by": ["Paga fornitore"], "endings": {}, "rules": []}
 
 
 def test_a_half_written_rule_is_not_saved(client):

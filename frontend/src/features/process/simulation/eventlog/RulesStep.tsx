@@ -8,13 +8,14 @@ import { Skeleton } from "@/ui/skeleton";
 
 import { formatCount } from "../simulationResults";
 import { ConcludedCases } from "./ConcludedCases";
+import { DeclaredRules, RuleSources } from "./DeclaredRules";
 import { useLang } from "./useLang";
 import type { EventLog } from "./eventLogTypes";
 import { RuleCases } from "./RuleCases";
 import { RuleComposer } from "./RuleComposer";
 import { RuleForm } from "./RuleForm";
-import { draftFromRule, ruleSentence, ruleStatus } from "./ruleView";
-import { OUTCOMES, type CheckedRule, type Rule, type RuleOutcome, type RuleWords, type SavedRule } from "./rulesApi";
+import { draftFromRule, reasonWords, ruleSentence, ruleStatus } from "./ruleView";
+import { OUTCOMES, type CheckedRule, type DeclaredRule, type Rule, type RuleOutcome, type RuleWords, type SavedRule } from "./rulesApi";
 import { useCompliance, useRuleWords, useSaveRules } from "./useRules";
 
 const KEY = "simulation.eventLog.rules";
@@ -33,7 +34,11 @@ export function RulesStep({ log, onNext }: { log: EventLog; onNext: () => void }
   const pending = save.isPending || check.isFetching;
   const failed = check.isError ? check : words.isError ? words : null;
 
-  const store = (rules: SavedRule[], closedBy: string[] | null = null) => save.mutateAsync({ revision: result?.revision ?? 0, closedBy, rules });
+  // La frase di una fonte da interpretare: la regola conserva la fonte finché la frase è quella.
+  const [asked, setAsked] = React.useState<DeclaredRule | null>(null);
+
+  const store = (rules: SavedRule[], finals: { closedBy?: string[]; endings?: Record<string, string[]> } = {}) =>
+    save.mutateAsync({ revision: result?.revision ?? 0, closedBy: finals.closedBy ?? null, endings: finals.endings ?? null, rules });
   // Una regola uguale a una gia' salvata non si aggiunge: il server ne tiene una.
   const repeated = save.isSuccess && save.data.rules.length < save.variables.rules.length;
   const saved = result?.rules ?? [];
@@ -50,8 +55,10 @@ export function RulesStep({ log, onNext }: { log: EventLog; onNext: () => void }
       {(!result || !words.data) && !failed && <Skeleton className="h-24 w-full" />}
       {result && words.data && (
         <>
-          <RuleComposer eventLogId={log.id} words={words.data} pending={pending}
-            onSave={(rules, text) => store([...saved, ...rules.map((rule) => ({ id: crypto.randomUUID(), text, rule }))])} />
+          <DeclaredRules log={log} saved={saved} pending={pending} onInterpret={setAsked}
+            onAdd={({ rule, sources }) => { if (rule) void store([...saved, { id: crypto.randomUUID(), text: "", rule, sources }]).catch(() => undefined); }} />
+          <RuleComposer key={asked?.sentence ?? ""} asked={asked?.sentence ?? ""} eventLogId={log.id} words={words.data} pending={pending}
+            onSave={(rules, text) => store([...saved, ...rules.map((rule) => ({ id: crypto.randomUUID(), text, rule, sources: asked && text === asked.sentence ? asked.sources : [] }))]).then(() => setAsked(null))} />
           {save.isError && (
             <InlineNotice tone="error" title={t(`${KEY}.saveFailed`)}
               action={save.error instanceof HttpError && save.error.status === 409
@@ -71,7 +78,11 @@ export function RulesStep({ log, onNext }: { log: EventLog; onNext: () => void }
                     onDelete={() => store(saved.filter((item) => item.id !== rule.id))} />
                 ))}
               </ul>
-              <ConcludedCases report={result} note={t(`${KEY}.onlyConcluded`)} disabled={pending} onChange={(closedBy) => store(saved, closedBy).catch(() => undefined)} />
+              <ConcludedCases report={result} note={t(`${KEY}.onlyConcluded`)} disabled={pending} onChange={(closedBy) => store(saved, { closedBy }).catch(() => undefined)} />
+              {(result.objects ?? []).map((one) => (
+                <ConcludedCases key={one.name} object={one.name} report={{ ...one, cases: one.objects }} note={t(`${KEY}.onlyConcludedObjects`)} disabled={pending}
+                  onChange={(steps) => store(saved, { endings: { ...result.endings, [one.name]: steps } }).catch(() => undefined)} />
+              ))}
             </>
           )}
         </>
@@ -99,6 +110,7 @@ function RuleCard({ log, rule, revision, words, pending, onChange, onDelete }: {
   const [deleting, setDeleting] = React.useState(false);
   const status = ruleStatus(rule);
   const sentence = ruleSentence(t, rule.rule, i18n.language);
+  const objects = Boolean(rule.rule.object_type);
   const count = (outcome: RuleOutcome) => rule.counts[outcome] ?? 0;
 
   if (editing) {
@@ -116,26 +128,27 @@ function RuleCard({ log, rule, revision, words, pending, onChange, onDelete }: {
         <span className="sim-rule-status" data-fidelity={TONE[status]}>{t(`${KEY}.status.${status}`)}</span>
       </div>
       {rule.text && <small>{t(`${KEY}.wrote`, { text: rule.text })}</small>}
+      <RuleSources sources={rule.sources ?? []} />
       {rule.problem ? (
-        <p className="sim-eventlog-hint">{t(`${KEY}.problem.${rule.problem.code}`, { name: rule.problem.name ?? "" })}</p>
+        <p className="sim-eventlog-hint">{t(`${KEY}.problem.${rule.problem.code}`, { name: rule.problem.name ?? "", object: rule.problem.object ?? "" })}</p>
       ) : (
         <>
-          <div className="sim-rule-outcomes" role="group" aria-label={t(`${KEY}.outcomes`)}>
+          <div className="sim-rule-outcomes" role="group" aria-label={t(`${KEY}.${objects ? "objectOutcomes" : "outcomes"}`)}>
             {OUTCOMES.map((outcome) => (
               <button key={outcome} type="button" data-outcome={outcome} aria-pressed={shown === outcome} disabled={count(outcome) === 0} onClick={() => setShown(shown === outcome ? null : outcome)}>
                 <b>{formatCount(count(outcome), lang)}</b>{" "}
-                <span>{t(`${KEY}.outcome.${outcome}`, { count: count(outcome) })}</span>
+                <span>{t(`${KEY}.${objects ? "objectOutcome" : "outcome"}.${outcome}`, { count: count(outcome) })}</span>
               </button>
             ))}
           </div>
           {Object.keys(rule.reasons).length > 0 && (
             <ul className="sim-rule-reasons">
               {Object.entries(rule.reasons).map(([reason, cases]) => (
-                <li key={reason}>{t("simulation.eventLog.conformance.cases", { count: cases, value: formatCount(cases, lang) })}: {t(`${KEY}.reason.${reason}`)}</li>
+                <li key={reason}>{t(objects ? `${KEY}.objects` : "simulation.eventLog.conformance.cases", { count: cases, value: formatCount(cases, lang) })}: {reasonWords(t, reason, rule.rule.object_type)}</li>
               ))}
             </ul>
           )}
-          {shown && <RuleCases key={shown} log={log} revision={revision} ruleId={rule.id} outcome={shown} />}
+          {shown && <RuleCases key={shown} log={log} revision={revision} rule={rule} outcome={shown} />}
         </>
       )}
       <div className="sim-rule-actions">

@@ -2088,7 +2088,10 @@
         "andColumn": "and “{{column}}”",
         "dropColumn": "Remove “{{column}}”",
         "togetherWith": "Together with",
-        "addColumn": "Another column"
+        "addColumn": "Another column",
+        "objectClosedBy": "Closing activity of “{{object}}”",
+        "concludedObjects": "{{concluded}} “{{object}}” objects completed out of {{total}}.",
+        "objectOtherEndings": "Other final activities of “{{object}}”:"
       },
       "coverage": {
         "title": "Choose the period to analyse",
@@ -2157,7 +2160,11 @@
           "at_most": "Maximum executions",
           "different_people": "Separation of duties",
           "not_together": "Mutually exclusive activities",
-          "right_after": "Immediate sequence"
+          "right_after": "Immediate sequence",
+          "not_while": "Activity forbidden in a state",
+          "linked_count": "Number of linked objects",
+          "with_all": "All linked objects present",
+          "linked_amount": "Amount reconciliation"
         },
         "form": {
           "kind": "Rule type",
@@ -2171,14 +2178,18 @@
             "at_most": "Activity",
             "different_people": "First activity",
             "not_together": "First activity",
-            "right_after": "Start activity"
+            "right_after": "Start activity",
+            "not_while": "Forbidden activity",
+            "linked_count": "Count by activity",
+            "with_all": "Activity"
           },
           "other": {
             "before": "Following activity",
             "after": "Following activity",
             "different_people": "Second activity",
             "not_together": "Second activity",
-            "right_after": "Immediately following activity"
+            "right_after": "Immediately following activity",
+            "not_while": "Activity opening the state"
           },
           "withinDays": "Deadline (days)",
           "noLimit": "no deadline",
@@ -2195,7 +2206,29 @@
           "value": "Value",
           "range": "Values in the log: {{minimum}} to {{maximum}}.",
           "noPeople": "The log has no resource column: separation of duties cannot be checked.",
-          "incomplete": "Complete the required fields."
+          "incomplete": "Complete the required fields.",
+          "kindsSteps": "Activities",
+          "kindsAcross": "Linked objects",
+          "object": "Rule object",
+          "linked": "Linked object",
+          "sameObject": "None: same object",
+          "chooseObject": "Select object",
+          "ofObject": "{{label}} ({{object}})",
+          "allObjects": "All objects",
+          "extent": "Scope",
+          "extentAll": "All linked objects",
+          "extentAny": "At least one linked object",
+          "minimum": "Minimum",
+          "maximum": "Maximum",
+          "noMinimum": "no minimum",
+          "noMaximum": "no maximum",
+          "wholeLife": "Entire lifecycle",
+          "until": "Activity closing the state",
+          "noUntil": "None: permanent state",
+          "column": "Reference amount",
+          "linkedColumn": "Amount to add up",
+          "chooseColumn": "Select column",
+          "tolerance": "Tolerance (%)"
         },
         "operator": {
           "at_least": "at least",
@@ -2219,7 +2252,24 @@
           "and": "and {{column}} {{operator}} {{value}}",
           "when": "if {{column}} {{operator}} {{value}}",
           "not_together": "“{{step}}” and “{{other}}” are mutually exclusive within a case",
-          "right_after": "“{{step}}” requires “{{other}}” as the next event"
+          "right_after": "“{{step}}” requires “{{other}}” as the next event",
+          "at_most_object_one": "“{{step}}”: maximum {{value}} execution per object",
+          "at_most_object_other": "“{{step}}”: maximum {{value}} executions per object",
+          "not_while": "“{{step}}” forbidden after “{{other}}”",
+          "not_while_until": "“{{step}}” forbidden after “{{other}}” until “{{until}}”",
+          "with_all": "“{{step}}” requires all linked “{{linked}}” objects to be present",
+          "linked_amount": "total “{{linkedColumn}}” of linked “{{linked}}” objects {{total}} “{{column}}”",
+          "tolerance": " (tolerance {{value}}%)",
+          "linkedAll": "on all linked “{{linked}}” objects",
+          "linkedAny": "on at least one linked “{{linked}}” object",
+          "linkedOther": "(second activity on linked “{{linked}}” objects)",
+          "linkedState": "(state of linked “{{linked}}” objects)",
+          "linked_count_one": "{{limits}} linked “{{linked}}” object",
+          "linked_count_other": "{{limits}} linked “{{linked}}” objects",
+          "linked_count_case_one": "{{limits}} linked “{{linked}}” object per case",
+          "linked_count_case_other": "{{limits}} linked “{{linked}}” objects per case",
+          "linked_count_step_one": "“{{step}}” with {{limits}} “{{linked}}” object",
+          "linked_count_step_other": "“{{step}}” with {{limits}} “{{linked}}” objects"
         },
         "status": {
           "violated": "Violated",
@@ -2256,16 +2306,28 @@
           "cut_at_start": "case started before the log period",
           "same_time": "same time, sequence undetermined",
           "no_person": "resource not recorded",
-          "no_value": "condition value missing",
-          "changing_value": "condition value not unique in the case",
-          "not_a_number": "condition value not numeric",
+          "no_value": "value missing",
+          "changing_value": "value not unique",
+          "not_a_number": "value not numeric",
           "both": "both mutually exclusive activities present",
-          "not_next": "a different event comes next"
+          "not_next": "a different event comes next",
+          "no_linked": "no linked object",
+          "too_few_linked": "linked objects below the minimum",
+          "too_many_linked": "linked objects above the maximum",
+          "not_with_all": "linked objects missing",
+          "in_state": "activity performed in the forbidden state",
+          "amount_over": "total above the reference amount",
+          "amount_under": "total below the reference amount",
+          "unclear_link": "link between objects cannot be determined from the log"
         },
         "problem": {
           "unknown_step": "Activity “{{name}}” is not in the log. Edit the rule if the name has changed.",
           "unknown_column": "Column “{{name}}” is not in the log.",
-          "no_people_column": "Resource column not mapped. Map it in the Columns step."
+          "no_people_column": "Resource column not mapped. Map it in the Columns step.",
+          "unknown_object": "Object “{{name}}” is not in the log.",
+          "same_object": "The linked object is the same as the rule object: “{{name}}”.",
+          "no_links": "The log has no links between “{{object}}” and “{{name}}”.",
+          "step_not_on_object": "Activity “{{name}}” is missing for object “{{object}}”. Edit the rule."
         },
         "casesFailed": "Could not read the cases",
         "caseFailed": "Could not open the case",
@@ -2275,7 +2337,50 @@
         "caseData": "Case data",
         "previous": "Previous",
         "next": "Next",
-        "page": "{{from}}–{{to}} of {{total}}"
+        "page": "{{from}}–{{to}} of {{total}}",
+        "total": {
+          "equal": "equal to",
+          "at_most": "not above",
+          "at_least": "not below"
+        },
+        "objectOutcomes": "Outcomes by object",
+        "objects_one": "{{value}} object",
+        "objects_other": "{{value}} objects",
+        "objectOutcome": {
+          "violated_one": "object in violation",
+          "violated_other": "objects in violation",
+          "respected_one": "compliant object",
+          "respected_other": "compliant objects",
+          "unknown_one": "undetermined object",
+          "unknown_other": "undetermined objects",
+          "not_applicable_one": "excluded object",
+          "not_applicable_other": "excluded objects"
+        },
+        "objectsOf": {
+          "violated": "Objects in violation",
+          "respected": "Compliant objects",
+          "unknown": "Undetermined objects",
+          "not_applicable": "Objects excluded from the rule"
+        },
+        "objectReason": {
+          "still_open": "object not completed",
+          "cut_at_start": "object started before the log period"
+        },
+        "onlyConcludedObjects": "A missing activity is a violation only in completed objects.",
+        "linkedProof": "Decisive “{{object}}” objects",
+        "objectTimeline": "Event sequence of {{object}} {{case}}",
+        "declared": "Rules stated in the sources",
+        "declaredHint": "Constraints found in the project's interviews and documents, to be checked against the data.",
+        "declaredAdd": "Add and check",
+        "declaredFailed": "Stated rules could not be read",
+        "sources": "Rule sources",
+        "limits": {
+          "atLeast": "at least {{minimum}}",
+          "atMost": "at most {{maximum}}",
+          "exactly": "exactly {{minimum}}",
+          "between": "{{minimum}} to {{maximum}}"
+        },
+        "objectData": "Object data"
       },
       "documents": {
         "intro": "Deliveries, invoices, payments: DeliR matches them case by case. Where the file does not say which goes with which it does not guess: it tells you, with the reason.",
@@ -2844,7 +2949,8 @@
           "people": "To be checked",
           "not_drawn": "Cannot be checked",
           "as_today": "Same as today",
-          "kept": "Respected"
+          "kept": "Respected",
+          "objects": "Cannot be simulated"
         },
         "detail": {
           "broken": "{{after}} simulated cases out of {{cases}} break it. Today: {{before}} out of {{casesToday}}.",
@@ -2853,7 +2959,8 @@
           "people": "In {{after}} simulated cases out of {{cases}} the same person does both steps: the drawing does not prevent it. Today: {{before}} out of {{casesToday}}.",
           "not_drawn": "A step of this rule is not in today's drawing. Match it in “Event log”, at the “Activities” step.",
           "as_today": "{{after}} simulated cases out of {{cases}} break it; today {{before}} out of {{casesToday}}. The proposal does not make it worse.",
-          "kept": "None of the {{cases}} simulated cases breaks it."
+          "kept": "None of the {{cases}} simulated cases breaks it.",
+          "objects": "The rule concerns a state or several linked objects: the simulation follows one case at a time. It is checked on the data, in “Event log”, at the “Rules” step."
         },
         "downstream": "Downstream processes",
         "noDownstream": "The data show no other process receiving these cases. Connect them from the process map by uploading their logs.",

@@ -97,6 +97,9 @@ class Person:
     def get(self, path: str, **kw):
         return self._client.get(path, headers=self.headers(), **kw)
 
+    def put(self, path: str, **kw):
+        return self._client.put(path, headers=self.headers(), **kw)
+
     def post(self, path: str, **kw):
         return self._client.post(path, headers=self.headers(), **kw)
 
