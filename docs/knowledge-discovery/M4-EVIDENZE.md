@@ -150,7 +150,7 @@ quelle fra due attività riconosciute sono 12 in tutto.
 **Il disegno migliora poco.** Il prodotto di oggi (correzione dei pool e KD-M4) disegna tutti e 42 i processi di PMo, contro 35. Attività 0,56 → 0,61, ordine
 0,26 → 0,27: differenze provate, ma vengono quasi tutte dai 7 disegni che prima non c'erano. Resta sotto ProMoAI (0,75 e 0,43).
 
-### Terza passata: le singole azioni — scritta, non ancora misurata
+### Terza passata: le singole azioni — accettata
 
 Un'attività che ne riuniva tre diceva solo un nome e una descrizione libera. È la perdita più grande: almeno 123 delle 260 attività mancanti, fino a 173.
 Sohayb ha scelto il 2026-12-26 di tenere anche le singole azioni, **se migliorano il prodotto**.
@@ -162,4 +162,25 @@ Sohayb ha scelto il 2026-12-26 di tenere anche le singole azioni, **se miglioran
 
 **Regola di accettazione, scritta prima della corsa.** Stesso modello, stessi processi di sviluppo, con e senza la modifica. Si tiene solo se con `azioni` le attività
 riconosciute salgono in modo provato e il disegno di `oggi` non peggiora in modo provato su attività, ordine e disegni riusciti. Poi si conferma sulla convalida.
-Finché la corsa non c'è, la modifica **non va su `main`**.
+
+**Esito (2026-12-26): si tengono.** F1, con intervallo al 95% sulla differenza a coppie.
+
+| | Sviluppo A (17) | Convalida B (10) |
+| --- | --- | --- |
+| Attività, senza azioni | 0,66 | 0,55 |
+| Attività, con le azioni disegnate | **0,73** (+0,09; da +0,00 a +0,19) | **0,65** (+0,09; da +0,02 a +0,17) |
+| Attività ritrovate | 100 → 128 su 196 | 62 → 76 su 147 |
+| Ordine, con le azioni disegnate | 0,29 → 0,35, non provato | 0,23 → 0,26, non provato |
+| Disegno normale, con la modifica | nessun peggioramento provato | nessun peggioramento provato |
+| Disegni riusciti | 17 → 17 | 10 → 10 |
+
+Sui 27 insieme sale in modo provato anche l'ordine (+0,06). La precisione delle attività scende di poco: 0,87 → 0,85.
+
+Limiti da tenere accanto al numero:
+
+- la corsa si è fermata a **27 coppie su 42**: i crediti OpenAI sono finiti. Mancano gli ultimi processi in ordine di numero, non una scelta;
+- le etichette italiane non le ha tradotte il modello del protocollo ma un altro, senza sapere da quale versione venissero. I punteggi si confrontano **fra i due
+  bracci** e non con le tabelle di KD-M3;
+- i 27 processi hanno piani nuovi: i piani congelati di KD-M3 restano quelli di prima.
+
+Piani, glossario e punteggi: `results/azioni/`. Il prodotto conserva le azioni ma disegna ancora l'attività che le riunisce; come mostrarle è KD-M7.

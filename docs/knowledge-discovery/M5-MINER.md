@@ -43,8 +43,8 @@ Che cosa dicono:
 
 - **Vincoli contro oggi**: tipo di gateway +0,06 su A e +0,09 su B, ruolo +0,09 e +0,11: provate. Il resto non è provato in nessun verso.
 - **Vincoli contro miner dei log**: alla pari sulla forma del disegno. Su B i giri sono peggiori in modo provato (−0,14). Il guadagno è la fedeltà alle fonti.
-- **Le quote inventate non servono**: nessun miglioramento, giri peggiori su A. Restano fuori dal prodotto.
-- **I percorsi parziali da soli non bastano**: provato su ordine e gateway. Insieme ai vincoli aiutano solo dove il racconto è spezzato (3 processi).
+- **Le quote inventate non servono**: nessun miglioramento provato. Restano fuori dal prodotto.
+- **I percorsi parziali da soli non bastano**: provato su ordine e gateway. Insieme ai vincoli aiutano solo dove il racconto è spezzato (5 processi su 42).
 - **Contraddizioni**: in PMo ce ne sono 2, ogni processo ha una sola fonte. Il comportamento è coperto da test, l'effetto **non è misurabile qui**: serve KD-M6.
 - **Separare estrazione, ricongiungimento e miner**: a parità di estrazione l'ordine resta fra 0,25 e 0,27 con quasi ogni motore. ProMoAI, che estrae da sé,
   arriva a 0,47 su A. Da qui la scelta di lavorare sull'estrazione (terza passata di KD-M4).

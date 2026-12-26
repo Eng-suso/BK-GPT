@@ -1,18 +1,19 @@
 # Dove siamo adesso
 
-## Knowledge Discovery: KD-M3 chiusa, KD-M4 si rinforza prima di KD-M5 (2026-12-26)
+## Knowledge Discovery: KD-M4 chiusa, KD-M5 in corso (2026-12-26)
 
-Branch `claude/pensive-noether-ofn1bn`, PR #322 (KD-M3 e rilettura di KD-M4). Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.
+Branch `claude/pensive-noether-ofn1bn`, PR #325 (KD-M4 e prima versione di KD-M5). Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.
 
 - **Leggere prima**: [`ROADMAP.md`](../knowledge-discovery/ROADMAP.md), [numeri da superare](../knowledge-discovery/M3-BASELINE.md),
   [prove di comportamento](../knowledge-discovery/M4-EVIDENZE.md), [protocollo](../knowledge-discovery/M1-PROTOCOLLO.md).
 - **Dove siamo**: ProMoAI 0,75 sulle attività e 0,43 sull'ordine; DeliR oggi 0,61 e 0,27. Delle 260 attività mancanti, 173 sono state lette: almeno 123 sono unite a un'altra.
-- **KD-M4 in corso di rinforzo**: i giri sono letti (443 ordini veri invece di 432 su A, 270 invece di 266 su B, stessa precisione). Le singole azioni
-  (`steps[].actions`, scelta di Sohayb) sono scritte e provate **senza modello**: serve la corsa con e senza, e fino ad allora non vanno su `main`.
+- **KD-M4 fatta**: giri letti come giri e singole azioni (`steps[].actions`) tenute: attività 0,66 → 0,73 su A e 0,55 → 0,65 su B, provate su 27 coppie di 42.
+- **KD-M5 in corso** ([`M5-MINER.md`](../knowledge-discovery/M5-MINER.md)): `backend/eventlog/told.py` estende il miner dei log ai racconti e non nega nessuna relazione
+  detta. Non è nel prodotto. Da qui si riparte: domande per le diramazioni senza prova, 5 disegni non solidi, scelta fra disegni candidati.
 - **Il miner dei log sui racconti non aiuta l'ordine**: alla pari su A, 174 contro 270 su B. Conti e idee scartate in `M4-EVIDENZE.md`.
 - **Come si misura una modifica**: `benchmark_kdb baselines --engine oggi` ridisegna i piani congelati con questo checkout, `compare` la confronta con B0, ProMoAI e KD-M4. Se cambia
   l'estrazione serve una corsa nuova (`live`, circa 140.000 token per processo).
-- **Fornitori**: credito Sail finito il 25/12, OpenAI risponde. 14 testi ambigui su 53 non eseguiti, dichiarati in `missing`.
+- **Fornitori**: credito Sail finito il 25/12, **credito OpenAI finito il 26/12**: nessuna corsa nuova finché non si ricarica. 14 testi ambigui su 53 non eseguiti, dichiarati in `missing`.
 - **Se si riprende una corsa**: accendere prima `scripts/vpt_stack.sh`. Senza database il tetto di spesa non conta i token.
 - **Regole che si rompono facilmente**: C e l'Exercise Corpus restano chiusi; le tabelle B0-B3 e S1 non si rifanno; B2 e B3 leggono il miner da un worktree al
   commit scritto in `engines.py`.
