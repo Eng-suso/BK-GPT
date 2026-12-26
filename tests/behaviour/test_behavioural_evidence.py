@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from backend.agents.plan_consolidation import rewrite_references
 from backend.agents.plan_element_removal import remove_plan_element
 from backend.agents.plan_provenance import verify_plan_provenance
-from backend.agents.process_plan import merge_process_understanding
+from backend.agents.process_plan import merge_actions, merge_process_understanding
 from backend.behaviour.described import described
 from backend.behaviour.evidence import Loop, Relation, weighed
 from backend.behaviour.objects import cardinality, described_links, observed_links
@@ -207,7 +207,7 @@ def _with_actions(actions: list[dict]) -> ProcessUnderstanding:
 def test_the_single_actions_of_a_step_are_evidence_with_their_own_words():
     found = _read(_with_actions(COUNTED), "Marco fa il giro del magazzino e annota cosa serve.")
     assert [(one.label, one.part_of, one.standing) for one in found.activities] == [
-        ("Rilevare le scorte", None, "inferred"),
+        ("Rilevare le scorte", None, "declared"),
         ("Fare il giro", "giro", "declared"),
         ("Annotare cosa serve", "giro", "declared"),
     ]
@@ -414,3 +414,18 @@ def test_only_what_was_said_is_saved():
     told = _plan(relations=[RELATION])
     told.steps[0].presence, told.steps[0].frequency = "optional", ProcessFrequency(basis="declared", wording="di solito")
     assert ProcessUnderstanding.model_validate(told.model_dump(mode="json")) == told
+
+
+@pytest.mark.parametrize(("before", "again", "together"), [
+    ("ac", "abc", "abc"), ("bc", "abc", "abc"), ("ab", "xy", "abxy"), ("abca", "ad", "adbca"),
+])
+def test_an_action_told_later_takes_its_place_among_the_others(before, again, together):
+    merged = merge_actions([{"label": one} for one in before], [{"label": one} for one in again])
+    assert [one["label"] for one in merged] == list(together)
+
+
+def test_a_source_quoted_only_by_an_action_is_used():
+    plan = _plan(steps=[{"id": "giro", "label": "Rilevare le scorte", "source_evidence": ["fa il giro del magazzino"], "actions": COUNTED}],
+                 decisions=[], flow_edges=[], main_success_path=[])
+    sources = [{"id": "s1", "name": "Voce", "content": "Fa il giro del magazzino."}, {"id": "s2", "name": "Procedura", "content": "Poi annota cosa serve."}]
+    assert verify_plan_provenance(plan, sources).unused_sources == []

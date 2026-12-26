@@ -132,6 +132,11 @@ class ProcessStep(BaseModel):
     presence: SkipJsonSchema[Literal["mandatory", "optional"] | None] = Field(default=None, exclude_if=_unsaid)
     frequency: SkipJsonSchema[ProcessFrequency | None] = Field(default=None, exclude_if=_unsaid)
 
+    @property
+    def quotes(self) -> list[str]:
+        """Le parole delle fonti per l'attivita' e per le azioni che riunisce."""
+        return [*self.source_evidence, *(quote for action in self.actions for quote in action.source_evidence)]
+
 
 class ProcessHandoff(BaseModel):
     id: str
@@ -1486,7 +1491,8 @@ Regole:
   risultato, una decisione o un passaggio di mano. Le azioni che lo stesso ruolo
   fa una dopo l'altra senza passare la mano ne' decidere (fare il giro e annotare
   cosa serve; raccogliere i dati e ricostruire il riferimento) sono una sola
-  attivita'. Due ruoli diversi, o una decisione in mezzo, sono attivita' diverse.
+  attivita': la sua descrizione dice che cosa si fa. Due ruoli diversi, o una
+  decisione in mezzo, sono attivita' diverse.
 - Quando un'attivita' riunisce due o piu' azioni raccontate dalla fonte, elencale
   tutte in actions, una voce per azione, nell'ordine in cui si svolgono, ognuna con
   le parole della fonte in source_evidence. Se l'azione e' una sola lascia actions vuoto.

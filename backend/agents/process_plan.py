@@ -187,8 +187,18 @@ def _merge_scalar(base: Any, incoming: Any) -> Any:
 
 
 def merge_actions(base: list, incoming: list) -> list:
-    """Le azioni di un'attivita' raccontate due volte: la stessa azione resta una, con tutte le sue parole."""
-    return _merge_keyed_list(base, incoming, _by_label)[0]
+    """Le azioni di un'attivita' raccontate due volte: la stessa resta una, una nuova va accanto a chi le sta vicino nel suo racconto."""
+    merged = _merge_keyed_list(base, incoming, _by_label)[0]
+    actions, new = merged[: len(base)], merged[len(base) :]
+    told = [_by_label(action) for action in incoming]
+    for action in new:
+        known = [_by_label(one) for one in actions]
+        place = told.index(_by_label(action))
+        if place and told[place - 1] in known:
+            actions.insert(known.index(told[place - 1]) + 1, action)
+        else:
+            actions.insert(next((known.index(later) for later in told[place + 1 :] if later in known), len(actions)), action)
+    return actions
 
 
 def _merge_entry(base: dict, incoming: dict) -> dict:
