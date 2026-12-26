@@ -82,6 +82,12 @@ class _Reader:
         self._steps = {step.id for step in plan.steps}
         quotes = {one.id: one.source_evidence for group in (plan.steps, plan.events, plan.decisions) for one in group}
         self._passages = {ref: self._found(said) for ref, said in quotes.items()}
+        #: Le azioni di ogni attivita' che ne riunisce piu' di una, con il loro posto nell'attivita'.
+        self._actions = {
+            step.id: [(f"{step.id}/{place}", action.label) for place, action in enumerate(step.actions, 1)] for step in plan.steps if step.actions
+        }
+        for step in plan.steps:
+            self._passages |= {f"{step.id}/{place}": self._found(action.source_evidence) for place, action in enumerate(step.actions, 1)}
         self._following: defaultdict[str, set[str]] = defaultdict(set)
         for edge in plan.flow_edges:
             self._following[edge.source_id].add(edge.target_id)
@@ -149,6 +155,9 @@ class _Reader:
                 frequency=step.frequency or UNKNOWN,
                 passages=self._passages[step.id],
             )
+            for ref, label in self._actions.get(step.id, ()):
+                passages = self._passages[ref]
+                yield Activity(ref, label, "described", _said_by(passages), passages=passages, part_of=step.id)
 
     def relations(self) -> Iterator[Relation]:
         for said in self.plan.relations:
@@ -158,6 +167,9 @@ class _Reader:
                 said.condition, said.frequency or UNKNOWN, passages,
             )
         yield from self._arrows()
+        for actions in self._actions.values():
+            for (one, _), (after, _) in pairwise(actions):
+                yield self._relation(one, after, "precedes", tuple(mine for mine in self._passages[one] if mine in self._passages[after]))
         for step in self.plan.steps:
             if step.compensates_step_id in self._steps:
                 # Si annulla solo cio' che e' gia' successo.

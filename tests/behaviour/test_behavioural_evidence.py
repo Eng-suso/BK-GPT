@@ -183,6 +183,38 @@ def test_two_opposite_accounts_are_a_contradiction_and_not_a_round():
     assert {(one.source, one.target) for one in found.contradicted} == {("ricevere", "controllare"), ("controllare", "ricevere")}
 
 
+COUNTED = [
+    {"label": "Fare il giro", "source_evidence": ["fa il giro del magazzino"]},
+    {"label": "Annotare cosa serve", "source_evidence": ["annota cosa serve"]},
+]
+
+
+def _with_actions(actions: list[dict]) -> ProcessUnderstanding:
+    return _plan(steps=[{"id": "giro", "label": "Rilevare le scorte", "actions": actions}], decisions=[], flow_edges=[], main_success_path=[])
+
+
+def test_the_single_actions_of_a_step_are_evidence_with_their_own_words():
+    found = _read(_with_actions(COUNTED), "Marco fa il giro del magazzino e annota cosa serve.")
+    assert [(one.label, one.part_of, one.standing) for one in found.activities] == [
+        ("Rilevare le scorte", None, "inferred"),
+        ("Fare il giro", "giro", "declared"),
+        ("Annotare cosa serve", "giro", "declared"),
+    ]
+    order = _one(found, "giro/1", "giro/2")
+    assert (order.kind, order.standing) == ("precedes", "inferred")
+
+
+def test_an_action_nobody_told_is_not_declared():
+    invented = _read(_with_actions([*COUNTED, {"label": "Firmare il foglio", "source_evidence": ["firma il foglio"]}]), "Marco fa il giro del magazzino e annota cosa serve.")
+    assert invented.activities[-1].standing == "inferred"
+
+
+def test_an_action_told_again_stays_one_with_all_its_words():
+    again = [{"label": "annotare cosa serve", "source_evidence": ["segna i pezzi mancanti"]}]
+    merged, _ = merge_process_understanding(_with_actions(COUNTED), _with_actions(again))
+    assert [(one.label, len(one.source_evidence)) for one in merged.steps[0].actions] == [("Fare il giro", 1), ("annotare cosa serve", 2)]
+
+
 def test_undoing_a_step_comes_after_that_step():
     plan = _plan(steps=[
         {"id": "pagare", "label": "Pagare"}, {"id": "stornare", "label": "Stornare", "compensates_step_id": "pagare"}

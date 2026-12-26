@@ -63,6 +63,8 @@ class Activity:
     presence: Literal["mandatory", "optional"] | None = None
     frequency: ProcessFrequency = UNKNOWN
     passages: tuple[Passage, ...] = ()
+    #: L'attivita' del piano di cui questa e' una singola azione.
+    part_of: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
