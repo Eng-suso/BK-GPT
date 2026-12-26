@@ -1,6 +1,6 @@
 {
  "ocel-procure-to-pay/procure_to_pay.json": {
-  "overview_seconds": 1.4,
+  "overview_seconds": 1.2,
   "graph": {
    "compared": {
     "activities": 22,
@@ -23,8 +23,8 @@
     "scores": {
      "delir": {
       "fitness": 1.0,
-      "precision": 0.8641,
-      "f": 0.9271
+      "precision": 0.9538,
+      "f": 0.9763
      },
      "inductive": {
       "fitness": 1.0,
@@ -49,9 +49,9 @@
     "out_of_time": 0,
     "scores": {
      "delir": {
-      "fitness": 0.9484,
-      "precision": 0.9957,
-      "f": 0.9715
+      "fitness": 0.9996,
+      "precision": 0.9457,
+      "f": 0.9719
      },
      "inductive": {
       "fitness": 1.0,
@@ -68,7 +68,7 @@
    "material": {
     "objects": 1807,
     "events": 1458,
-    "seconds": 0.3,
+    "seconds": 0.2,
     "steps": 3,
     "left_out": 0,
     "too_long": 0,
@@ -149,7 +149,7 @@
    "purchase_requisition": {
     "objects": 927,
     "events": 2385,
-    "seconds": 0.3,
+    "seconds": 0.2,
     "steps": 4,
     "left_out": 0,
     "too_long": 0,
@@ -202,7 +202,7 @@
    }
   },
   "mean_f": {
-   "delir": 0.9795,
+   "delir": 0.9866,
    "inductive": 0.9376,
    "inductive_rare": 0.9501
   },
@@ -220,9 +220,9 @@
      "events": 40,
      "contexts": 17,
      "slowest_seconds": 1,
-     "fitness": 1.0,
-     "precision": 0.9125,
-     "f": 0.9542
+     "fitness": 0.95,
+     "precision": 0.9079,
+     "f": 0.9285
     },
     "inductive": {
      "types": [
@@ -260,7 +260,7 @@
   }
  },
  "ocel-order-management/order-management.json": {
-  "overview_seconds": 4.3,
+  "overview_seconds": 4.2,
   "graph": {
    "compared": {
     "activities": 40,
@@ -301,17 +301,17 @@
    "items": {
     "objects": 7659,
     "events": 21008,
-    "seconds": 1.4,
-    "steps": 10,
-    "left_out": 1,
+    "seconds": 1.7,
+    "steps": 11,
+    "left_out": 0,
     "too_long": 0,
     "sample": 200,
     "out_of_time": 0,
     "scores": {
      "delir": {
-      "fitness": 0.9764,
-      "precision": 0.9666,
-      "f": 0.9715
+      "fitness": 0.9983,
+      "precision": 0.9626,
+      "f": 0.9801
      },
      "inductive": {
       "fitness": 1.0,
@@ -328,7 +328,7 @@
    "packages": {
     "objects": 1128,
     "events": 3695,
-    "seconds": 0.7,
+    "seconds": 0.6,
     "steps": 4,
     "left_out": 0,
     "too_long": 0,
@@ -355,7 +355,7 @@
    "customers": {
     "objects": 15,
     "events": 4000,
-    "seconds": 1.1,
+    "seconds": 0.6,
     "steps": 2,
     "left_out": 0,
     "too_long": 15,
@@ -364,7 +364,7 @@
    "products": {
     "objects": 20,
     "events": 21008,
-    "seconds": 53.1,
+    "seconds": 20.8,
     "steps": 11,
     "left_out": 0,
     "too_long": 20,
@@ -373,7 +373,7 @@
    "employees": {
     "objects": 18,
     "events": 16442,
-    "seconds": 11.2,
+    "seconds": 2.2,
     "steps": 8,
     "left_out": 0,
     "too_long": 18,
@@ -381,94 +381,34 @@
    }
   },
   "mean_f": {
-   "delir": 0.99,
+   "delir": 0.9928,
    "inductive": 0.8654,
    "inductive_rare": 0.8708
   },
   "whole": {
-   "orders + items + packages, 40 eventi": {
+   "orders + items + packages, 150 eventi": {
     "delir": {
-     "types": [
-      "orders",
-      "items",
-      "packages"
-     ],
-     "events": 40,
-     "contexts": 21,
-     "slowest_seconds": 0,
-     "fitness": 1.0,
-     "precision": 0.5646,
-     "f": 0.7217
+     "gave_up_at": 28
     },
     "inductive": {
-     "types": [
-      "orders",
-      "items",
-      "packages"
-     ],
-     "events": 40,
-     "contexts": 21,
-     "slowest_seconds": 36,
-     "fitness": 0.95,
-     "precision": 0.5855,
-     "f": 0.7245
+     "gave_up_at": 59
     },
     "inductive_rare": {
-     "types": [
-      "orders",
-      "items",
-      "packages"
-     ],
-     "events": 40,
-     "contexts": 21,
-     "slowest_seconds": 11,
-     "fitness": 0.95,
-     "precision": 0.5855,
-     "f": 0.7245
+     "gave_up_at": 91
     }
    },
-   "orders + items, 50 eventi": {
+   "orders + items, 150 eventi": {
     "delir": {
-     "types": [
-      "orders",
-      "items"
-     ],
-     "events": 50,
-     "contexts": 27,
-     "slowest_seconds": 1,
-     "fitness": 1.0,
-     "precision": 0.5397,
-     "f": 0.701
+     "gave_up_at": 28
     },
     "inductive": {
-     "types": [
-      "orders",
-      "items"
-     ],
-     "events": 50,
-     "contexts": 27,
-     "slowest_seconds": 39,
-     "fitness": 0.96,
-     "precision": 0.3563,
-     "f": 0.5197
-    },
-    "inductive_rare": {
-     "types": [
-      "orders",
-      "items"
-     ],
-     "events": 50,
-     "contexts": 27,
-     "slowest_seconds": 12,
-     "fitness": 0.96,
-     "precision": 0.3563,
-     "f": 0.5197
+     "gave_up_at": 59
     }
    }
   }
  },
  "bpic2027-modeler/modeler/release/full/modeler.ocel.sqlite": {
-  "overview_seconds": 18.5,
+  "overview_seconds": 13.4,
   "graph": {
    "compared": {
     "activities": 167,
@@ -509,7 +449,7 @@
    "external_issue": {
     "objects": 1894,
     "events": 2173,
-    "seconds": 2.4,
+    "seconds": 1.4,
     "steps": 1,
     "left_out": 10,
     "too_long": 0,
@@ -517,9 +457,9 @@
     "out_of_time": 0,
     "scores": {
      "delir": {
-      "fitness": 0.9683,
+      "fitness": 0.9257,
       "precision": 1.0,
-      "f": 0.9839
+      "f": 0.9614
      },
      "inductive": {
       "fitness": 1.0,
@@ -536,44 +476,24 @@
    "issue": {
     "objects": 3556,
     "events": 73859,
-    "seconds": 24.9,
+    "seconds": 26.7,
     "steps": 11,
-    "left_out": 28,
-    "too_long": 91,
-    "sample": 1,
-    "out_of_time": 29,
-    "scores": {
-     "delir": {
-      "fitness": 0.8333,
-      "precision": 0.2222,
-      "f": 0.3509
-     },
-     "inductive": {
-      "fitness": 1.0,
-      "precision": null,
-      "f": null
-     },
-     "inductive_rare": {
-      "fitness": 0.8889,
-      "precision": 0.0926,
-      "f": 0.1677
-     }
-    }
+    "left_out": 28
    },
    "issue_type": {
     "objects": 4,
     "events": 46,
-    "seconds": 1.7,
-    "steps": 1,
-    "left_out": 2,
+    "seconds": 1.5,
+    "steps": 3,
+    "left_out": 0,
     "too_long": 0,
     "sample": 4,
     "out_of_time": 0,
     "scores": {
      "delir": {
-      "fitness": 0.8229,
-      "precision": 1.0,
-      "f": 0.9029
+      "fitness": 0.9792,
+      "precision": 0.5244,
+      "f": 0.683
      },
      "inductive": {
       "fitness": 1.0,
@@ -590,7 +510,7 @@
    "project": {
     "objects": 1,
     "events": 2,
-    "seconds": 1.7,
+    "seconds": 1.5,
     "steps": 2,
     "left_out": 0,
     "too_long": 0,
@@ -617,34 +537,34 @@
    "pull_request": {
     "objects": 2785,
     "events": 64358,
-    "seconds": 60.1,
-    "steps": 21,
-    "left_out": 23,
+    "seconds": 60.2,
+    "steps": 23,
+    "left_out": 21,
     "too_long": 100,
-    "sample": 12,
-    "out_of_time": 18,
+    "sample": 8,
+    "out_of_time": 22,
     "scores": {
      "delir": {
-      "fitness": 0.8671,
-      "precision": 0.875,
-      "f": 0.871
+      "fitness": 1.0,
+      "precision": null,
+      "f": null
      },
      "inductive": {
       "fitness": 1.0,
-      "precision": 0.0363,
-      "f": 0.07
+      "precision": 0.0314,
+      "f": 0.0608
      },
      "inductive_rare": {
       "fitness": 1.0,
-      "precision": 0.0724,
-      "f": 0.135
+      "precision": 0.0637,
+      "f": 0.1198
      }
     }
    },
    "release": {
     "objects": 127,
     "events": 2579,
-    "seconds": 2.4,
+    "seconds": 1.6,
     "steps": 2,
     "left_out": 0,
     "too_long": 5,
@@ -671,7 +591,7 @@
    "team": {
     "objects": 3,
     "events": 1746,
-    "seconds": 2.0,
+    "seconds": 1.7,
     "steps": 2,
     "left_out": 0,
     "too_long": 1,
@@ -698,35 +618,15 @@
    "user": {
     "objects": 981,
     "events": 131233,
-    "seconds": 145.8,
-    "steps": 9,
-    "left_out": 52,
-    "too_long": 87,
-    "sample": 7,
-    "out_of_time": 23,
-    "scores": {
-     "delir": {
-      "fitness": 1.0,
-      "precision": 0.4,
-      "f": 0.5714
-     },
-     "inductive": {
-      "fitness": 1.0,
-      "precision": null,
-      "f": null
-     },
-     "inductive_rare": {
-      "fitness": 1.0,
-      "precision": null,
-      "f": null
-     }
-    }
+    "seconds": 17.7,
+    "steps": 7,
+    "left_out": 54
    }
   },
   "mean_f": {
-   "delir": 0.9349,
-   "inductive": 0.6984,
-   "inductive_rare": 0.7805
+   "delir": 0.9052,
+   "inductive": 0.8032,
+   "inductive_rare": 0.8881
   },
   "whole": null
  }
