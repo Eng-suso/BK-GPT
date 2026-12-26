@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from functools import cached_property
+from itertools import chain
 from math import inf
 
 from backend.eventlog.discovery import Block, Trace
@@ -31,6 +32,7 @@ class Paths:
         self._opens: list[int] = []
         self._steps_on: dict[tuple[int, str], frozenset[int]] = {}
         self._next: dict[int, dict[str, set[int]]] = {}
+        self._any_step: dict[int, frozenset[int]] = {}
         self._moves: dict[frozenset[int], dict[str, frozenset[int]]] = {}
         self._id(("all", ()))  # _DONE: niente da fare.
         self.start = frozenset({self._of(block)})
@@ -80,36 +82,66 @@ class Paths:
         piu' avanti nel caso: il conto e' allora per eccesso. Arrivati a ``below`` ci si ferma: il minimo non e' piu' piccolo.
         """
         size = len(trace)
-        waiting = [(0, self.start)]
-        seen = set(waiting)
-        spent = 0
-        while waiting and spent < below:
-            later: list[tuple[int, frozenset[int]]] = []
-            for at, state in waiting:  # Si allunga mentre si legge: i passi giusti non costano.
-                if at == size:
-                    if self.may_end(state):
-                        return spent
-                elif (after := self.step(state, trace[at])) and (at + 1, after) not in seen:
-                    seen.add((at + 1, after))
-                    waiting.append((at + 1, after))
-            if len(seen) > patience:
+        # A ogni punto del caso basta sapere che cosa puo' restare: da dove si e' arrivati non cambia il conto.
+        seen: list[set[int]] = [set() for _ in range(size + 1)]
+        # Chi e' appena arrivato saltando un evento sta a parte: aggiungere un passo prima del salto e' lo stesso.
+        added: dict[int, set[int]] = {0: set(self.start)}
+        skipped: dict[int, set[int]] = {}
+        spent = known = 0
+        one, ends = self._one, self._ends
+        while spent < below:
+            reached: dict[int, set[int]] = {}
+            begin = min(chain(added, skipped), default=None)
+            if begin is None:
+                return None
+            # I passi giusti non costano: chi avanza si aggiunge a chi e' gia' al punto dopo.
+            carried: set[int] = set()
+            for at in range(begin, size + 1):
+                here = carried
+                if at in added:
+                    here |= added.pop(at)
+                here -= seen[at]
+                if at in skipped:
+                    here -= skipped[at]
+                    everyone = here | skipped[at]
+                else:
+                    everyone = here
+                carried = set()
+                if everyone:
+                    reached[at] = here
+                    seen[at] |= everyone
+                    known += len(everyone)
+                    if at < size:
+                        step = trace[at]
+                        for rest in everyone:
+                            carried |= one(rest, step)
+                elif not added and not skipped:
+                    break
+            if any(ends[rest] for rest in chain(reached.get(size, ()), skipped.get(size, ()))):
+                return spent
+            if known > patience:
                 if not then_only:
                     return None
-                waiting.sort(key=lambda reached: -reached[0])
-                # Chi si lascia puo' servire piu' avanti: se restasse fra i visti si finirebbe in un vicolo cieco.
-                seen.difference_update(waiting[then_only:])
-                del waiting[then_only:]
-            for at, state in waiting:
-                if at < size and (at + 1, state) not in seen:
-                    seen.add((at + 1, state))
-                    later.append((at + 1, state))
-                for after in self._onward(state).values():
-                    if (at, after) not in seen:
-                        seen.add((at, after))
-                        later.append((at, after))
-            waiting = later
+                # Chi stava prima del salto puo' essere stato lasciato: da qui i passi si aggiungono anche dopo.
+                reached, skipped = _furthest(reached, skipped, then_only, seen), {}
+                known = sum(map(len, seen))
+            after: dict[int, set[int]] = {}
+            for at, here in reached.items():
+                both = here | skipped.get(at, set())
+                if at < size and (passed := both - seen[at + 1]):
+                    after[at + 1] = passed
+                if here and (more := set().union(*map(self._beyond, here)) - seen[at]):
+                    added[at] = more
+            skipped = after
             spent += 1
-        return spent if waiting else None
+        return spent
+
+    def _beyond(self, rest: int) -> frozenset[int]:
+        """Che cosa puo' restare dopo un passo qualunque."""
+        found = self._any_step.get(rest)
+        if found is None:
+            found = self._any_step[rest] = _NOWHERE.union(*self._after(rest).values())
+        return found
 
     def kept_results(self) -> int:
         return len(self._shapes) + len(self._moves) + len(self._steps_on)
@@ -277,6 +309,17 @@ class Paths:
                         found[step].update(self._id(("path", path, node, then)) for then in following)
         self._next[rest] = found
         return found
+
+
+def _furthest(reached: dict[int, set[int]], skipped: dict[int, set[int]], most: int, seen: list[set[int]]) -> dict[int, set[int]]:
+    """Gli al piu' ``most`` resti piu' avanti nel caso. Chi si lascia puo' servire dopo: non resta fra i visti."""
+    kept: dict[int, set[int]] = {}
+    for at in sorted(reached, reverse=True):
+        here = reached[at] | skipped.get(at, set())
+        kept[at] = set(sorted(here)[:most])
+        seen[at] -= here - kept[at]
+        most -= len(kept[at])
+    return kept
 
 
 def entered_from(at: int | None, links: tuple, may_be_empty: Callable[[int], bool]) -> tuple[set[int], bool]:

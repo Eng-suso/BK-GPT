@@ -6,7 +6,7 @@ ordine dei rami paralleli e' esponenziale; qui si usa che il disegno e' fatto di
 uno dentro l'altro e che i rami di un parallelo non hanno passi in comune. Allora non si
 contendono nessun evento e si contano ognuno per conto suo, e per il resto basta decidere
 dove dividere il caso: programmazione dinamica, risultato esatto. Se due rami hanno un
-passo in comune, i casi lontani dal disegno si contano per eccesso (``Corrections.exact``).
+passo in comune si seguono insieme; con molti rami lunghi il conto puo' essere per eccesso (``Corrections.exact``).
 
 ``blocks_of`` riconosce i blocchi in una rete qualsiasi, riducendola. Un disegno che non
 si riduce (rami che si incrociano, gateway inclusivi) non ha blocchi: allora le correzioni
@@ -36,9 +36,12 @@ _NOTHING = Block("nothing", 0)
 #: Risultati parziali tenuti fra un caso e l'altro: oltre, si ricomincia da vuoto.
 _MAX_KEPT = 300_000
 #: Situazioni guardate per un caso prima di passare al conto completo, che non dipende da quanto il caso e' lontano.
-_PATIENCE = 3_000
-#: Quando il conto completo non vale (rami con un passo in comune), quante situazioni si continuano a seguire.
-_FOLLOWED = 50
+_PATIENCE = 10_000
+#: Con un passo in comune fra due rami il conto completo non vale. Si guardano piu' situazioni, ma solo per i primi casi
+#: che non finiscono: poi basta la pazienza corta, o un log intero durerebbe ore.
+_SHARED_PATIENCE, _LONG_SEARCHES = 30_000, 50
+#: Se nemmeno dividere i passi in comune basta: situazioni guardate, e quante se ne seguono dopo (conto per eccesso).
+_SHORT_PATIENCE, _FOLLOWED = 3_000, 50
 #: I blocchi in cui il conto si divide fra i figli.
 _DIVIDED = ("choice", "parallel", "sequence")
 
@@ -233,6 +236,8 @@ class Corrections:
         #: Il minimo di ogni caso; se il secondo e' falso, il minimo non e' piu' piccolo di cosi'.
         self._known: dict[Trace, tuple[int, bool]] = {}
         self._estimated = False
+        #: Quanti casi non sono bastati alla ricerca lunga.
+        self._long_searches = 0
 
     @property
     def exact(self) -> bool:
@@ -280,10 +285,6 @@ class Corrections:
                     tuple(step for step, at in zip(trace, places, strict=True) if at == place)
                     for place in range(len(self._children))
                 ], below)
-        if self._block.kind == "parallel":
-            ways = ways_to_share(trace, [child._steps for child in self._children])
-            if ways is not None:
-                return self._shared(list(ways), below)
         return self._whole(trace, below)
 
     def _summed(self, parts: list[Trace], below: float) -> int:
@@ -310,14 +311,18 @@ class Corrections:
         if self._paths.kept_results() > _MAX_KEPT:
             self._paths = Paths(self._block)
         # Quasi tutti i casi stanno vicino al disegno e si contano in un attimo; per gli altri, tutti i costi.
-        near = self._paths.corrections(elements, patience=_PATIENCE, below=below)
+        patience = _PATIENCE if not self._contended else _SHARED_PATIENCE if self._long_searches < _LONG_SEARCHES else _SHORT_PATIENCE
+        near = self._paths.corrections(elements, patience=patience, below=below)
         if near is not None:
             return near
         if self._contended:
+            self._long_searches += 1
+            if self._block.kind == "parallel" and (ways := ways_to_share(elements, [child._steps for child in self._children])):
+                return self._shared(list(ways), below)
             self._estimated = True
-            counted = self._paths.corrections(elements, patience=_PATIENCE, then_only=_FOLLOWED)
-            assert counted is not None  # con ``then_only`` si arriva sempre in fondo
-            return counted
+            counted = self._paths.corrections(elements, patience=_SHORT_PATIENCE, then_only=_FOLLOWED)
+            # Se le strade seguite non arrivano in fondo resta quella di sempre: togliere tutto e fare la piu' corta.
+            return len(elements) + int(self._root.costs(())[-1]) if counted is None else counted
         if self._root.kept_results() > _MAX_KEPT:
             self._root.forget()
         return int(self._root.costs(elements)[-1])

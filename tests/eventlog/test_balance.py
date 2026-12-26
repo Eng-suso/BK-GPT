@@ -5,6 +5,7 @@ from collections import Counter
 
 import pytest
 
+from backend.eventlog import alignment
 from backend.eventlog.adaptive import adaptive_with
 from backend.eventlog.alignment import Corrections, _node
 from backend.eventlog.balance import _trial, balance, discover_balanced
@@ -111,3 +112,23 @@ def test_the_drawing_starts_as_most_cases_do():
     assert _trial(cut, log) == 0.0
     drawn = Paths(discover_balanced(log))
     assert drawn.can_start("scrivi") and drawn.can_start("apri")
+
+
+def _random_block(dice, depth):
+    kind = dice.choice(("step", "sequence", "parallel", "choice", "loop")) if depth else "step"
+    if kind == "step":
+        return _step(dice.choice("abcdef"))
+    return _made(kind, *(_random_block(dice, depth - 1) for _ in range(2 if kind == "loop" else dice.randint(2, 3))))
+
+
+def test_a_case_whose_followed_paths_never_end_still_gets_a_count(monkeypatch):
+    monkeypatch.setattr(alignment, "_SHARED_PATIENCE", 5)
+    monkeypatch.setattr(alignment, "_FOLLOWED", 1)
+    dice = random.Random(5)
+    left = 0
+    for _ in range(400):
+        block = _made("parallel", _step("a"), _made("sequence", _random_block(dice, 2), _step("a")))
+        trace = tuple(dice.choices("abcdefg", k=dice.randint(0, 6)))
+        left += Paths(block).corrections(trace, patience=5, then_only=1) is None
+        assert Corrections(block).of(trace) >= Paths(block).corrections(trace, patience=10**6)
+    assert left
