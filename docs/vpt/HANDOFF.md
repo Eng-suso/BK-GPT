@@ -122,7 +122,10 @@ I campioni usati prima davano 98,8 al 2021 e al 2022: erano favorevoli (rilievo 
 2021: il prodotto teneva al massimo 60 attività per disegno e 40 log ne hanno 63. Al livello dettagliato ora sono 100 se il processo è regolare (H11): metà A 80,7 → 96,9, metà B 86,8 → 98,4.
 2022: con il 20% di errori la ricerca non proponeva il disegno giusto; ora si cerca anche senza i casi che sembrano errori (H12, `slips.py`): metà A
 97,1 → 97,9, metà B 98,0 → 98,5. In corso: le altre edizioni intere con questa versione. **Sotto 98 restano 2017 e 2019**, e i positivi del 2016 (97,0).
-PR #324: revisione fatta, cinque rilievi su log grandi o irregolari corretti; si unisce con la CI verde.
+#324 unita in `main` (revisione: cinque rilievi su log grandi o irregolari, corretti). Con H12 sulle altre edizioni, 682 log su 990: A 98,96 → 99,05,
+B 98,81 → 98,83, nessun danno. **Livello equilibrato, quello predefinito** (35 log a caso, parziale): 2021 5,7 · 2019 36,6 · 2022 81,5 · 2020 81,7 · 2025 93,0.
+Causa vista su `pdc2021_0111110`: lascia fuori 23 attività, alcune presenti in un caso su quattro, e solo 410 casi d'esempio su 1.000 lo seguono per intero.
+Semplificare serve a leggere, ma lo stesso disegno decide quali casi sono irregolari. Proposta a Sohayb: mostrare l'equilibrato, giudicare i casi col completo.
 Poi: livello bilanciato (quello che vede il cliente) sugli stessi log, 2017 e 2019, tempo sotto i 4 s, consegna entro l'8 gennaio (scrive Sohayb a
 Eric Verbeek). Ipotesi: [`DISCOVERY-RESEARCH.md`](./DISCOVERY-RESEARCH.md).
 
