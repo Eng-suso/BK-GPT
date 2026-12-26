@@ -29,8 +29,10 @@ export function Choice({ label, value, options, empty, disabled, onChange }: {
 }
 
 /** Che cosa vuol dire "concluso": un processo puo' finire in piu' modi, e lo sa il consulente. */
-export function ConcludedCases({ report, note, disabled, onChange }: {
+export function ConcludedCases({ report, object, note, disabled, onChange }: {
   report: { steps: string[]; closed_by: string[]; other_endings: { activity: string; cases: number }[]; cases: number; concluded: number };
+  /** Un tipo di oggetto diverso dal caso, se è di quello che si parla. */
+  object?: string;
   /** Perche' conta: che cosa si calcola solo sui casi conclusi. */
   note: string;
   disabled?: boolean;
@@ -41,7 +43,7 @@ export function ConcludedCases({ report, note, disabled, onChange }: {
   const [main, ...others] = report.closed_by;
   return (
     <div className="sim-comparison-part">
-      <Choice label={t(`${KEY}.closedBy`)} value={main} options={report.steps} disabled={disabled} onChange={(step) => onChange([step, ...others.filter((other) => other !== step)])} />
+      <Choice label={object ? t(`${KEY}.objectClosedBy`, { object }) : t(`${KEY}.closedBy`)} value={main} options={report.steps} disabled={disabled} onChange={(step) => onChange([step, ...others.filter((other) => other !== step)])} />
       {others.length > 0 && (
         <ul className="sim-comparison-endings" aria-label={t(`${KEY}.alsoClosedBy`)}>
           {others.map((step) => (
@@ -55,16 +57,16 @@ export function ConcludedCases({ report, note, disabled, onChange }: {
         </ul>
       )}
       <p className="sim-eventlog-hint">
-        {t(`${KEY}.concluded`, { concluded: formatCount(report.concluded, lang), total: formatCount(report.cases, lang) })}{" "}
+        {t(`${KEY}.${object ? "concludedObjects" : "concluded"}`, { object, concluded: formatCount(report.concluded, lang), total: formatCount(report.cases, lang) })}{" "}
         {note}
       </p>
       {report.other_endings.length > 0 && (
         <>
-          <p className="sim-eventlog-hint">{t(`${KEY}.otherEndings`)}</p>
+          <p className="sim-eventlog-hint">{t(`${KEY}.${object ? "objectOtherEndings" : "otherEndings"}`, { object })}</p>
           <ul className="sim-comparison-endings">
             {report.other_endings.map((ending) => (
               <li key={ending.activity}>
-                <span>{ending.activity}<small>{t("simulation.eventLog.conformance.cases", { count: ending.cases, value: formatCount(ending.cases, lang) })}</small></span>
+                <span>{ending.activity}<small>{t(object ? "simulation.eventLog.rules.objects" : "simulation.eventLog.conformance.cases", { count: ending.cases, value: formatCount(ending.cases, lang) })}</small></span>
                 <Button size="sm" variant="outline" disabled={disabled} aria-label={t(`${KEY}.addEndingLabel`, { step: ending.activity })} onClick={() => onChange([...report.closed_by, ending.activity])}>
                   {t(`${KEY}.addEnding`)}
                 </Button>

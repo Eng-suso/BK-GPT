@@ -20,7 +20,9 @@ type Proposal = { id: string; rule: Rule };
  * Una regola si scrive a parole o si compone con le scelte. La frase tradotta non si
  * salva da sola: il consulente la rilegge come verra' controllata, la corregge, la conferma.
  */
-export function RuleComposer({ eventLogId, words, pending, onSave }: {
+export function RuleComposer({ asked: initial = "", eventLogId, words, pending, onSave }: {
+  /** Una frase già scritta in una fonte, da interpretare. */
+  asked?: string;
   eventLogId: string;
   words: RuleWords;
   pending: boolean;
@@ -28,7 +30,7 @@ export function RuleComposer({ eventLogId, words, pending, onSave }: {
   onSave: (rules: Rule[], text: string) => Promise<unknown>;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("process");
-  const [sentence, setSentence] = React.useState("");
+  const [sentence, setSentence] = React.useState(initial);
   const [proposals, setProposals] = React.useState<Proposal[]>([]);
   const [editing, setEditing] = React.useState<string | null>(null);
   const [byHand, setByHand] = React.useState(false);
@@ -55,6 +57,7 @@ export function RuleComposer({ eventLogId, words, pending, onSave }: {
         <label htmlFor={fieldId} className="sim-eventlog-title">{t(`${KEY}.write`)}</label>
         <Textarea
           id={fieldId}
+          autoFocus={initial !== ""}
           rows={2}
           maxLength={MAX_SENTENCE}
           value={sentence}

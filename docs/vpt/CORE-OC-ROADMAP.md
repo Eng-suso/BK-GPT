@@ -25,13 +25,55 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | **OC-M3** Entità e legami | precisione, richiamo e F1 su verità nota; nessun legame ambiguo mostrato come certo | Order Management, P2P | fatta |
 | **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | costruita; restano la misura con il modello vero (limite di spesa OpenAI) e la prova con un consulente |
 | **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | fatta 2026-12-25 |
-| **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | da fare |
-| **OC-M7** Tempi a oggetti | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma | Order Management, Camunda | da fare |
+| **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | fatta 2026-12-25 |
+| **OC-M7** Tempi a oggetti, cambiamenti nel tempo | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma. Più i criteri 7.a–7.c | Order Management, Camunda | da fare |
 | **OC-M8** Anomalie e cause possibili | associazione separata da causa; tasso di falsi allarmi misurato | dati con anomalie note | da fare |
 | **OC-M9** Simulazione a oggetti | confronto fra Prosimos e SimOC; il motore cambia solo con prove | Order Management | da fare |
-| **OC-M10** Previsioni (riprende CORE-M9) | dati senza fughe, addestramento, validazione e prova separati; MAE, RMSE, F1, PR-AUC, calibrazione, tempo | BPI 2027 parte senza fughe | da fare |
+| **OC-M10** Previsioni (riprende CORE-M9) | dati senza fughe, addestramento, validazione e prova separati; MAE, RMSE, F1, PR-AUC, calibrazione, tempo. Più i criteri 10.a–10.c | BPI 2027 parte senza fughe | da fare |
 | **OC-M11** Impatto economico (riprende CORE-M10 e M11) | totali che quadrano, nessun doppio conteggio | BPI 2019, P2P | da fare; parte dalla PR #305 |
-| **OC-M12** Prova finale | configurazione congelata, poi Kubernetes; carico, isolamento, desktop e mobile, prova con un consulente | tutti, più l'holdout | da fare |
+| **OC-M12** Prova finale | configurazione congelata, poi Kubernetes; carico, isolamento, desktop e mobile, prova con un consulente. Più i criteri 12.a–12.c | tutti, più l'holdout | da fare |
+
+## Copertura della BPI Challenge 2027 (Sohayb, 2026-12-25)
+
+Fonte: [quesiti ufficiali](https://github.com/Romainkul/BPIC2027/blob/main/CHALLENGE_DRAFT.md), una bozza: si rilegge prima di chiudere ogni milestone
+della tabella. Nessuna milestone in più: si estendono i criteri di quelle che ci sono.
+
+| Quesito | Milestone |
+| --- | --- |
+| Analisi descrittiva | OC-M1, M2, M3, M7 |
+| Process discovery | OC-M5 |
+| Conformance checking | OC-M6 |
+| Concept drift | OC-M7, esteso |
+| Process model forecasting | OC-M10, esteso |
+| Predictive process monitoring | OC-M10 |
+| Validazione su Kubernetes | OC-M12, esteso |
+| Simulazione e impatto economico | OC-M9, M11: valore aggiuntivo, la challenge non li chiede |
+
+**OC-M7, in più**
+
+- 7.a **Concept drift**: quando il processo è cambiato e che cosa è cambiato (attività, passaggi, tempi, oggetti collegati). Punti di cambiamento
+  confrontati con log a cambiamento noto; falsi allarmi misurati su log che non cambiano.
+- 7.b **Confronti temporali**: due periodi scelti dal consulente, o prima e dopo un cambiamento trovato, con le differenze che i numeri sostengono e
+  quelle che possono essere solo il caso.
+- 7.c **Lavoro di persone, bot e AI**: volumi, attività, tempi e passaggi di mano per tipo di esecutore, e come cambiano nel tempo. Il tipo viene dai
+  dati o dal consulente; se nessuno dei due lo dice resta «non determinato».
+
+**OC-M10, in più**
+
+- 10.a **Previsione del processo complessivo**: come sarà il modello nei prossimi periodi (attività, passaggi e loro frequenza), non solo il singolo caso.
+- 10.b Confrontata con previsioni semplici (tutto come l'ultimo periodo, media, stagionalità) su periodi mai visti. Se non le batte, si dice.
+- 10.c Il periodo di prova viene sempre dopo quello di addestramento; un cambiamento trovato in OC-M7 si dichiara accanto alla previsione.
+
+**OC-M12, in più**
+
+- 12.a **Confronto scientifico Camunda e Kubernetes**: stesse domande, stesse misure e stessa configurazione sui due progetti, con incertezza e limiti.
+  Kubernetes resta chiuso finché la configurazione non è congelata.
+- 12.b **Riproducibilità**: da un log scaricato ai numeri del report con un comando solo, versioni e semi fissati, impronte dei file, e una seconda
+  esecuzione da zero che dà gli stessi numeri.
+- 12.c **Report per la competizione**: ogni quesito con risposta, metodo, prova e limiti; ogni numero rimanda allo script che lo produce.
+
+Il **Process Discovery Contest** resta sul suo filone (`BENCH-PDC` nel piano): chiudere OC-M12 non sostituisce la validazione del miner per quella gara.
+Le due roadmap insieme coprono i quesiti delle due challenge; il piazzamento dipende dalla qualità dei risultati.
 
 ## Milestone precedenti, verificate
 
@@ -124,6 +166,28 @@ Scritti prima di misurare. Dati: Order Management, Procure-to-Pay, Camunda Model
 **Esito** (numeri in [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 9): 1, 2, 3, 5, 6, 7 e 8 raggiunti. 4 raggiunto per tipo su tutti e tre i log;
 sulla rete intera DeliR perde di 0,003 su Order Management con 40 eventi, è pari su Procure-to-Pay e vince con 50 eventi (0,701 contro 0,520). Cinque
 tipi su ventidue non sono misurabili con i programmi pubblicati.
+
+## OC-M6, criteri di accettazione
+
+Scritti prima di misurare. Dati: Order Management, Procure-to-Pay, BPI 2019, log generati con violazioni note.
+
+1. **Un motore solo.** Le otto forme di regola di oggi si applicano a ogni tipo di oggetto. Una regola senza oggetto risponde come prima.
+2. **Regole fra oggetti collegati**: precedenza, attività successiva entro un termine, persone diverse, attività incompatibili, dove una delle due attività
+   è sugli oggetti collegati, su tutti o almeno su uno.
+3. **Forme nuove**: quanti oggetti collegati (in tutto o in un'attività); attività svolta con tutti gli oggetti collegati insieme; attività vietata finché
+   un oggetto è in uno stato; importo dell'oggetto contro la somma dei collegati, con una tolleranza.
+4. **Quattro esiti, nessuno indovinato.** Se il log non dice con certezza quali oggetti sono collegati, l'esito è «non determinabile», con il motivo.
+5. **Correttezza**: gli stessi oggetti in violazione trovati da una seconda implementazione in SQL, sui tre log e su almeno 200 log casuali. Violazioni
+   inserite apposta: precisione e richiamo 1,00.
+6. **Prova**: da ogni violazione si arriva agli eventi con la riga del file, agli oggetti coinvolti e, se la regola viene da un'intervista o da un
+   documento, alla frase.
+7. **BPI 2019**: le 16 regole storiche danno gli stessi numeri; 10 motori con le stesse risposte sulle baseline.
+8. **Schermata**: il consulente aggiunge, cambia e toglie ogni regola senza scrivere codice; le quantità dichiarate nel modello a oggetti si propongono
+   come regole con la loro fonte.
+9. **Tempo**: dieci regole a oggetti sul log più grande che si carica (150.283 eventi) entro 60 s a file chiuso.
+
+**Esito** (numeri in [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 10): 1–9 raggiunti. Le regole fra oggetti si compongono dal modulo o dalle quantità
+dichiarate; l'interpretazione del testo resta alle regole su un oggetto solo.
 
 ## Riferimenti
 

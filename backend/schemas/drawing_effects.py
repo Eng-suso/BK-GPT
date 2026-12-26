@@ -14,13 +14,14 @@ RuleStatus = Literal[
     "condition",  # la viola piu' di oggi, ma vale solo per certi casi che la simulazione non distingue
     "people",  # il disegno non impedisce che la stessa persona faccia i due passi
     "idle",  # non riguarda piu' nessun caso: il controllo non controlla piu' niente
+    "objects",  # riguarda piu' oggetti o uno stato: la simulazione segue un caso solo
     "not_drawn",  # un passo della regola non si ritrova nel disegno di oggi
 ]
 
 
 class RuleEffectResponse(SavedRule):
     status: RuleStatus
-    # Assenti solo per ``not_drawn``.
+    # Assenti solo per ``objects`` e ``not_drawn``.
     today_violated: int | None
     today_cases: int | None
     proposed_violated: int | None

@@ -35,7 +35,7 @@ from backend.simulation.storage import get_simulation_run
 from backend.workspace_database import get_process, get_project, list_client_processes, rejected_handoffs
 
 #: Le peggiori prima: e' l'ordine in cui il consulente le legge.
-STATUSES: tuple[RuleStatus, ...] = ("broken", "idle", "condition", "people", "not_drawn", "as_today", "kept")
+STATUSES: tuple[RuleStatus, ...] = ("broken", "idle", "condition", "people", "objects", "not_drawn", "as_today", "kept")
 #: Sotto questo scarto la differenza fra due quote di casi puo' essere solo il caso (95%).
 _CHANCE = 1.96
 
@@ -64,6 +64,8 @@ def rule_effect(rule: Rule, today: EventLog, proposed: EventLog, *, in_today: St
     ``in_today`` e ``in_proposed`` dicono come si chiama un passo della regola in ciascun
     disegno, ``None`` se non c'e'. Un passo tolto dalla proposta non e' un errore: e' l'effetto.
     """
+    if rule.about_objects or rule.kind == "not_while":
+        return RuleEffect("objects")
     now, then = _renamed(rule, in_today), _renamed(rule, in_proposed)
     if any(name is None for name in (in_today(step) for step in _steps(rule))):
         return RuleEffect("not_drawn")
@@ -106,7 +108,7 @@ def _renamed(rule: Rule, names: StepNames) -> Rule:
     def named(step: str) -> str:
         return names(step) or f"\0{step}"
 
-    return rule.model_copy(update={"step": named(rule.step), "other": named(rule.other) if rule.other else None})
+    return rule.model_copy(update={"step": named(rule.step) if rule.step else None, "other": named(rule.other) if rule.other else None})
 
 
 @dataclass(frozen=True, slots=True)

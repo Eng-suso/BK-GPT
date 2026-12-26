@@ -47,7 +47,7 @@ class KnowledgeOff(RuntimeError):
     """Questa installazione non ha il database della conoscenza: le affermazioni non hanno dove stare."""
 
 
-def _scope(project_id: str) -> scope.ScopeIds:
+def project_scope(project_id: str) -> scope.ScopeIds:
     """Raises: ProjectNotFound, KnowledgeOff."""
     if wd.get_project(project_id) is None:
         raise ProjectNotFound(project_id)
@@ -58,7 +58,7 @@ def _scope(project_id: str) -> scope.ScopeIds:
 
 def object_model(project_id: str) -> ObjectModelResponse:
     """Raises: ProjectNotFound."""
-    known = store.load(_scope(project_id))
+    known = store.load(project_scope(project_id))
     built = model.build(known.statements, known.decisions)
     cited = {one.id for item in built.objects for one in item.statements}
     return ObjectModelResponse(
@@ -81,7 +81,7 @@ def read_sources(project_id: str) -> ReadSourcesResponse:
     Raises:
         ProjectNotFound; ConceptsUnavailable, ConceptsFailed: vedi ``reading.read``.
     """
-    ids = _scope(project_id)
+    ids = project_scope(project_id)
     waiting = store.unread(ids, reading.BATCH)
     if waiting:
         store.save_reading(ids, reading.read(project_id, waiting))
@@ -91,12 +91,12 @@ def read_sources(project_id: str) -> ReadSourcesResponse:
 def decide(project_id: str, request: DecideConceptRequest) -> None:
     """Raises: ProjectNotFound; store.DecisionChanged; store.AlreadyThere."""
     fact: Fact = request.fact
-    store.decide(_scope(project_id), fact, fact.sentence(), accepted=request.accepted, replaces=request.replaces, adds=request.adds)
+    store.decide(project_scope(project_id), fact, fact.sentence(), accepted=request.accepted, replaces=request.replaces, adds=request.adds)
 
 
 def forget(project_id: str, decision_id: str) -> bool:
     """Raises: ProjectNotFound."""
-    ids = _scope(project_id)
+    ids = project_scope(project_id)
     try:
         uuid.UUID(decision_id)
     except ValueError:
@@ -110,7 +110,7 @@ def compare_with_data(project_id: str) -> ObjectComparisonResponse:
     Raises:
         ProjectNotFound.
     """
-    known = store.load(_scope(project_id))
+    known = store.load(project_scope(project_id))
     built = model.build(known.statements, known.decisions)
     names = {one["id"]: one["name"] for one in wd.list_project_processes(project_id)}
     logs = []
@@ -123,7 +123,7 @@ def compare_with_data(project_id: str) -> ObjectComparisonResponse:
         )
         try:
             _, file, mapping = eventlog_service.mapped_log(log.id)
-            seen = _seen(file, mapping)
+            seen = seen_in(file, mapping)
         except eventlog_service.EventLogNotFound:
             continue  # tolto da un collega mentre si leggeva
         except (EventLogFileError, MappingError, workbench.WorkbenchLost) as exc:
@@ -146,7 +146,7 @@ def compare_with_data(project_id: str) -> ObjectComparisonResponse:
     return ObjectComparisonResponse(logs=logs)
 
 
-def _seen(file: workbench.LogFile, mapping: ColumnMapping) -> SeenObjects:
+def seen_in(file: workbench.LogFile, mapping: ColumnMapping) -> SeenObjects:
     """Lo stesso file letto allo stesso modo ha gli stessi conteggi."""
     key = file.name, file.content_hash, file.delimiter, file.sheet, mapping.model_dump_json()
     return _counted.get(key, lambda: workbench.run(file, mapping, seen_objects))
