@@ -1,9 +1,9 @@
 """Quale versione vale quando due file si contraddicono: lo dice il consulente (ONB-7).
 
 Una nuova estrazione riscrive affermazioni e confronti: la decisione non puo' stare li'. Si
-riconosce dalle parole dei due file - fonte, posizione, citazione - che restano le stesse finche'
-il file e' lo stesso. Se il modello cita altre parole la divergenza torna da decidere, invece di
-prendere una decisione presa su altro.
+riconosce dalle parole dei due file: fonte, posizione, citazione e affermazione. La citazione da
+sola non basta, perche' da una cella possono uscire due affermazioni. Se dopo una rilettura uno dei
+due lati non c'e' piu', la decisione non ha effetto e la divergenza torna da decidere.
 
 Il file che perde non cambia: le sue parole restano nella fonte. L'affermazione superata esce dal
 grafo che leggono gli agenti e dai parametri della simulazione; quella che vale ci sta confermata.
@@ -70,8 +70,9 @@ def forget_relation_decision(source_id: str, relation_id: int) -> None:
 
 
 def side(claim: WorkspaceSourceClaim) -> Side:
-    """Un lato della divergenza: la fonte, e l'impronta di dove e con che parole lo dice."""
-    return claim.source_id, hashlib.sha256(f"{claim.anchor_ref}\0{claim.quote}".encode()).hexdigest()
+    """Un lato della divergenza: la fonte, e l'impronta di dove, con che parole e che cosa dice."""
+    said = f"{claim.anchor_ref}\0{claim.quote}\0{claim.statement}"
+    return claim.source_id, hashlib.sha256(said.encode()).hexdigest()
 
 
 class Decisions:
@@ -79,12 +80,19 @@ class Decisions:
 
     def __init__(self, session: Session, source_ids: Iterable[str]) -> None:
         ids = set(source_ids)
-        rows = session.scalars(select(WorkspaceClaimDecision).where(
+        rows = list(session.scalars(select(WorkspaceClaimDecision).where(
             WorkspaceClaimDecision.tenant_id == tenant_id(),
             or_(WorkspaceClaimDecision.first_source_id.in_(ids), WorkspaceClaimDecision.second_source_id.in_(ids)),
-        )) if ids else ()
+        ))) if ids else []
+        # Vale solo se i due lati ci sono ancora: senza chi ha vinto, chi ha perso torna in gioco.
+        present = {side(claim) for claim in session.scalars(select(WorkspaceSourceClaim).where(
+            WorkspaceSourceClaim.tenant_id == tenant_id(),
+            WorkspaceSourceClaim.source_id.in_({one for row in rows for one in (row.first_source_id, row.second_source_id)}),
+        ))} if rows else set()
         self._rows = {
-            ((row.first_source_id, row.first_key), (row.second_source_id, row.second_key)): row for row in rows
+            (first, second): row for row in rows
+            if (first := (row.first_source_id, row.first_key)) in present
+            and (second := (row.second_source_id, row.second_key)) in present
         }
         self._standing: set[Side] = set()
         self._superseded: set[Side] = set()
@@ -136,11 +144,24 @@ def _find(session: Session, first: Side, second: Side) -> WorkspaceClaimDecision
     )))
 
 
+def requeue_opponents(session: Session, source_id: str) -> None:
+    """Le affermazioni di questa fonte sono cambiate: chi aveva una decisione con lei si rilegge."""
+    rows = session.scalars(select(WorkspaceClaimDecision).where(
+        WorkspaceClaimDecision.tenant_id == tenant_id(),
+        or_(WorkspaceClaimDecision.first_source_id == source_id, WorkspaceClaimDecision.second_source_id == source_id),
+    )).all()
+    _queue(session, {one for row in rows for one in (row.first_source_id, row.second_source_id)} - {source_id})
+
+
 def _reread_by_the_graph(session: Session, *claims: WorkspaceSourceClaim) -> None:
+    # Ripassano tutti e due i file: uno perde un'affermazione, l'altro una contraddizione.
+    _queue(session, {claim.source_id for claim in claims})
+
+
+def _queue(session: Session, source_ids: set[str]) -> None:
     from backend.workspace_database.evidence import queue_graph
 
-    # Ripassano tutti e due i file: uno perde un'affermazione, l'altro una contraddizione.
-    for source_id in sorted({claim.source_id for claim in claims}):
+    for source_id in sorted(source_ids):
         source = tenant_row(session, WorkspaceSource, source_id)
         # Un confronto in corso passera' comunque dal grafo, dopo.
         if source is not None and source.reconcile_status != "pending":

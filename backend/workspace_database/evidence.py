@@ -11,7 +11,7 @@ from sqlalchemy import and_, case, delete, or_, select
 from backend.llm.spend_cap import accounts_over_share
 from backend.local_store import across_tenants
 from backend.workspace_database._common import now_iso, tenant_id, tenant_row
-from backend.workspace_database.claim_decisions import Decisions
+from backend.workspace_database.claim_decisions import Decisions, requeue_opponents
 from backend.workspace_storage import (
     WorkspaceClaimRelation,
     WorkspaceEvidenceSegment,
@@ -41,7 +41,8 @@ CLAIMS_BACKOFF_SECONDS = 60
 
 
 # Un'estrazione lunga dura quanto il modello: il lease la copre intera.
-CLAIMS_LEASE_SECONDS = 900
+# Sedici letture, quattro alla volta, ognuna con il timeout piu' lungo.
+CLAIMS_LEASE_SECONDS = 1_800
 
 
 def due_source_claims(limit: int = 1, *, only_tenant_id: str | None = None) -> list[dict]:
@@ -161,7 +162,7 @@ RECONCILE_MAX_ATTEMPTS = 3
 RECONCILE_BACKOFF_SECONDS = 60
 
 
-RECONCILE_LEASE_SECONDS = 900
+RECONCILE_LEASE_SECONDS = 1_800
 
 
 def queue_graph(source: WorkspaceSource) -> None:
@@ -319,6 +320,7 @@ def complete_source_reconcile(source_id: str, result: "ReconcileResult") -> int 
             else None
         )
         queue_graph(source)
+        requeue_opponents(session, source_id)
         session.flush()
         return len(result.relations)
 
@@ -520,16 +522,18 @@ def due_source_graph(limit: int = 1, *, only_tenant_id: str | None = None) -> li
                     "process_id": row.process_id,
                     "content_hash": row.content_hash,
                     "byte_size": row.byte_size,
+                    "lease": lease_until,
                 }
             )
         session.flush()
         return claimed
 
 
-def complete_source_graph(source_id: str) -> None:
+def complete_source_graph(source_id: str, lease: str) -> None:
+    """Fatto, se nel frattempo la fonte non e' stata rimessa in coda: allora si ripassa."""
     with workspace_connection() as session:
-        source = tenant_row(session, WorkspaceSource, source_id)
-        if source is None:
+        source = session.get(WorkspaceSource, source_id, with_for_update=True)
+        if source is None or source.tenant_id != tenant_id() or source.graph_next_attempt_at != lease:
             return
         source.graph_status = "done"
         source.graph_next_attempt_at = None

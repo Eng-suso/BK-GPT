@@ -20,7 +20,7 @@ if not (settings.workspace_database_url and settings.canonical_database_url and 
 from backend import workspace_database as wd  # noqa: E402
 from backend.app import app  # noqa: E402
 from backend.memory import scope as canonical_scope  # noqa: E402
-from backend.security import reset_current_tenant_id, set_current_tenant_id  # noqa: E402
+from backend.security import acting_as, reset_current_tenant_id, set_current_tenant_id  # noqa: E402
 from backend.workers import source_worker  # noqa: E402
 from backend.workspace_services.evidence import claims as claims_module  # noqa: E402
 from backend.workspace_services.evidence import reconcile as reconcile_module  # noqa: E402
@@ -210,18 +210,59 @@ def test_the_consultant_says_which_version_holds_and_can_change_it(http, tenant,
     assert len(_contradictions(tenant, dispute["project"], dispute["process"])) == 1
 
 
+def _read_again(tenant: str, source_id: str) -> None:
+    with acting_as(tenant), wd.workspace_connection() as session:
+        source = wd.tenant_row(session, wd.WorkspaceSource, source_id)
+        source.claims_status, source.claims_attempts = "pending", 0
+        source.claims_next_attempt_at = wd.now_iso()
+    _work(tenant)
+
+
+def _says(statement: str, quote: str):
+    """Una rilettura in cui il modello usa altre parole."""
+    return lambda **_: ClaimExtraction.model_validate({"claims": [{"statement": statement, "segment": 1, "quote": quote}]})
+
+
+def test_a_version_comes_back_when_the_one_that_beat_it_is_gone(http, tenant, dispute, monkeypatch):
+    """La scelta vale fra due affermazioni: se chi ha vinto cambia, chi ha perso non resta scartato di nascosto."""
+    _decide(http, dispute["second"], {"holds": "other"})
+    _work(tenant)
+    assert set(_statements(tenant, dispute)) == {BUYING}
+    monkeypatch.setattr(claims_module, "llm_run", _says("Altra frase.", BUYING))
+    _read_again(tenant, dispute["first"])
+
+    assert _seen(http, dispute["second"])["decision"] is None
+    assert [one["superseded"] for one in http.get(f"/v1/workspace/sources/{dispute['second']}/claims").json()] == [False]
+    assert set(_statements(tenant, dispute)) == {"Altra frase.", PAYING}
+
+
+def test_a_decision_does_not_reach_another_statement_from_the_same_words(http, tenant, client_id, monkeypatch):
+    project, buying = _process(http, client_id, "Acquisti")
+    _, paying = _process(http, client_id, "Pagamenti", project)
+    _file(http, tenant, project, buying, BUYING)
+    monkeypatch.setattr(claims_module, "llm_run", lambda **_: ClaimExtraction.model_validate({"claims": [
+        {"statement": said, "segment": 1, "quote": PAYING} for said in ("La soglia è diversa.", "Si paga via email.")
+    ]}))
+    second = _file(http, tenant, project, paying, PAYING)
+    assert _decide(http, second, {"holds": "other"}).status_code == 204
+    claims = http.get(f"/v1/workspace/sources/{second}/claims").json()
+    assert {claim["statement"]: claim["superseded"] for claim in claims} == {"La soglia è diversa.": True, "Si paga via email.": False}
+
+
+def test_a_decision_taken_while_the_graph_is_being_written_is_not_lost(http, tenant, dispute):
+    _decide(http, dispute["second"], {"holds": "claim"})
+    with acting_as(tenant):
+        taken = wd.due_source_graph(1, only_tenant_id=tenant)[0]
+        _decide(http, dispute["second"], {"holds": "other"})
+        wd.complete_source_graph(taken["id"], taken["lease"])
+    _work(tenant)
+    assert _statements(tenant, dispute) == {BUYING: "confirmed"}
+
+
 def test_a_decision_survives_a_new_reading_of_the_same_file(http, tenant, dispute):
     _decide(http, dispute["second"], {"holds": "claim", "note": "Procedura del 2026"})
     before = _seen(http, dispute["second"])
-    token = set_current_tenant_id(tenant)
-    try:
-        with wd.workspace_connection() as session:
-            source = wd.tenant_row(session, wd.WorkspaceSource, dispute["second"])
-            source.claims_status, source.claims_attempts = "pending", 0
-            source.claims_next_attempt_at = wd.now_iso()
-    finally:
-        reset_current_tenant_id(token)
-    _work(tenant)
+    _read_again(tenant, dispute["second"])
 
     after = _seen(http, dispute["second"])
     assert after["id"] != before["id"]
