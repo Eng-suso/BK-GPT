@@ -40,6 +40,10 @@ _WORDED = re.compile(r"\b(\d{1,2})°?\s+([a-zà-ù]+)\.?(?:\s+(\d{4}))?", re.IGN
 _WORD = re.compile(r"[a-zà-ù]+", re.IGNORECASE)
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+#: Una data nel testo non e' una quantita': il 4 di «4/3» non conferma «4 ore». «2.5» invece e' un numero.
+_WRITTEN_DATE = re.compile(r"\b\d{4}-\d{1,2}-\d{1,2}|\b\d{1,2}([/.\-])\d{1,2}\1(?:\d{4}|\d{2})(?!\d)|\b\d{1,2}/\d{1,2}(?!\d)")
+#: Il nome che la lettura da' a una colonna senza intestazione (`plaintext.py`): non l'ha scritto nessuno.
+_UNNAMED_COLUMN = re.compile(r"(?:^|(?<=; ))colonna \d+: ", re.MULTILINE)
 _CANONICAL_NUMBER = re.compile(r"-?\d{1,15}(?:\.\d{1,6})?")
 
 
@@ -52,12 +56,12 @@ class Checked:
 def check(value: str, kind: ColumnKind, cells: Iterable[dict[str, Any]]) -> Checked:
     """Il valore nella sua forma unica, e il dubbio che lascia rispetto alle celle citate."""
     cells = list(cells)
-    text = "\n".join(str(cell.get("text") or "") for cell in cells)
+    text = _UNNAMED_COLUMN.sub("", "\n".join(str(cell.get("text") or "") for cell in cells))
     if kind == "number":
         number = canonical_number(value)
         if number is None:
             return Checked(value, "not_a_number")
-        return Checked(number, None if Decimal(number) in set(_numbers(text)) else "number_missing")
+        return Checked(number, None if Decimal(number) in set(_numbers(_WRITTEN_DATE.sub(" ", text))) else "number_missing")
     if kind == "date":
         day = canonical_date(value)
         if day is None:

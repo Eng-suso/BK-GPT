@@ -58,6 +58,8 @@ import { DocumentsStep } from "./DocumentsStep";
 import { DrawingStep } from "./DrawingStep";
 import { LinkedTables, type LinkedSource } from "./LinkedTables";
 import { AttributeList, ColumnSelect, DateFormatSelect, ZoneAndNumbers } from "./MappingFields";
+import { ChangesStep } from "./ChangesStep";
+import { PerformersStep } from "./PerformersStep";
 import { PerformanceStep } from "./PerformanceStep";
 import { ProjectLogs } from "./ProjectLogs";
 import { LifecyclesStep } from "./LifecyclesStep";
@@ -76,7 +78,7 @@ import "./eventLog.css";
 
 const STEP_GROUPS = [
   ["preparation", ["columns", "formats", "activities", "resources"]],
-  ["analysis", ["results", "drawings", "lifecycles", "performance", "comparisons"]],
+  ["analysis", ["results", "drawings", "lifecycles", "performance", "changes", "performers", "comparisons"]],
   ["conformity", ["conformance", "rules", "documents"]],
   ["validation", ["compare"]],
 ] as const;
@@ -541,7 +543,13 @@ function EventLogWizard({ log, onRelink, onClose, onDecorations }: {
           )}
 
           {shown === "performance" && result && (
-            <PerformanceStep key={`performance-${result.event_log.mapped_at}`} log={result.event_log} onNext={() => setStep("activities")} />
+            <PerformanceStep key={`performance-${result.event_log.mapped_at}`} log={result.event_log} onNext={() => setStep("changes")} />
+          )}
+          {shown === "changes" && result && (
+            <ChangesStep key={`changes-${result.event_log.mapped_at}`} log={result.event_log} onNext={() => setStep("performers")} />
+          )}
+          {shown === "performers" && result && (
+            <PerformersStep key={`performers-${result.event_log.mapped_at}`} log={result.event_log} onNext={() => setStep("activities")} />
           )}
 
           {shown === "activities" && result && (

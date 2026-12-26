@@ -165,3 +165,21 @@ regole del processo (conclusioni, orario, SLA «completed_within») ─► gli s
 - **Chi accompagna il processo non lo attraversa**: clienti, materiali e persone presenti per almeno metà del periodo, con attività ripetute, restano fuori dalla
   selezione iniziale. Il consulente può aggiungerli.
 - **Con un oggetto solo** i numeri sono quelli di `kpi.py` e `comparisons.py`.
+
+## 9. I cambiamenti nel tempo (OC-M7, seconda parte)
+
+```
+object_rules.Views ─► changes.py ─► segni di ogni oggetto ─► quando cambia, che cosa cambia, due periodi a confronto
+colonna dell'esecutore + tipi dichiarati (rules_json) ─► performers.py ─► volumi, tempi, passaggi di consegna, andamento ─► anche un segno di changes.py
+```
+
+- **Ogni oggetto si guarda per lo stesso tempo**, dall'inizio: quanto basta a nove conclusi su dieci, al massimo un terzo del log. Chi è iniziato da meno resta fuori
+  e la schermata dice quanti sono. Senza, un ordine di ieri sembrerebbe un ordine che non si incassa più.
+- **I segni di un oggetto**: attività, ripetizioni, passaggi, attese, durata, quanti oggetti collegati, chi ci ha lavorato. Le percentuali valgono «entro» quel tempo.
+- **Un cambiamento** è un punto in cui un segno si sposta più di quanto succede mescolando il log a blocchi di almeno un giorno, tolto il giorno della settimana, e di
+  almeno 5 punti. Il seme è fisso: stesso log, stessa risposta.
+- **Un'estrazione per data** mostra gli oggetti già in corso dal loro primo evento dopo il taglio. Se le prime attività sono insolite, quel tratto non si confronta.
+- **Due periodi**: ogni differenza ha l'intervallo al 95% ed è sostenuta dai dati solo se supera quelle che si trovano rimescolando i due periodi.
+- **Una durata mediana oltre il tempo di osservazione** non è una misura: si dice «oltre».
+- **Il tipo di esecutore non si deduce.** Viene da una colonna o dal consulente, si salva sul processo e vale per ogni suo log. Il nome che lo suggerisce è una proposta. Un
+  evento di esecutori di tipi diversi resta «non determinato», e ogni evento sta in un tipo solo.

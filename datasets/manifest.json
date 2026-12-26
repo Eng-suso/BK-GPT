@@ -128,6 +128,21 @@
       ]
     },
     {
+      "id": "drift-maaradji",
+      "title": "72 log di prestiti con nove cambiamenti noti ciascuno (Maaradji, Dumas, La Rosa, Ostovar)",
+      "mode": "fetch",
+      "license": "4TU General Terms of Use",
+      "source": "https://doi.org/10.4121/uuid:aa01a720-4616-43e9-af67-370942019f48",
+      "url": "https://data.4tu.nl/file/0a003285-69d0-4957-9d9f-70f0820066d8/03151c2b-7fd9-4740-97e6-5aa53be7b5d0",
+      "file": "DATA.zip",
+      "md5": "58dd5dbd4ca4a05dc39d7598b8638a09",
+      "bytes": 110263594,
+      "extract": false,
+      "use": [
+        "OC-M7 quando cambia il processo: scripts/change_reference.py known"
+      ]
+    },
+    {
       "id": "pdc2016",
       "title": "Process Discovery Contest 2016",
       "mode": "fetch",

@@ -11,9 +11,29 @@ Funzioni pure: il log in ingresso non cambia.
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from typing import Literal
 
 from backend.eventlog.model import CanonicalEvent, EventLog
+
+#: Il passo di una serie nel tempo.
+Step = Literal["day", "week", "month"]
+_DAYS, _WEEKS = 31, 366
+
+
+def step_of(period: tuple[datetime, datetime]) -> Step:
+    """Giorni fino a un mese di log, settimane fino a un anno, poi mesi."""
+    days = (period[1] - period[0]).days
+    return "day" if days <= _DAYS else "week" if days <= _WEEKS else "month"
+
+
+def floor(day: date, step: Step) -> date:
+    """Il primo giorno della settimana o del mese."""
+    return day if step == "day" else day - timedelta(days=day.weekday()) if step == "week" else day.replace(day=1)
+
+
+def following(day: date, step: Step) -> date:
+    return (day.replace(day=1) + timedelta(days=32)).replace(day=1) if step == "month" else day + timedelta(days=7 if step == "week" else 1)
 
 
 def case_start(events: list[CanonicalEvent]) -> datetime:

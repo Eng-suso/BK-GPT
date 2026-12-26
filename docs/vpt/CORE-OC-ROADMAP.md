@@ -26,7 +26,7 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | costruita; restano la misura con il modello vero (limite di spesa OpenAI) e la prova con un consulente |
 | **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | fatta 2026-12-25 |
 | **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | fatta 2026-12-25 |
-| **OC-M7** Tempi a oggetti, cambiamenti nel tempo | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma. Più i criteri 7.a–7.c | Order Management, Camunda | in corso: tempi (1–10) fatti 2026-12-26, restano 7.a–7.c |
+| **OC-M7** Tempi a oggetti, cambiamenti nel tempo | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma. Più i criteri 7.a–7.c | Order Management, Camunda | fatto 2026-12-26: tempi (1–10), poi cambiamenti, periodi ed esecutori (11–16, 7.a–7.c) |
 | **OC-M8** Anomalie e cause possibili | associazione separata da causa; tasso di falsi allarmi misurato | dati con anomalie note | da fare |
 | **OC-M9** Simulazione a oggetti | confronto fra Prosimos e SimOC; il motore cambia solo con prove | Order Management | da fare |
 | **OC-M10** Previsioni (riprende CORE-M9) | dati senza fughe, addestramento, validazione e prova separati; MAE, RMSE, F1, PR-AUC, calibrazione, tempo. Più i criteri 10.a–10.c | BPI 2027 parte senza fughe | da fare |
@@ -209,6 +209,24 @@ poi i cambiamenti nel tempo (7.a–7.c, sopra).
    le definizioni coincidono; con il caso come oggetto, stessi numeri del motore dei KPI. 10 motori con le stesse risposte sulle baseline.
 9. **Schermata**: il consulente sceglie oggetti, attività conclusive, limiti e orario; da ogni numero in ritardo apre gli oggetti e i loro eventi.
 10. **Tempo**: tutto il report sul log più grande che si carica (150.283 eventi) entro 60 s a file chiuso.
+
+### Seconda parte: cambiamenti nel tempo
+
+Scritti prima di costruire il modulo, dopo una prova di fattibilità fuori dal prodotto. Log con cambiamento noto: i 72 di Maaradji e altri
+([4TU](https://doi.org/10.4121/uuid:aa01a720-4616-43e9-af67-370942019f48), nove cambiamenti ciascuno, usati nell'articolo
+[2005.04016](https://arxiv.org/abs/2005.04016)) e log generati con un cambiamento solo.
+
+11. **Quando è cambiato (7.a)**: F-score medio di almeno 0,90 sui 72 log. Un cambiamento è trovato se cade entro il 2,5% dei casi del log da quello vero,
+    un quarto della distanza fra due cambiamenti.
+12. **Falsi allarmi (7.a)**: al massimo il 5% di almeno 200 log che non cambiano, compresi quelli con giorni pieni e giorni vuoti, volumi che
+    crescono e casi ancora aperti alla fine. Lo stesso sui log veri con i casi rimessi in ordine casuale.
+13. **Che cosa è cambiato (7.a)**: su log con un cambiamento solo e noto (attività, passaggio, tempo, oggetti collegati), la prima differenza elencata è
+    quella in almeno il 95% dei casi in cui il cambiamento è trovato.
+14. **Due periodi (7.b)**: scelti dal consulente, o prima e dopo un cambiamento trovato. Ogni differenza ha il suo margine ed è detta sostenuta dai dati
+    oppure compatibile con il caso. Fra due periodi uguali, al massimo il 5% dei confronti ne dichiara una sostenuta. Stessi numeri di un'altra versione.
+15. **Chi esegue (7.c)**: persona, bot, AI o non determinato. Il tipo viene da una colonna del file o dal consulente; un nome che lo suggerisce è una
+    proposta da confermare. Ogni evento sta in un tipo solo e i totali tornano con quelli del log; volumi, tempi e passaggi di mano uguali a un conto in SQL.
+16. **Schermata e tempo**: dal cambiamento agli oggetti che lo mostrano. Tutto il report su 150.283 eventi entro 60 s a file chiuso.
 
 ## Riferimenti
 

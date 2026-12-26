@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { fetchCase, fetchCompliance, fetchDeclaredRules, fetchRuleCases, fetchRuleWords, interpretRule, saveRules, type RuleOutcome, type RulesInput } from "./rulesApi";
+import { fetchCase, fetchCompliance, fetchDeclaredRules, fetchRuleCases, fetchRuleWords, interpretRule, saveRules, type Compliance, type RuleOutcome, type RulesInput } from "./rulesApi";
 
 const FRESH = 5 * 60_000;
 export const CASES_PER_PAGE = 20;
@@ -54,6 +54,11 @@ export function useDeclaredRules(log: LogRef) {
 
 export function useInterpretRule(eventLogId: string) {
   return useMutation({ mutationFn: (sentence: string) => interpretRule(eventLogId, sentence) });
+}
+
+/** Tutto com'è salvato: chi cambia una scelta sola rimanda il resto uguale. */
+export function unchanged(saved: Compliance): RulesInput {
+  return { revision: saved.revision, closedBy: null, endings: null, rules: saved.rules.map(({ id, text, rule, sources }) => ({ id, text, rule, sources })) };
 }
 
 /** Finisce quando il controllo e' rifatto: a schermo non restano numeri di prima accanto a regole nuove. */

@@ -33,6 +33,7 @@ host `zenodo.org` e `data.4tu.nl` (ambiente **BK-GPT**); GitHub passa dal proxy 
 | `camargo-2022-reproducibility` | cache, 282,8 MB | CC BY 4.0 | log completi e divisi, modelli, risultati di Camargo et al.: validazione predittiva (H1) |
 | `bpic2012` | cache, 3,3 MB | 4TU General Terms of Use | prestiti, circa 13.087 casi e 262.200 eventi: benchmark A → B (SIM-36) |
 | `bpic2013-incidents` | cache, 1,3 MB | 4TU General Terms of Use | incidenti Volvo IT: benchmark A → B |
+| `drift-maaradji` | cache, 110,3 MB | 4TU General Terms of Use | 72 log di prestiti con nove cambiamenti noti ciascuno: `scripts/change_reference.py known` (OC-M7) |
 | `pdc2016`, `pdc2017`, `pdc2019`, `pdc2020`, `pdc2021`, `pdc2022` | cache | CC0 1.0 | Process Discovery Contest, edizioni di sviluppo, `scripts/benchmark_pdc.py`. 2023 e 2024 sono tenute da parte e non stanno nel catalogo |
 | `pdc2025` | cache, 5 archivi, 18,9 MB | CC0 1.0 | Process Discovery Contest 2025: discovery e aderenza di DeliR contro i risultati ufficiali, `scripts/benchmark_pdc.py` |
 | `prosimos` | cache (git) | **nessuna licenza** nel repo upstream | test e scenari del motore, `input_output_files.zip` degli esperimenti BPM 2022: compatibilità dell'integrazione |

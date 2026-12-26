@@ -580,8 +580,8 @@ piccolo qui dice che DeliR ritrova meccanismi noti, non che il mondo reale li se
 
 **Motore congelato il 2026-12-26**, prima di aprire il 2023. Non è stato aperto, e il 2024 resta sigillato.
 
-- Commit `375d764b`. Impronta SHA-256 dei 43 moduli da cui dipende il disegno e il verdetto (`adaptive`, `habits`, `alignment`, `split`, `paths` e i moduli di
-  `backend/eventlog` che importano, in ordine di nome e uno di seguito all'altro): `92be06b6735be16359db67ef6b85af52cf720ab96c17e7dc391cb15c7ddf42b9`.
+- Commit `375d764b`. Impronta SHA-256 dei 20 moduli del motore (`adaptive`, `habits`, `alignment` e i moduli di `backend/eventlog` che importano, in
+  ordine di nome e uno di seguito all'altro): `c3cedbe0b64093f253443d891beb82ac766ab7d64eecadb5c55e0d419e3eb19f`.
   Se cambia, il congelamento decade e si rifà.
 - Attesi sul 2023, dalle edizioni di sviluppo intere: F fra 97 e 99,5; media delle sette edizioni 98,3. Sotto 97 il motore non generalizza, e si scrive.
 - Dopo l'ultima misura intera sono cambiate due cose che i 1.470 log non toccano: i processi con una sola attività e i casi oltre 10.000 passi. Lì il
