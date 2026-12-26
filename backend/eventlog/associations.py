@@ -100,8 +100,6 @@ class Associations:
     object_type: str
     choices: tuple[str, ...]
     outcome: Outcome
-    #: Le attivita' che si possono scegliere come esito.
-    steps: tuple[str, ...]
     #: Oggetti giudicati, quelli con l'esito, e quelli di cui non si puo' ancora dire.
     objects: int
     with_outcome: int
@@ -134,7 +132,7 @@ def associations(
         own = outcome.activity if outcome.kind == "activity" else None
         factors = _factors(view, others, objects, own)
         prepared.answers[key] = Associations(
-            object_type=name, choices=tuple(object_names(prepared)), outcome=outcome, steps=view.steps, objects=len(objects), with_outcome=int(happened.sum()),
+            object_type=name, choices=tuple(object_names(prepared)), outcome=outcome, objects=len(objects), with_outcome=int(happened.sum()),
             unknown=len(view.cases) - len(objects), looked_at=len(factors), found=_weigh(factors, objects, happened, when),
         )
     return prepared.answers[key]
@@ -178,8 +176,8 @@ def _slow(view: Checker) -> float:
     if not lasting:
         raise UnknownChoice("Nessun oggetto risulta concluso: scegli l'attività conclusiva.")
     usual = float(np.quantile(lasting, 0.75))
-    # Un limite che si legge: giorni interi, o centesimi di giorno se il processo e' breve.
-    return max(1.0, round(usual / _DAY) * _DAY if usual >= 2 * _DAY else round(usual / _DAY, 2) * _DAY)
+    # Un limite che si legge: giorni interi, o tre cifre se il processo e' breve.
+    return max(1.0, round(usual / _DAY) * _DAY if usual >= 2 * _DAY else float(f"{usual / _DAY:.3g}") * _DAY)
 
 
 def _closed(view: Checker, one: str) -> float | None:

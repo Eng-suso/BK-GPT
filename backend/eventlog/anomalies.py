@@ -83,6 +83,7 @@ class Anomalies:
     objects: int
     concluded: int
     closed_by: tuple[str, ...]
+    steps: tuple[str, ...]
     found: tuple[Anomaly, ...]
 
 
@@ -103,7 +104,7 @@ def anomalies(prepared: Prepared, *, object_type: str | None = None, closed_by: 
         others = {kind: other for kind in object_names(prepared) if kind != name and (other := views.of(kind)) is not None}
         prepared.answers[key] = Anomalies(
             object_type=name, choices=tuple(object_names(prepared)), objects=len(view.cases), concluded=len(view.concluded),
-            closed_by=view.closed_by, found=_find(view, others),
+            closed_by=view.closed_by, steps=view.steps, found=_find(view, others),
         )
     return prepared.answers[key]
 

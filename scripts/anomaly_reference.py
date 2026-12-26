@@ -10,6 +10,10 @@ accompagnano soltanto (``causes``):
     .venv/bin/python -m scripts.anomaly_reference nothing [--write]
     .venv/bin/python -m scripts.anomaly_reference causes [--write]
 
+I numeri di ogni associazione rifatti in SQL, dal file originale (BPI 2017) e da 60 log generati:
+
+    .venv/bin/python -m scripts.anomaly_reference counts [--write]
+
 Le soglie si scelgono con ``--first 0``; il risultato scritto viene da semi mai guardati prima.
 Risultati in ``docs/vpt/bench-oc/anomalies.json``: solo conteggi.
 """
@@ -21,6 +25,8 @@ import gzip
 import json
 import os
 import random
+import re
+import sqlite3
 import sys
 import time
 from collections import Counter
@@ -41,6 +47,7 @@ from backend.eventlog.associations import Outcome, associations  # noqa: E402
 from backend.eventlog.formats import TimestampFormat  # noqa: E402
 from backend.eventlog.linked import ACTIVITY, TIMESTAMP  # noqa: E402
 from backend.eventlog.mapping import ColumnMapping, apply_mapping  # noqa: E402
+from backend.eventlog.object_rules import Views  # noqa: E402
 from backend.eventlog.readers import read_table  # noqa: E402
 from backend.eventlog.workbench import Prepared  # noqa: E402
 from scripts.change_reference import PERFORMANCE, arrivals, every  # noqa: E402
@@ -451,7 +458,86 @@ def causes() -> dict[str, Any]:
     }
 
 
-MODES: dict[str, Callable[[], dict[str, Any]]] = {"real": real, "planted": planted, "clean": clean, "nothing": nothing, "causes": causes}
+# --------------------------------------------------------------------------- #
+# Gli stessi numeri in SQL
+# --------------------------------------------------------------------------- #
+
+JUDGED = """
+CREATE TABLE judged AS
+SELECT object, CASE WHEN closed IS NULL THEN 1 ELSE closed > begin + :limit END AS late FROM (
+  SELECT object, MIN(end) AS begin, MIN(CASE WHEN activity = :closing THEN end END) AS closed FROM told GROUP BY object
+) WHERE object NOT IN (SELECT object FROM cut) AND (closed IS NOT NULL OR begin + :limit < :over)
+"""
+HAVING = """
+SELECT kind, name, value, COUNT(*), SUM(late) FROM (
+  SELECT DISTINCT 'activity' AS kind, activity AS name, '' AS value, object FROM told
+  UNION ALL SELECT 'repeat', activity, '', object FROM told GROUP BY activity, object HAVING COUNT(*) > 1
+  UNION ALL SELECT DISTINCT 'performer', who, '', object FROM told
+  UNION ALL SELECT DISTINCT 'value', name, value, object FROM trait
+) JOIN judged USING (object) GROUP BY kind, name, value
+"""
+
+
+def counts_again(base: sqlite3.Connection, prepared: Prepared, seconds: float, closing: str) -> tuple[int, int]:
+    """Quanti numeri si confrontano e quanti sono diversi. Quali oggetti sono tagliati all'inizio lo dice DeliR."""
+    view = Views(prepared, (closing,), {}).of(prepared.mapped()[1].case_type())
+    assert view is not None and view.log_end is not None
+    base.execute("CREATE TABLE cut (object TEXT)")
+    base.executemany("INSERT INTO cut VALUES (?)", [(one,) for one in view.cut_at_start])
+    base.execute(JUDGED.replace(":limit", str(seconds)).replace(":over", str(view.log_end.timestamp())), {"closing": closing})
+    theirs = {tuple(row[:3]): (row[3], row[4]) for row in base.execute(HAVING)}
+    whole = base.execute("SELECT COUNT(*), SUM(late) FROM judged").fetchone()
+    found = associations(prepared, outcome=Outcome("duration", seconds=seconds), closed_by=(closing,))
+    pairs = [((found.objects, found.with_outcome), tuple(whole))]
+    traits = {name for (name,) in base.execute("SELECT DISTINCT name FROM trait")}
+    for one in found.found:
+        for factor in (one.factor, *one.same):
+            if factor.kind in ("activity", "repeat", "performer") or factor.kind == "value" and factor.name in traits:
+                there = theirs.get((factor.kind, factor.name, factor.value), (0, 0))
+                pairs.append(((one.having, one.having_outcome, one.others, one.others_outcome), (*there, whole[0] - there[0], whole[1] - there[1])))
+                gap = there[1] / max(1, there[0]) - (whole[1] - there[1]) / max(1, whole[0] - there[0])
+                pairs.append(((round(one.difference, 9),), (round(gap, 9),)))
+    return sum(len(mine) for mine, _ in pairs), sum(left != right for mine, other in pairs for left, right in zip(mine, other, strict=True))
+
+
+def one_counted(seed: int) -> tuple[int, int]:
+    prepared = orders(seed, ("column", "activity", None)[seed % 3])
+    header, base = prepared.table.header, sqlite3.connect(":memory:")
+    base.executescript("CREATE TABLE told (object TEXT, activity TEXT, end REAL, who TEXT); CREATE TABLE trait (object TEXT, name TEXT, value TEXT)")
+    rows = [dict(zip(header, row, strict=True)) for row in prepared.table.rows]
+    base.executemany("INSERT INTO told VALUES (?, ?, ?, ?)", [
+        (row["caso"], row["attività"], datetime.fromisoformat(row["fine"]).replace(tzinfo=UTC).timestamp(), row["persona"]) for row in rows
+    ])
+    base.executemany("INSERT INTO trait VALUES (?, ?, ?)", {
+        (row["caso"], name, row[name]) for row in rows for name in ("fornitore", "magazzino", "canale", "priorità", "paese", "linea")
+    })
+    return counts_again(base, prepared, LIMIT, "Consegna")
+
+
+def counts() -> dict[str, Any]:
+    from scripts.change_reference import _by_xes
+
+    item = next(one for one in json.loads(PERFORMANCE.read_text(encoding="utf-8"))["logs"] if one["name"] == "bpic2017")
+    path = dataset_path(load_manifest()[item["dataset"]]) / item["file"]
+    base = sqlite3.connect(":memory:")
+    base.executescript("CREATE TABLE event (id INTEGER PRIMARY KEY, activity TEXT, end REAL); CREATE TABLE touch (event INT, object TEXT); CREATE TABLE done (event INT, value TEXT);")
+    _by_xes(base, path)
+    base.executescript("""CREATE TABLE told AS SELECT touch.object, event.activity, event.end, done.value AS who FROM event
+      JOIN touch ON touch.event = event.id LEFT JOIN done ON done.event = event.id; CREATE TABLE trait (object TEXT, name TEXT, value TEXT);""")
+    content = gzip.decompress(path.read_bytes())
+    for part in content.split(b"<trace>")[1:]:
+        told = {key.decode(): value.decode() for key, value in re.findall(rb'key="([^"]*)" value="([^"]*)"', part[:part.index(b"<event>")])}
+        base.executemany("INSERT INTO trait VALUES (?, ?, ?)", [(told["concept:name"], f"case:{name}", told[name]) for name in ("LoanGoal", "ApplicationType") if name in told])
+    table = read_table(path.name.removesuffix(".gz"), content)
+    mapping = ColumnMapping.model_validate(item["mapping"])
+    numbers, different = counts_again(base, Prepared(table, mapping, *apply_mapping(table, mapping)), 30 * _DAY, "O_Accepted")
+    made = every(one_counted, list(range(FIRST, FIRST + 60)))
+    return {
+        "bpic2017": {"numbers": numbers, "different": different}, "generated": {"logs": len(made), "numbers": sum(one for one, _ in made), "different": sum(two for _, two in made)},
+    }
+
+
+MODES: dict[str, Callable[[], dict[str, Any]]] = {"counts": counts, "real": real, "planted": planted, "clean": clean, "nothing": nothing, "causes": causes}
 
 
 def main() -> None:

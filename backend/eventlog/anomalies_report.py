@@ -31,7 +31,7 @@ def anomalies(event_log_id: str, *, object_type: str | None, kind: ReasonKind | 
     chosen = [one for one in report.found if kind is None or any(reason.kind == kind for reason in one.reasons)]
     return EventLogAnomaliesResponse(
         object_type=report.object_type, choices=list(report.choices), objects=report.objects, concluded=report.concluded,
-        closed_by=list(report.closed_by), flagged=len(report.found), kinds=[ReasonCount(kind=name, objects=counts[name]) for name in ORDER if counts[name]],
+        closed_by=list(report.closed_by), steps=list(report.steps), flagged=len(report.found), kinds=[ReasonCount(kind=name, objects=counts[name]) for name in ORDER if counts[name]],
         total=len(chosen), found=[AnomalyResponse.model_validate(one) for one in chosen[offset:offset + limit]],
     )
 

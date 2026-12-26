@@ -42,6 +42,7 @@ class EventLogAnomaliesResponse(BaseModel):
     objects: int
     concluded: int
     closed_by: list[str]
+    steps: list[str]
     # Oggetti segnalati in tutto, e quanti hanno ogni motivo: uno puo' averne piu' d'uno.
     flagged: int
     kinds: list[ReasonCount]
@@ -82,7 +83,6 @@ class EventLogAssociationsResponse(_Read):
     object_type: str
     choices: list[str]
     outcome: OutcomeResponse
-    steps: list[str]
     objects: int
     with_outcome: int
     unknown: int

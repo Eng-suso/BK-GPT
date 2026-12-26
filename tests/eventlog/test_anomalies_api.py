@@ -50,7 +50,7 @@ def test_the_unusual_object_and_its_reason(client):
     [one] = body["found"]
     reason = one["reasons"][0]
     assert (one["object"], reason["kind"], reason["name"], reason["seen"], reason["among"]) == ("P100", "missing", "Controlla", 1, 300)
-    assert body["kinds"] == [{"kind": "missing", "objects": 1}]
+    assert "Chiudi" in body["steps"] and body["kinds"] == [{"kind": "missing", "objects": 1}]
     assert _get(client, headers, log_id, "anomalies", kind="repeat").json()["total"] == 0
     assert _get(client, headers, log_id, "anomalies", offset=1).json()["found"] == []
 
@@ -59,7 +59,7 @@ def test_what_goes_with_being_slow(client):
     headers = _tenant()
     process_id, log_id = _mapped(client, headers)
     body = _get(client, headers, log_id, "associations").json()
-    assert body["outcome"]["seconds"] > 0 and body["choices"] == ["pratica"] and "Chiudi" in body["steps"]
+    assert body["outcome"]["seconds"] > 0 and body["choices"] == ["pratica"]
     chosen = _get(client, headers, log_id, "associations", days=1).json()
     [cause] = chosen["found"]
     assert (cause["factor"]["name"], cause["factor"]["value"], cause["role"]) == ("origine", "estero", "possible")
