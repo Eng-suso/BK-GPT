@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -171,8 +171,8 @@ def read_branchings(plan: ProcessUnderstanding, source_text: str, judge: Branchi
     for source, point in points.items():
         reading = readings.get(source)
         allowed = {option.meaning for option in point.asked.options}
-        if reading and reading.dividing and reading.dividing in allowed and sources.locate(reading.quote):
-            settled = settle_branching(out, point.asked.about[0], reading.dividing, quote=reading.quote)
+        if reading and reading.dividing and reading.dividing in allowed and reading.quotes and all(map(sources.locate, reading.quotes)):
+            settled = settle_branching(out, point.asked.about[0], reading.dividing, quotes=reading.quotes)
             if settled is not None:
                 out = settled
                 continue
@@ -242,13 +242,13 @@ def settled_by_consultant(plan: ProcessUnderstanding) -> set[str]:
     return {one.id for one in plan.decisions if any(_is_own(one.id, source) for source in plan.told_ways)}
 
 
-def settle_branching(plan: ProcessUnderstanding, about: str, dividing: str, *, quote: str = "") -> ProcessUnderstanding | None:
+def settle_branching(plan: ProcessUnderstanding, about: str, dividing: str, *, quotes: Sequence[str] = ()) -> ProcessUnderstanding | None:
     """Il piano con le strade dopo quel passaggio divise cosi', anche se una risposta di prima diceva altro.
 
     Args:
         about: Il nome del passaggio.
         dividing: Il significato di una delle risposte possibili (`Dividing`).
-        quote: Le parole della fonte che lo dice. Vuoto quando l'ha detto il consulente.
+        quotes: Le frasi della fonte che lo dicono. Nessuna quando l'ha detto il consulente.
 
     Returns:
         Il piano nuovo, o ``None`` se il passaggio non c'e', la risposta li' non vale, o il piano dice gia' cosi'.
@@ -268,7 +268,7 @@ def settle_branching(plan: ProcessUnderstanding, about: str, dividing: str, *, q
         ways = tuple(way for way in one.ways if way in one.first or way in ends)
     unsaid = set(one.ways) - set(ways)
     gone = [event for event in data["events"] if event["id"] in unsaid & ends]
-    if not quote:
+    if not quotes:
         data.setdefault("told_ways", {})[source] = {
             "edges": [dict(edge) for edge in _sequence_edges(data) if edge["source_id"] == source], "events": gone,
         }
@@ -277,10 +277,10 @@ def settle_branching(plan: ProcessUnderstanding, about: str, dividing: str, *, q
         if edge["kind"] != "sequence" or edge["source_id"] != source or edge["target_id"] not in unsaid
     ]
     _divide(data, one, ways, dividing, labels)
-    if quote:
+    if quotes:
         for decision in data["decisions"]:
             if _is_own(decision["id"], source):
-                decision["source_evidence"] = list(dict.fromkeys([*(decision.get("source_evidence") or []), quote]))
+                decision["source_evidence"] = list(dict.fromkeys([*(decision.get("source_evidence") or []), *quotes]))
     data = _without_unreached(data, unsaid & ends, ways[0])
     if _shape(data) == before:
         return None

@@ -27,7 +27,7 @@ class BranchingReading(BaseModel):
 
     point: str = Field(description="L'id del punto.")
     dividing: Dividing | None = Field(default=None, description="Come si dividono le strade, solo se una fonte lo dice. Altrimenti null.")
-    quote: str = Field(default="", description="Le parole esatte della fonte che lo dicono. Vuoto se dividing e' null.")
+    quotes: list[str] = Field(default_factory=list, description="Le frasi della fonte che lo dicono, parola per parola. Vuoto se dividing e' null.")
     question: str = Field(default="", description="La domanda per il consulente, se dividing e' null.")
     grounded_in: str = Field(default="", description="Che cosa dicono le fonti e che cosa manca, nominando chi l'ha detto.")
     options: list[BranchingOption] = Field(default_factory=list)
@@ -64,17 +64,33 @@ rileggi le fonti.
 Le possibilita' sono:
 {_MEANINGS}
 
-- Se una fonte lo dice, scrivi dividing e copia in quote le sue parole esatte. Una
-  condizione ("se manca il materiale", "sopra soglia") e' una prova di scelta; due
-  attivita' nominate una dopo l'altra non provano niente.
-- Se le fonti non lo dicono o si contraddicono, lascia dividing null e scrivi una
-  domanda sola. Nel dubbio si chiede: non tirare a indovinare.
-- La domanda e' breve, in italiano, e nomina il punto e le strade con le parole di
-  quel lavoro. La legge chi non conosce i diagrammi: mai gateway, ramo, parallelo,
-  esclusivo, token.
-- options: una per ogni possibilita' in ammesse, con parole di questo processo e non
-  formule generiche.
-- grounded_in nomina chi ha detto che cosa e quale pezzo manca.
+Prima cerca la risposta nelle fonti. Vale cio' che le parole dicono, anche senza la
+parola "scelta" o "insieme":
+- "se manca", "quando serve", "sopra una certa cifra": quella strada si segue solo in
+  quel caso. Se l'altra si fa comunque e' some, se la sostituisce e' one_only.
+- "puo'", "volendo", "may", "can": e' facoltativo. Se l'alternativa e' una fine
+  (e_una_fine), e' one_only: chi non lo fa ha finito.
+- "intanto", "nel frattempo", "nello stesso momento": together.
+- Una strada con e_una_fine spesso e' solo il punto in cui una persona smette di
+  raccontare ("poi non e' piu' in mano mia"). Se un'altra fonte racconta che il lavoro
+  prosegue sempre, e' always.
+- Due attivita' nominate una dopo l'altra, o da due persone diverse, non provano niente.
+Scrivi dividing e metti in quotes le frasi che lo dicono, ognuna copiata parola per
+parola e in un elemento suo. Senza una frase cosi', dividing e' null: non indovinare.
+
+Se le fonti non lo dicono o si contraddicono, scrivi una domanda per chi fa quel
+lavoro, come la faresti a voce:
+- al massimo 20 parole, in italiano. Usa verbi e parole naturali, non ricopiare i nomi
+  dei passaggi e non metterli fra virgolette.
+- Mai parlare del diagramma o del piano: niente strade, percorso, attivita', gateway,
+  parallelo, "avvengono entrambi".
+- options: una per ogni possibilita' in ammesse, al massimo 10 parole, ognuna una
+  risposta completa e diversa dalle altre.
+- grounded_in: al massimo due frasi. Chi ha detto che cosa, e che cosa resta da sapere.
+Esempio. Punto: "Ricevere la merce", strade "Controllare le quantita'" e "Avvisare chi
+ha ordinato". Domanda: "Quando arriva la merce, avvisate subito chi l'ha ordinata o
+solo dopo averla controllata?" Risposte: "O si controlla o si avvisa, mai tutt'e due",
+"Si avvisa mentre si controlla", "Si controlla sempre, si avvisa solo se serve".
 """.strip()
 
 ANSWER_PROMPT = f"""

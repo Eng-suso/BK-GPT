@@ -231,7 +231,7 @@ def _in_words(**changes) -> dict:
 
 
 def test_what_a_source_says_is_drawn_and_not_asked():
-    judge, _ = _judge({"dividing": "together", "quote": "avvisiamo il reparto e intanto aspettiamo la conferma"})
+    judge, _ = _judge({"dividing": "together", "quotes": ["avvisiamo il reparto e intanto aspettiamo la conferma"]})
     read = read_branchings(_plan(TWO_WAYS), SOURCE, judge)
     assert read.unknowns == []
     assert read.decisions[0].gateway_type == "parallel"
@@ -242,8 +242,9 @@ def test_what_a_source_says_is_drawn_and_not_asked():
     assert (split.status, split.consultant_decision) == ("verified", None)
 
 
-def test_a_quote_nobody_said_proves_nothing():
-    judge, _ = _judge({"dividing": "together", "quote": "si fanno sempre tutte e due insieme"})
+@pytest.mark.parametrize("quotes", [[], ["si fanno sempre tutte e due insieme"], ["intanto aspettiamo la conferma", "si fanno sempre tutte e due"]])
+def test_a_quote_nobody_said_proves_nothing(quotes):
+    judge, _ = _judge({"dividing": "together", "quotes": quotes})
     read = read_branchings(_plan(TWO_WAYS), SOURCE, judge)
     assert read.decisions == []
     assert [one.question for one in read.unknowns] == [ASKED]
