@@ -1,0 +1,66 @@
+{
+  "nothing": {
+    "logs": 240,
+    "with_false": 8
+  },
+  "causes": {
+    "column": {
+      "logs": 120,
+      "kept": 120,
+      "friend": {
+        "explained": 118,
+        "not_associated": 2
+      },
+      "by_the_cause": 118,
+      "after": 120,
+      "others": {
+        "after": 36,
+        "explained": 6,
+        "possible": 1
+      }
+    },
+    "activity": {
+      "logs": 120,
+      "kept": 120,
+      "friend": {
+        "explained": 120
+      },
+      "by_the_cause": 120,
+      "after": 120,
+      "others": {
+        "possible": 2,
+        "after": 475,
+        "through": 3
+      }
+    }
+  },
+  "clean": {
+    "logs": 200,
+    "objects": 233520,
+    "flagged": 272,
+    "share": 0.0012,
+    "worst": 0.0064,
+    "why": {
+      "wait": 272
+    }
+  },
+  "planted": {
+    "logs": 120,
+    "f": 0.966,
+    "named": 0.987,
+    "recall": {
+      "foreign": 0.723,
+      "many_linked": 1.0,
+      "moved": 0.996,
+      "repeated": 0.993,
+      "skipped": 0.99,
+      "slow": 0.911,
+      "wrong_performer": 0.998
+    },
+    "false": {
+      "wait": 111
+    },
+    "objects": 142117,
+    "slowest": 1.0
+  }
+}

@@ -3,6 +3,12 @@
     .venv/bin/python -m scripts.anomaly_reference planted [--write]
     .venv/bin/python -m scripts.anomaly_reference clean [--write]
 
+Che cosa si accompagna a un esito, su log in cui non dipende da nulla (``nothing``) o da una cosa sola, con altre che la
+accompagnano soltanto (``causes``):
+
+    .venv/bin/python -m scripts.anomaly_reference nothing [--write]
+    .venv/bin/python -m scripts.anomaly_reference causes [--write]
+
 Risultati in ``docs/vpt/bench-oc/anomalies.json``: solo conteggi.
 """
 
@@ -27,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from backend.eventlog.anomalies import Anomalies, anomalies  # noqa: E402
+from backend.eventlog.associations import Outcome, associations  # noqa: E402
 from backend.eventlog.formats import TimestampFormat  # noqa: E402
 from backend.eventlog.linked import ACTIVITY, TIMESTAMP  # noqa: E402
 from backend.eventlog.mapping import ColumnMapping, apply_mapping  # noqa: E402
@@ -235,7 +242,90 @@ def clean() -> dict[str, Any]:
     }
 
 
-MODES: dict[str, Callable[[], dict[str, Any]]] = {"planted": planted, "clean": clean}
+# --------------------------------------------------------------------------- #
+# Esiti che non dipendono da nulla, o da una cosa sola
+# --------------------------------------------------------------------------- #
+
+LIMIT = 10 * _DAY
+
+
+def orders(seed: int, cause: str | None) -> Prepared:
+    """Ordini con otto colonne, quattro attivita' facoltative e sei persone. La causa vera aggiunge giorni prima del limite.
+
+    ``column``: la causa e' «Fornitore = estero», e «Magazzino = nord» la accompagna soltanto. ``activity``: la causa e'
+    l'attivita' «Verifica», e «Avviso», che la segue, la accompagna soltanto. In tutti e due «Reclamo» arriva dopo il limite.
+    Senza causa non c'e' nemmeno il reclamo: chi lo gestisce sarebbe associato davvero al ritardo.
+    """
+    draw = random.Random(seed)
+    count = draw.choice((600, 1000, 1600))
+    follows, delay = draw.uniform(0.6, 0.85), draw.uniform(5, 9)
+    lines = ["caso;attività;fine;persona;fornitore;magazzino;canale;priorità;paese;linea;importo;peso"]
+    for number, start in enumerate(arrivals(draw, count, 200)):
+        foreign = draw.random() < 0.3
+        north = draw.random() < (follows if foreign else 1 - follows) if cause == "column" else draw.random() < 0.4
+        checked = draw.random() < 0.3
+        warned = draw.random() < (follows if checked else 1 - follows) if cause == "activity" else draw.random() < 0.3
+        rest = [draw.choice(values) for values in (("web", "negozio", "telefono"), ("alta", "bassa"), ("IT", "FR", "DE", "ES", "PT"), ("A", "B", "C", "D"))]
+        described = ";".join(["estero" if foreign else "locale", "nord" if north else "sud", *rest, f"{draw.lognormvariate(6, 1):.2f}", f"{draw.uniform(1, 90):.1f}"])
+        steps = [("Ordina", 0.0), ("Verifica", 0.5) if checked else None, ("Avviso", 0.5) if warned else None, ("Prepara", 1.0)]
+        steps += [(name, 0.4) if draw.random() < 0.4 else None for name in ("Foto", "Etichetta")]
+        slow = cause == "column" and foreign or cause == "activity" and checked
+        days, late = 0.0, draw.lognormvariate(1.7, 0.5) + (delay if slow else 0.0)
+        told = []
+        for step in steps:
+            if step is not None:
+                days += step[1] * draw.random()
+                told.append((step[0], days))
+        told.append(("Consegna", days + late))
+        if cause and days + late > LIMIT / _DAY and draw.random() < 0.6:
+            told.append(("Reclamo", LIMIT / _DAY + 0.1 + draw.random()))
+        for name, at in sorted(told, key=lambda one: one[1]):
+            lines.append(f"c{number:05d};{name};{datetime.fromtimestamp(start + at * _DAY, UTC):%Y-%m-%d %H:%M:%S};p{draw.randrange(6)};{described}")
+    table = read_table("log.csv", "\n".join(lines).encode())
+    mapping = ColumnMapping.model_validate({
+        "case_id": ["caso"], "activity": ["attività"], "end": "fine", "resource": "persona", "timestamps": {"timezone": "UTC"},
+    })
+    return Prepared(table, mapping, *apply_mapping(table, mapping))
+
+
+#: La causa vera e quella che la accompagna soltanto.
+TRUE = {"column": (("value", "fornitore", "estero"), ("value", "magazzino", "nord")), "activity": (("activity", "Verifica", ""), ("activity", "Avviso", ""))}
+
+
+def one_outcome(job: tuple[int, str | None]) -> dict[str, Any]:
+    seed, cause = job
+    found = associations(orders(seed, cause), outcome=Outcome("duration", seconds=LIMIT), closed_by=("Consegna",))
+    roles = {(one.factor.kind, one.factor.name, one.factor.value): one for one in found.found}
+    complaint = roles.pop(("activity", "Reclamo", ""), None)
+    result: dict[str, Any] = {"cause": cause, "after": complaint is not None and complaint.role == "after", "declared": len(roles)}
+    if cause is not None:
+        cause_key, friend_key = TRUE[cause]
+        true, friend = roles.pop(cause_key, None), roles.pop(friend_key, None)
+        result |= {
+            "kept": true is not None and true.role == "possible", "friend": friend.role if friend else "not_associated",
+            "by": bool(friend and friend.other and (friend.other.kind, friend.other.name, friend.other.value) == cause_key),
+            "others": Counter(one.role for one in roles.values()),
+        }
+    return result
+
+
+def nothing() -> dict[str, Any]:
+    rows = every(one_outcome, [(seed, None) for seed in range(240)])
+    return {"logs": len(rows), "with_false": sum(row["declared"] > 0 for row in rows)}
+
+
+def causes() -> dict[str, Any]:
+    rows = every(one_outcome, [(seed, cause) for cause in TRUE for seed in range(120)])
+    return {
+        cause: {
+            "logs": len(mine), "kept": sum(row["kept"] for row in mine), "friend": dict(Counter(row["friend"] for row in mine)),
+            "by_the_cause": sum(row["by"] for row in mine), "after": sum(row["after"] for row in mine), "others": dict(sum((row["others"] for row in mine), Counter())),
+        }
+        for cause in TRUE for mine in [[row for row in rows if row["cause"] == cause]]
+    }
+
+
+MODES: dict[str, Callable[[], dict[str, Any]]] = {"planted": planted, "clean": clean, "nothing": nothing, "causes": causes}
 
 
 def main() -> None:

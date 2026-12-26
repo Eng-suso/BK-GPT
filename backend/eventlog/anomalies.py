@@ -112,6 +112,11 @@ def rare(count: np.ndarray | float, among: np.ndarray | float, share: float = RA
     return upper < share
 
 
+def _where(chosen: np.ndarray) -> list[int]:
+    found: list[int] = np.flatnonzero(chosen).tolist()
+    return found
+
+
 def _find(view: Checker, others: dict[str, Checker]) -> tuple[Anomaly, ...]:
     found: dict[str, list[Reason]] = defaultdict(list)
     for one, reason in (*_activities(view), *_waits(view), *_people(view), *_links(view, others)):
@@ -130,7 +135,7 @@ def _activities(view: Checker) -> list[tuple[str, Reason]]:
     names = view.steps[:MAX_ACTIVITIES]
     column = {name: position for position, name in enumerate(names)}
     # La prima volta che ogni oggetto fa ogni attivita', come posto nella sua storia; -1 se non la fa.
-    place = np.full((len(objects), len(names)), -1, dtype=np.int32)
+    place: np.ndarray = np.full((len(objects), len(names)), -1, dtype=np.int32)
     times = np.zeros_like(place)
     for index, one in enumerate(objects):
         for at, event in enumerate(view.cases[one]):
@@ -152,17 +157,17 @@ def _activities(view: Checker) -> list[tuple[str, Reason]]:
         return view.cases[objects[index]][at].source_row
 
     odd = rare(total, len(objects))
-    for position in np.flatnonzero(odd):
-        for index in np.flatnonzero(has[:, position]):
-            add(index, Reason("activity", names[position], seen=int(total[position]), among=len(objects), row=row(index, place[index, position])))
+    for position in _where(odd):
+        for index in _where(has[:, position]):
+            add(index, Reason("activity", names[position], seen=int(total[position]), among=len(objects), row=row(index, int(place[index, position]))))
 
     again = (times > 1).sum(0)
-    for position in np.flatnonzero(rare(again, total) & ~odd):
-        for index in np.flatnonzero(times[:, position] > 1):
+    for position in _where(rare(again, total) & ~odd):
+        for index in _where(times[:, position] > 1):
             second = [at for at, event in enumerate(view.cases[objects[index]]) if event.activity == names[position]][1]
             add(index, Reason("repeat", names[position], seen=int(again[position]), among=int(total[position]), row=row(index, second)))
 
-    common = np.flatnonzero(~odd)
+    common = np.array(_where(~odd), dtype=np.int64)
     for index, reason in _pairs(names, common, place, has, whole, row):
         add(index, reason)
     return found
@@ -180,33 +185,34 @@ def _pairs(
         if held is None or reason.among > held.among:
             best[index, kind, position] = reason
 
-    for one in common:
+    for one in common.tolist():
         both = has & has[:, [one]]
         counted, seen = both.sum(0), (both & whole[:, None]).sum(0)
         without = seen[one] - seen
-        for other in common[(without[common] > 0) & rare(without[common], seen[one])]:
-            for index in np.flatnonzero(whole & has[:, one] & ~has[:, other]):
-                keep(index, "missing", other, Reason("missing", names[other], names[one], int(without[other]), int(seen[one]), row=row(index, place[index, one])))
-        for other in common[(common > one) & (counted[common] > 0)]:
+        for other in common[(without[common] > 0) & rare(without[common], seen[one])].tolist():
+            for index in _where(whole & has[:, one] & ~has[:, other]):
+                keep(index, "missing", other, Reason("missing", names[other], names[one], int(without[other]), int(seen[one]), row=row(index, int(place[index, one]))))
+        for other in common[(common > one) & (counted[common] > 0)].tolist():
             joint, smaller = int(counted[other]), int(min(counted[one], has[:, other].sum()))
             if rare(joint, smaller):
-                for index in np.flatnonzero(both[:, other]):
+                for index in _where(both[:, other]):
                     early, late = sorted((one, other), key=lambda position: place[index, position])
-                    keep(index, "together", late, Reason("together", names[late], names[early], joint, smaller, row=row(index, place[index, late])))
+                    keep(index, "together", late, Reason("together", names[late], names[early], joint, smaller, row=row(index, int(place[index, late]))))
                 continue
             before = both[:, other] & (place[:, one] < place[:, other])
             first = int(before.sum())
             for unusual, count, early, late in ((before, first, one, other), (both[:, other] & ~before, joint - first, other, one)):
                 if count and rare(count, joint):
-                    for index in np.flatnonzero(unusual):
+                    for index in _where(unusual):
                         turned[index].append((early, late, count, joint))
     found = [(index, reason) for (index, _, _), reason in best.items()]
     for index, pairs in turned.items():
         # Un'attivita' spostata inverte l'ordine con tutte quelle che ha scavalcato: il motivo e' uno, lei.
         moved = Counter(position for early, late, _, _ in pairs for position in (early, late)).most_common(1)[0][0]
         early, late, count, joint = max((pair for pair in pairs if moved in pair[:2]), key=lambda pair: pair[3])
+        kind: ReasonKind
         kind, other = ("early", late) if moved == early else ("late", early)
-        found.append((index, Reason(kind, names[moved], names[other], count, joint, row=row(index, place[index, moved]))))
+        found.append((index, Reason(kind, names[moved], names[other], count, joint, row=row(index, int(place[index, moved])))))
     return found
 
 
