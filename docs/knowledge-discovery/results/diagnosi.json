@@ -1,5 +1,5 @@
 {
- "commit": "658ba34dca1eb6a0267d3bd58570e1faaf44651d",
+ "commit": "665446ba6da7c4b8ec65bb94e2517dad0c097149",
  "activities": {
   "A": {
    "reference": 350,
@@ -47,6 +47,56 @@
     "right": 276,
     "invented": 53,
     "reversed": 4
+   }
+  }
+ },
+ "evidence": {
+  "A": {
+   "casi": {
+    "kept": 80,
+    "unread": 22,
+    "broken": 12
+   },
+   "frequenze": {
+    "kept": 79,
+    "unread": 23,
+    "broken": 12
+   },
+   "percorsi": {
+    "kept": 89,
+    "lost": 1,
+    "broken": 23,
+    "unread": 1
+   },
+   "vincoli": {
+    "kept": 109,
+    "unread": 5
+   },
+   "vincoli+percorsi": {
+    "kept": 109,
+    "unread": 5
+   }
+  },
+  "B": {
+   "casi": {
+    "kept": 28,
+    "unread": 15,
+    "broken": 2
+   },
+   "frequenze": {
+    "kept": 28,
+    "unread": 15,
+    "broken": 2
+   },
+   "percorsi": {
+    "kept": 37,
+    "broken": 8
+   },
+   "vincoli": {
+    "kept": 45
+   },
+   "vincoli+percorsi": {
+    "kept": 45
    }
   }
  }

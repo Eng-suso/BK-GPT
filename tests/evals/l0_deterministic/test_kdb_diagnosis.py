@@ -6,11 +6,14 @@ from itertools import pairwise
 
 import pytest
 
+from backend.agents.plan_provenance import verify_plan_provenance
+from backend.behaviour.described import described
+from backend.eventlog.discovery import Block
 from backend.process_understanding import ProcessFlowEdge, ProcessLoop, ProcessStep, ProcessUnderstanding, StepAction
 from scripts.benchmark_kdb import main
 from tests.evals.kdb.baselines import BASES, ENGINES, MILESTONES
-from tests.evals.kdb.diagnosis import lost_activities, order_kept, proven_after, recognised, told_after
-from tests.evals.kdb.engines import ACTIONS, CURRENT, structure
+from tests.evals.kdb.diagnosis import evidence_kept, lost_activities, order_kept, proven_after, recognised, told_after
+from tests.evals.kdb.engines import ACTIONS, CURRENT, EXPERIMENTS, Told, mined, structure
 from tests.evals.kdb.reading import read_model
 
 TEXT = "The clerk checks the invoice and stamps the folder. Then the manager pays the supplier. The archive closes the case."
@@ -103,3 +106,32 @@ def test_una_milestone_chiusa_non_si_riscrive() -> None:
     with pytest.raises(SystemExit):
         main(["baselines", "--engine", "KD-M4"])
     assert not set(MILESTONES) & set(ENGINES) and MILESTONES[-1] in BASES
+
+
+def _three() -> ProcessUnderstanding:
+    plan = _plan(("s1", "s2"), ("s2", "s3"))
+    last = ProcessStep(id="s3", label="Archiviare", source_evidence=["The archive closes the case."])
+    return plan.model_copy(update={"steps": [*plan.steps, last], "main_success_path": ["s1", "s2", "s3"]})
+
+
+def _steps(kind: str, *names: str) -> Block:
+    return Block(kind, 1, children=tuple(Block("step", 1, name) for name in names))
+
+
+@pytest.mark.parametrize(("block", "counted"), [
+    (_steps("sequence", "s1", "s2", "s3"), {"kept": 2}),
+    (_steps("sequence", "s1", "s3", "s2"), {"kept": 1, "broken": 1}),
+    (_steps("parallel", "s1", "s2", "s3"), {"broken": 2}),
+    (_steps("flow", "s1", "s2", "s3"), {"unread": 2}),
+    (_steps("sequence", "s1", "s2"), {"kept": 1, "lost": 1}),
+])
+def test_a_structure_keeps_or_denies_what_was_told(block, counted):
+    plan = _three()
+    assert evidence_kept(block, described(plan, [], verify_plan_provenance(plan, []))) == counted
+
+
+@pytest.mark.parametrize("engine", EXPERIMENTS)
+def test_every_experiment_draws_the_plan_with_its_words(engine):
+    plan = _three()
+    assert mined(Told(plan), engine).steps() >= {"s1", "s2", "s3"}
+    assert {step.label for step in structure(plan, engine).steps} == {step.label for step in plan.steps}

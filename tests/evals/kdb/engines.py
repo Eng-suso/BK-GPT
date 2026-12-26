@@ -10,7 +10,8 @@ tutti nello stesso compilatore. Cambia solo chi decide la struttura:
 | `B2` | gli stessi legami letti dal miner di `main` al commit `MAIN_MINER` come casi raccontati |
 | `B3` | come B2, col miner del ramo PDC al commit `PDC_MINER` |
 | `oggi` | il piano cosi' com'e', col compilatore di questo checkout: non e' congelato |
-| `frequenze` | come `B2` col miner di questo checkout, ma il percorso principale pesa di piu': controllo, non un candidato |
+| `casi` | come `B2`, col miner di questo checkout: il miner dei log senza estensione |
+| `frequenze` | come `casi`, ma il percorso principale pesa di piu': controllo, non un candidato |
 | `percorsi` | il miner dei log sui percorsi parziali cosi' come sono raccontati |
 | `vincoli` | il miner esteso (KD-M5) sulle sole relazioni raccontate |
 | `vincoli+percorsi` | lo stesso, unendo i pezzi scollegati con i percorsi parziali |
@@ -47,7 +48,7 @@ MINERS = {"B2": MAIN_MINER, "B3": PDC_MINER}
 CURRENT = "oggi"
 ACTIONS = "azioni"
 AS_PLANNED = {"B0", CURRENT, ACTIONS}
-EXPERIMENTS = ("frequenze", "percorsi", "vincoli", "vincoli+percorsi")
+EXPERIMENTS = ("casi", "frequenze", "percorsi", "vincoli", "vincoli+percorsi")
 #: Quante volte pesa il percorso principale in `frequenze`. E' inventato: serve solo a vedere se una quota finta cambia il disegno.
 MAIN_WEIGHT = 8
 
@@ -309,40 +310,36 @@ def structure(plan: ProcessUnderstanding, engine: str) -> ProcessUnderstanding:
     """Il piano con la struttura decisa da quel motore."""
     if engine == ACTIONS:
         return action_by_action(plan)
-    if engine in EXPERIMENTS:
-        told = Told(plan)
-        return mined_plan(told, _experiment(told, engine))
     if engine in AS_PLANNED:
         return plan
     told = Told(plan)
-    told.join_by_main_path()
-    return joined_plan(told) if engine == "B1" else mined_plan(told, _from_cases(told))
+    if engine == "B1":
+        told.join_by_main_path()
+        return joined_plan(told)
+    return mined_plan(told, mined(told, engine))
 
 
-def _from_cases(told: Told) -> Block:
-    return _miner(told.cases())
-
-
-def _miner(cases: Counter[tuple[str, ...]]) -> Block:
-    from backend.eventlog.adaptive import discover_adaptive
-
-    return discover_adaptive(cases)
-
-
-def _experiment(told: Told, engine: str) -> Block:
-    """Gli esperimenti di KD-M5. La struttura non dipende da chi sostiene una relazione: le fonti non servono."""
+def mined(told: Told, engine: str) -> Block:
+    """La struttura che un miner trova nel racconto. Non dipende da chi lo sostiene: le fonti non servono."""
     from backend.agents.plan_provenance import verify_plan_provenance
     from backend.behaviour.described import described
-    from backend.eventlog.told import discover_told
+    from backend.eventlog.adaptive import discover_adaptive
 
+    if engine in ("vincoli", "vincoli+percorsi", "percorsi"):
+        behaviour = described(told.plan, [], verify_plan_provenance(told.plan, []))
+        if engine == "percorsi":
+            known = (tuple(step for step in trace.steps if step in told.steps) for trace in behaviour.traces)
+            return discover_adaptive(Counter(filter(None, known)))
+        from backend.eventlog.told import discover_told  # non c'e' nei miner congelati di `use_miner`
+
+        return discover_told(behaviour, join=engine == "vincoli+percorsi").block
+    told.join_by_main_path()
+    cases = told.cases()
     if engine == "frequenze":
         usual = set(pairwise(told.main))
-        return _miner(Counter({case: times * (MAIN_WEIGHT if set(pairwise(case)) <= usual else 1)
-                               for case, times in told.cases().items()}))
-    behaviour = described(told.plan, [], verify_plan_provenance(told.plan, []))
-    if engine == "percorsi":
-        return _miner(Counter(steps for trace in behaviour.traces if (steps := tuple(s for s in trace.steps if s in told.steps))))
-    return discover_told(behaviour, join=engine == "vincoli+percorsi").block
+        for case in cases:
+            cases[case] *= MAIN_WEIGHT if set(pairwise(case)) <= usual else 1
+    return discover_adaptive(cases)
 
 
 def draw(plan: ProcessUnderstanding, name: str, engine: str) -> str:

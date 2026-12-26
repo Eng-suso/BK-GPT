@@ -1,10 +1,11 @@
 """Dove si perde il processo fra il testo e il disegno: nella lettura, nell'unione dei passi o nell'ordine.
 
-Due conti sui piani congelati, per split e mai per singolo caso (B si misura, non si legge):
+Tre conti sui piani congelati, per split e mai per singolo caso (B si misura, non si legge):
 
 - `lost_activities`: che fine ha fatto un'attivita' del riferimento che il piano non ha;
 - `order_kept`: fra le attivita' riconosciute, l'ordine vero si ritrova, e quello che non c'e' resta aperto?
-  Si conta per le prove di KD-M4 e per il solo ordine del racconto, che e' il termine di paragone.
+  Si conta per le prove di KD-M4 e per il solo ordine del racconto, che e' il termine di paragone;
+- `evidence_kept`: la struttura trovata da un miner rispetta cio' che le fonti hanno detto? Non serve il riferimento.
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ from itertools import combinations
 from backend.agents.plan_coherence import reachable
 from backend.agents.plan_provenance import verify_plan_provenance
 from backend.behaviour.described import described
+from backend.behaviour.evidence import Behaviour
+from backend.eventlog.discovery import Block
 from backend.process_understanding import ProcessUnderstanding
 from tests.evals.bef4llm import Model
 from tests.evals.graph_metrics import EVIDENCE_MATCH_THRESHOLD, label_score
@@ -96,3 +99,33 @@ def order_kept(said: Mapping[str, AbstractSet[str]], reference: Model, found: Ma
         else:
             count["invented" if there != here else "left_open"] += 1
     return count
+
+
+#: Dove devono stare, l'una rispetto all'altra, due attivita' legate da una relazione. Un pezzo indivisibile non si giudica.
+_PLACES = {"precedes": "before", "next": "before", "exclusive": "choice", "parallel": "parallel", "returns": "loop"}
+
+
+def evidence_kept(block: Block, behaviour: Behaviour) -> Counter[str]:
+    """Le relazioni fra attivita' che la struttura rispetta (`kept`), nega (`broken`), non sa dire (`unread`) o perde (`lost`)."""
+    drawn = block.steps()
+    steps = {one.ref for one in behaviour.activities if one.part_of is None}
+    counted: Counter[str] = Counter()
+    for one in behaviour.relations:
+        if {one.source, one.target} <= steps and one.source != one.target and one.standing != "contradicted":
+            if not {one.source, one.target} <= drawn:
+                counted["lost"] += 1
+                continue
+            place = _place(block, one.source, one.target)
+            wanted = _PLACES["returns" if one.returns else one.kind]
+            counted["unread" if place == "flow" else "kept" if place == wanted else "broken"] += 1
+    return counted
+
+
+def _place(block: Block, one: str, other: str) -> str:
+    """Il blocco piu' piccolo che tiene insieme le due attivita'; in una sequenza, chi viene prima."""
+    where = {ref: at for at, child in enumerate(block.children) for ref in (one, other) if ref in child.steps()}
+    if where[one] == where[other]:
+        return _place(block.children[where[one]], one, other)
+    if block.kind == "sequence":
+        return "before" if where[one] < where[other] else "after"
+    return block.kind
