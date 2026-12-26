@@ -267,7 +267,29 @@ quel tipo passa da 0 a 0,871 e gli altri disegni non cambiano.
 **Tempo.** Vista d'insieme con il file da riaprire: 14,5 s e 525 MB con 150.283 eventi (156,6 MB, limite 60 s). Un disegno: sotto i 3 s per quasi tutti i
 tipi; 25 s per «issue», uno o due minuti per «products», «pull_request» e «user», che hanno percorsi lunghi e quasi tutti diversi. Poi la risposta resta pronta.
 
-## 10. Limiti
+## 10. OC-M6: regole fra oggetti
+
+`scripts/object_rules_reference.py` riscrive ogni regola in SQL, senza usare il codice di DeliR, e confronta gli oggetti in violazione uno per uno.
+Regole ed esiti in `bench-oc/object-rules.json`: solo conteggi.
+
+| Log | Regole | Violazioni trovate | Oggetti diversi fra DeliR e SQL |
+| --- | ---: | ---: | ---: |
+| Order Management | 15 | 1.285 | 0 |
+| Procure-to-Pay | 13 | 2.235 | 0 |
+| BPI 2019 intero, 1.595.923 eventi | 10 | 64.610 | 0 |
+| 250 log casuali | 13 ciascuno | — | 0 |
+| 20 log con violazioni inserite | — | tutte e solo quelle inserite | 0 |
+
+Quando l'ordine o il legame non si sa, DeliR risponde «non determinabile» invece di accusare. Su BPI 2019 succede a 29 ordini che per SQL sarebbero in
+violazione: i due eventi hanno la stessa ora.
+
+**Regole storiche.** Le 16 pubblicate su BPI 2019 danno gli stessi numeri, 16 su 16. 10 motori con le stesse risposte su BPI 2017, BPI 2019 intero e
+l'estratto.
+
+**Tempo.** Con 150.283 eventi e il file da riaprire: 8 s di lettura, 6 s per attività e colonne di ogni tipo, da 2 a 22 s per dieci regole secondo i tipi
+scelti; 561 MB (limite 60 s). Dieci regole su BPI 2019 intero: 83 s, letture comprese.
+
+## 11. Limiti
 
 - La baseline fissa le risposte, non dice che siano giuste. Quelle verificate con un calcolo indipendente sono in `bench-bpic2019/`,
   `bench-storico/` e `tests/eventlog/pm4py_reference.json`.
@@ -278,4 +300,8 @@ tipi; 25 s per «issue», uno o due minuti per «products», «pull_request» e 
 - Due nomi in lingue diverse («ordine» e «Order») non si abbinano da soli: li abbina il consulente, dalla scheda dell'oggetto.
 - La precision, quella pubblicata e quella con cui DeliR sceglie, conta un caso solo finché segue il disegno.
 - La qualità dei disegni con percorsi molto lunghi non è misurata: i programmi pubblicati non finiscono. Sono cinque tipi su ventidue.
+- Un legame non ha una data: due oggetti collegati lo sono per tutta la loro storia.
+- Una regola giudica solo oggetti con almeno un evento. Due tipi mai insieme nei dati non si collegano passando per un terzo: la regola non è verificabile.
+- Gli importi si confrontano come sono scritti: valute diverse non si convertono, e un importo che cambia nel tempo è «non determinabile».
+- L'interpretazione del testo non produce regole fra oggetti: si compongono dal modulo o vengono dalle quantità dichiarate.
 - Tabelle collegate provate fino a 203 MB e 760.000 eventi; oltre non è misurato.

@@ -54,6 +54,13 @@ class LinkedRows:
             return case_id
         return self.history.at(case_id, column.attribute, moment(self.source.events[index].time)).strip()
 
+    def ever(self, position: int, code: str) -> set[str] | None:
+        """I valori che quell'oggetto ha avuto, anche fuori dai suoi eventi; ``None`` se la colonna non lo descrive."""
+        column, owner = self.columns.get(position), self.refs.get(code)
+        if column is None or column.attribute is None or owner is None or owner.type != column.type:
+            return None
+        return self.history.ever(code, column.attribute)
+
     def codes(self, index: int, position: int, case_id: str) -> tuple[str, ...] | None:
         """Gli oggetti elencati in quella cella, uno per uno; ``None`` se la colonna non elenca oggetti."""
         column = self.columns.get(position)

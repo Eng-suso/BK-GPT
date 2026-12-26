@@ -121,3 +121,27 @@ log a oggetti ─► seen_from (il mapping con quel tipo come caso) ─► apply
 - **Il disegno ha un tempo massimo.** Con casi da migliaia di passi i ritocchi si fermano prima (`_TOUCH_UP_EVENTS`).
 - **I passi che si saltano sempre insieme** sono un pezzo facoltativo solo (`skipped.py`).
 - Un oggetto aggiunto da una colonna a un file che dichiara i suoi oggetti non ha un ciclo di vita, e la schermata lo dice.
+
+## 7. Le regole fra oggetti (OC-M6)
+
+```
+regola (object_type, linked) ─► seen_from: il log aperto da quel tipo ─► le otto forme di rules.py
+                                                                      └─► object_rules.py + linked_objects.py ─► forme fra oggetti
+interviste, documenti ─► modello a oggetti ─► declared.py ─► regole proposte, con la frase ─► consulente ─► regole del processo
+```
+
+- **Un motore solo.** Una regola parla di un tipo di oggetto, e ogni oggetto ha un esito solo. Il log si apre da quel tipo come nei cicli di vita, quindi
+  le otto forme di prima valgono per ogni tipo. Una regola senza oggetto passa dal codice di prima.
+- **Fra oggetti collegati**: precedenza, attività successiva entro un termine, persone diverse, attività incompatibili, attività vietata in uno stato.
+  Le prime due chiedono tutti gli oggetti collegati o almeno uno. Forme nuove: numero di oggetti collegati, attività svolta con tutti insieme, importo
+  contro la somma dei collegati.
+- **Quali oggetti sono collegati** lo decide `linked_objects.py`, uno solo per regole e modello dichiarato: i legami scritti nel file, altrimenti gli eventi
+  che toccano un solo oggetto di uno dei due tipi. Se in un evento resta un oggetto senza spiegazione, tutti quelli che potrebbero essergli legati sono
+  «non determinabili»: un esito già certo resta, uno che dipende dal legame no.
+- **Mai collegati nei dati** non vuol dire violazione: la regola si dichiara non verificabile.
+- **La prova** è la riga del file, più gli oggetti collegati che decidono, ognuno con i suoi eventi. La frase della fonte sta sulla regola solo se la
+  regola viene da quella frase.
+- **La simulazione** segue un caso solo: una regola fra oggetti lì è «non simulabile», e lo dice.
+
+**Alternativa scartata**: gli allineamenti fra log e rete a oggetti ([2305.05113](https://arxiv.org/abs/2305.05113)). Dicono quanto un'esecuzione si
+allontana da un disegno, con tempi che gli autori segnalano alti; non dicono quale regola del cliente è violata né da quale evento.

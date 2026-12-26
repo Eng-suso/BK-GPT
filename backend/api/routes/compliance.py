@@ -5,6 +5,7 @@ from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from backend.concepts.declared import declared_rules
 from backend.eventlog import compliance, rule_language
 from backend.eventlog.mapping import MappingError
 from backend.eventlog.readers import EventLogFileError
@@ -14,6 +15,7 @@ from backend.eventlog.storage import get_event_log
 from backend.schemas.compliance import (
     ComplianceResponse,
     ComplianceRulesResponse,
+    DeclaredRuleResponse,
     InterpretRuleRequest,
     InterpretRuleResponse,
     OpenedCaseResponse,
@@ -60,6 +62,13 @@ def get_event_log_compliance(event_log_id: str) -> ComplianceResponse:
         return compliance.check(event_log_id)
 
 
+@router.get("/event-logs/{event_log_id}/compliance/declared")
+def list_event_log_declared_rules(event_log_id: str) -> list[DeclaredRuleResponse]:
+    """Le regole dette nelle interviste e nei documenti del progetto, da aggiungere a quelle del processo."""
+    with _readable_log():
+        return declared_rules(event_log_id)
+
+
 @router.get("/event-logs/{event_log_id}/compliance/words")
 def get_event_log_rule_words(event_log_id: str) -> RuleWordsResponse:
     """I passi e le colonne con cui si puo' scrivere una regola."""
@@ -83,10 +92,14 @@ def list_event_log_rule_cases(
 
 
 @router.get("/event-logs/{event_log_id}/case")
-def open_event_log_case(event_log_id: str, case_id: str = Query(min_length=1, max_length=1000)) -> OpenedCaseResponse:
-    """Tutti gli eventi di un caso. L'id sta nella query: puo' contenere qualunque carattere."""
+def open_event_log_case(
+    event_log_id: str,
+    case_id: str = Query(min_length=1, max_length=1000),
+    object_type: str | None = Query(None, min_length=1, max_length=200),
+) -> OpenedCaseResponse:
+    """Tutti gli eventi di un caso, o di un oggetto di un altro tipo. L'id sta nella query: puo' contenere qualunque carattere."""
     with _readable_log():
-        return compliance.open_case(event_log_id, case_id)
+        return compliance.open_case(event_log_id, case_id, object_type)
 
 
 @router.post("/event-logs/{event_log_id}/compliance/interpret", dependencies=[Depends(limited(AI_ACTION, AI_ACTION_SLOTS)), Depends(require_usage_available)])
