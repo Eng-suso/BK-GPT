@@ -11,7 +11,8 @@ from backend.toolsets.project_memory import (
     retrieve_project_gap_context,
     retrieve_project_graph_context,
 )
-from backend.toolsets.workspace import enterprise_tool_result, update_workspace_project
+from backend.toolsets.process_structure import set_up_process_structure
+from backend.toolsets.workspace import confirm_workspace_write, enterprise_tool_result, update_workspace_project
 
 
 class ProjectProcessRecordInput(BaseModel):
@@ -133,7 +134,8 @@ def _project_payload(project_id: str) -> dict:
 @tool
 def get_project_workspace_brief(project_id: str) -> str:
     """
-    Read the authoritative project workspace snapshot: project status, process list,
+    Read the authoritative project workspace snapshot: project status, process list
+    with areas, macro processes, handoffs between processes and what passes in them,
     sources, decisions, deliverables and open issues. Use before project-level synthesis
     or routing when project context is needed. This is read-only.
 
@@ -155,8 +157,25 @@ def get_project_workspace_brief(project_id: str) -> str:
             "sources": payload["sources"],
             "decisions": payload["decisions"],
             "process_readiness": payload["process_readiness"],
+            **_structure(project["client_id"], {process["id"] for process in payload["processes"]}),
         },
     )
+
+
+def _structure(client_id: str, process_ids: set[str]) -> dict:
+    """I macroprocessi e i passaggi di questo progetto: quelli degli altri della stessa azienda restano fuori."""
+    def here(item: dict) -> bool:
+        return {item["from_process_id"], item["to_process_id"]} <= process_ids
+
+    return {
+        "macro_processes": [
+            {**macro, "process_ids": inside}
+            for macro in workspace_database.list_macro_processes(client_id)
+            if (inside := [one for one in macro["process_ids"] if one in process_ids]) or not macro["process_ids"]
+        ],
+        "handoffs": [item for item in workspace_database.list_process_handoffs(client_id) if here(item)],
+        "handoff_contents": [item for item in workspace_database.list_handoff_contents(client_id) if here(item)],
+    }
 
 
 @tool(args_schema=ProjectProcessRecordInput)
@@ -601,7 +620,10 @@ gone tomorrow, and the next Project Chat opens on a container with no mandate.
 Announcing a change without writing it is worse than not making it.
 
 The processes of a project are project records: creating one is workspace setup
-and belongs here, with `create_project_process`. What happens *inside* a process
+and belongs here, with `create_project_process`. When the consultant describes how
+the work is organised - several processes, the areas that run them, the macro
+processes that group them, what one office hands to the next -
+`set_up_process_structure` records all of it in one call. What happens *inside* a process
 does not: delivery execution belongs to the Delivery subgraph, multi-process
 orchestration to the Process Coordination subgraph, AS-IS/BPMN work to Process
 or Canvas macro agents. Registering a process must not turn into discovery in
@@ -615,6 +637,9 @@ scope.
 Never describe buttons, menu items or screens as a way around a missing
 capability. If the workspace cannot do something, say which capability is
 missing.
+
+When a write waits for the consultant's approval, `confirm_workspace_write`
+executes or cancels it on their answer.
 """.strip()
 
 
@@ -622,6 +647,8 @@ project_tools = [
     get_project_workspace_brief,
     update_workspace_project,
     create_project_process,
+    set_up_process_structure,
+    confirm_workspace_write,
     manage_project_evidence,
     extract_project_graph_from_evidence,
     extract_playbook_from_episodes,

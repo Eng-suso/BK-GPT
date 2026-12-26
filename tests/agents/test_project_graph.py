@@ -108,7 +108,8 @@ def test_project_states_separate_snapshot_from_append_fields():
 
 
 def test_project_toolsets_are_small_and_owned():
-    assert len(project_tools) <= 10
+    # 12: la struttura (aree, macroprocessi, passaggi) e il si' del consulente che la fa partire (ONB-2).
+    assert len(project_tools) <= 12
     assert len(delivery_tools) <= 8
     assert len(process_coordination_tools) <= 8
 
@@ -116,6 +117,8 @@ def test_project_toolsets_are_small_and_owned():
         "get_project_workspace_brief",
         "update_workspace_project",
         "create_project_process",
+        "set_up_process_structure",
+        "confirm_workspace_write",
         "manage_project_evidence",
         "extract_project_graph_from_evidence",
         "extract_playbook_from_episodes",

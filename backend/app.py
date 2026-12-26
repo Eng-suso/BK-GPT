@@ -41,6 +41,7 @@ from backend.api.routes.observability import router as observability_router
 from backend.api.routes.simulation import router as simulation_router
 from backend.api.routes.simulation_scenarios import router as simulation_scenarios_router
 from backend.api.routes.compliance import router as compliance_router
+from backend.api.routes.source_tidy import router as source_tidy_router
 from backend.api.routes.eventlog import router as eventlog_router
 from backend.api.routes.financial_impact import router as financial_impact_router
 from backend.api.routes.shared import router as shared_router
@@ -517,6 +518,7 @@ app.include_router(simulation_router)
 app.include_router(simulation_scenarios_router)
 app.include_router(eventlog_router)
 app.include_router(compliance_router)
+app.include_router(source_tidy_router)
 app.include_router(financial_impact_router)
 app.include_router(memory_router)
 app.include_router(usage_router)

@@ -1,5 +1,18 @@
 # Dove siamo adesso
 
+## Onboarding pilota: ONB-1…8 fatti (2026-12-26)
+
+Branch `claude/upbeat-brown-drsckp`, PR #321. Piano, stato e prove col modello: [`ONBOARDING-PILOTA.md`](./ONBOARDING-PILOTA.md).
+
+- **Passaggi e struttura** (ONB-1, 2): `workspace_database/process_handoffs.py`, `process_structure.py`; lo strumento della chat è `set_up_process_structure`.
+- **Versione valida** (ONB-7): `claim_decisions.py`. La decisione si riconosce da fonte, posizione, citazione e affermazione; se una rilettura cambia uno
+  dei due lati non ha più effetto e la divergenza torna da decidere.
+- **Riordina Excel** (ONB-8): `evidence/tidy.py` propone, `tidy_checks.py` controlla ogni valore sulla cella citata, `tidy_export.py` scarica. Rifarla
+  sostituisce le correzioni, e la finestra lo dice.
+- **Code delle fonti**: tre giri separati (lettura, analisi, riordino) in `workers/supervisor.py`; le chiamate di un file lungo vanno quattro alla volta.
+- **Prova senza finzioni**: `e2e-fullstack/onboarding.spec.ts`, con i file già letti scritti da `scripts/seed_e2e.py`.
+- **Prossimo passo**: un diario Excel, un Word e un PDF veri del pilota, resi anonimi.
+
 ## Knowledge Discovery: KD-M4 chiusa, KD-M5 in corso (2026-12-26)
 
 Branch `claude/pensive-noether-ofn1bn`, PR #325 (KD-M4 e prima versione di KD-M5). Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.

@@ -310,7 +310,7 @@ def _plain(value: Any) -> Any:
     return value
 
 
-def _gate_workspace_write(tool_name: str, arguments: dict[str, Any], preview: str) -> str | None:
+def gate_workspace_write(tool_name: str, arguments: dict[str, Any], preview: str) -> str | None:
     """L'autonomia scelta dal consulente decide se questa scrittura parte.
 
     - Auto: parte (ritorna `None`).
@@ -695,7 +695,7 @@ def manage_client_record(
     """
     normalized_operation = operation.strip().lower()
     if normalized_operation == "create":
-        gated = _gate_workspace_write(
+        gated = gate_workspace_write(
             "manage_client_record",
             {
                 "operation": operation,
@@ -833,7 +833,7 @@ def create_workspace_project(
     problems = brief_problems(next_step=next_step, open_issues=open_issues, deliverables=deliverables)
     if problems:
         return _rewrite_shorter("create_workspace_project", problems)
-    gated = _gate_workspace_write(
+    gated = gate_workspace_write(
         "create_workspace_project",
         {
             "client_id": client_id,
@@ -1233,7 +1233,7 @@ def create_initial_workspace_setup(
     Stop after setup; ongoing execution belongs to Project, Process or Canvas macro agents.
 
     """
-    gated = _gate_workspace_write(
+    gated = gate_workspace_write(
         "create_initial_workspace_setup",
         {
             "client_name": client_name,
@@ -1374,7 +1374,7 @@ def confirm_workspace_write(operation: str) -> str:
     """
     Purpose: execute or cancel the workspace write this conversation is waiting on.
     Use it the moment the consultant answers a proposal you made in Chiedi
-    approvazione (a client, a project, an initial setup): operation='confirm' when
+    approvazione (a client, a project, an initial setup, a process structure): operation='confirm' when
     they say yes, operation='cancel' when they say no.
     The proposal is already frozen with its exact arguments: do not pass them again,
     do not call the original tool again, and never ask what they were approving.
@@ -1491,6 +1491,11 @@ _GATED_WRITE_TOOLS = {
     "create_workspace_project": create_workspace_project,
     "create_initial_workspace_setup": create_initial_workspace_setup,
 }
+
+
+def register_gated_write(write: Any) -> None:
+    """Uno strumento di un altro modulo che passa da `gate_workspace_write` e che la conferma deve saper eseguire."""
+    _GATED_WRITE_TOOLS[write.name] = write
 
 
 workspace_read_tools = [

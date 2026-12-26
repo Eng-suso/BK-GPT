@@ -38,8 +38,8 @@ _PRUNE_EVERY_SECONDS = 3600.0
 # con meno posti che loop, una passata lenta - la sintesi di un piano dura
 # quanto dura un LLM - terrebbe fermi gli altri worker senza che nessuno lo
 # veda, e il sintomo sarebbe una coda che non avanza.
-# plan, conformance, source, ingest, graph, mem0.
-_LOOPS = 6
+# plan, conformance, i tre giri delle fonti, ingest, graph, mem0.
+_LOOPS = 8
 _EXECUTOR = ThreadPoolExecutor(max_workers=_LOOPS, thread_name_prefix="queue-worker")
 
 _T = TypeVar("_T")
@@ -114,19 +114,22 @@ async def _drain_loop(
         await asyncio.sleep(0.0 if processed else idle_sleep)
 
 
-async def _run_source_worker_alone() -> None:
+def _source_tasks() -> list[asyncio.Task[None]]:
+    """I tre giri delle fonti: leggere un file, capire cosa dice, rimetterlo in tabella.
+
+    Separati perche' un diario lungo un anno occupa il modello per minuti, e il file
+    appena caricato da un altro consulente non deve aspettarlo.
+    """
     from backend.workers import source_worker
 
-    task = asyncio.create_task(
-        _drain_loop("source_worker", source_worker.drain_once, source_worker.queue_stats, 1.0),
-        name="source_worker",
-    )
-    try:
-        await task
-    except asyncio.CancelledError:
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
-        raise
+    return [
+        asyncio.create_task(_drain_loop(name, drain, source_worker.queue_stats, 1.0), name=name)
+        for name, drain in (
+            ("source_worker", source_worker.drain_reads_once),
+            ("source_analysis_worker", source_worker.drain_analysis_once),
+            ("source_tidy_worker", source_worker.drain_tidy_once),
+        )
+    ]
 
 
 async def run_queue_workers() -> None:
@@ -140,10 +143,10 @@ async def run_queue_workers() -> None:
         # Solo il lettore delle fonti: non spende token, e senza di lui i file
         # caricati non vengono mai letti.
         logger.info("worker in-process disattivati tranne source_worker")
-        await _run_source_worker_alone()
+        await _until_cancelled(_source_tasks())
         return
 
-    from backend.workers import conformance_worker, plan_worker, source_worker
+    from backend.workers import conformance_worker, plan_worker
 
     # Il piano vive nel workspace operativo, non nel canonical: la sua coda deve
     # girare anche dove il knowledge graph non e' configurato. Metterla insieme
@@ -171,18 +174,7 @@ async def run_queue_workers() -> None:
     # La lettura delle fonti caricate vive nel workspace operativo, come il
     # piano: deve girare anche senza knowledge graph. Spenta solo se lo dice il
     # suo interruttore.
-    source_tasks = (
-        [
-            asyncio.create_task(
-                _drain_loop(
-                    "source_worker", source_worker.drain_once, source_worker.queue_stats, 1.0,
-                ),
-                name="source_worker",
-            )
-        ]
-        if settings.source_worker_in_process
-        else []
-    )
+    source_tasks = _source_tasks() if settings.source_worker_in_process else []
 
     if not settings.canonical_worker_url:
         # In produzione e' normale: quei giri li fa il servizio `worker`.

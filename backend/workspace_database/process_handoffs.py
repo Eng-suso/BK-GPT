@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from backend.agents.chat_mode import assert_write_allowed
@@ -25,6 +25,7 @@ from backend.workspace_database._common import now_iso, tenant_id
 from backend.workspace_database.macro_processes import lock_companies
 from backend.workspace_storage import (
     WorkspaceClient,
+    WorkspaceHandoffContent,
     WorkspaceProcess,
     WorkspaceProcessHandoff,
     WorkspaceProject,
@@ -56,13 +57,7 @@ def list_process_handoffs(client_id: str) -> list[dict[str, Any]]:
     in quel caso lo stato e' ``suggested``.
     """
     with workspace_connection() as session:
-        active = select(WorkspaceProcess.id).join(WorkspaceProject).join(
-            WorkspaceClient, WorkspaceProject.client_id == WorkspaceClient.id
-        ).where(
-            WorkspaceClient.id == client_id, WorkspaceClient.archived_at.is_(None),
-            WorkspaceProject.archived_at.is_(None), WorkspaceProcess.archived_at.is_(None),
-            WorkspaceProcess.tenant_id == tenant_id(),
-        )
+        active = _active(client_id)
         rows = session.scalars(
             select(WorkspaceProcessHandoff).where(
                 WorkspaceProcessHandoff.tenant_id == tenant_id(),
@@ -93,20 +88,25 @@ def decide_process_handoff(client_id: str, from_id: str, to_id: str, decision: D
     assert_write_allowed("confermare un collegamento fra processi")
     with workspace_connection() as session:
         _lock_pair(session, client_id, from_id, to_id)
-        row = session.get(WorkspaceProcessHandoff, (from_id, to_id))
-        drawings = _drawings(session, (from_id, to_id))
-        shared = _shared(drawings[from_id], drawings[to_id])
-        if row is None:
-            row = WorkspaceProcessHandoff(
-                from_process_id=from_id, to_process_id=to_id, tenant_id=tenant_id(),
-                origin="name" if shared else "consultant",
-                goes_back=_comes_before(session, to_id, from_id), events_json="[]",
-            )
-            session.add(row)
-        # La decisione poggia su quello che i disegni dicono oggi.
-        kept = [name for name in json.loads(row.events_json) if _still_drawn(name, row, drawings)]
-        row.events_json = _written([*kept, *shared])
-        row.state, row.updated_at = decision, now_iso()
+        record_decision(session, from_id, to_id, decision)
+
+
+def record_decision(session: Session, from_id: str, to_id: str, decision: Decision) -> None:
+    """La decisione, dentro la transazione di chi chiama, che ha gia' preso il blocco sull'azienda."""
+    row = session.get(WorkspaceProcessHandoff, (from_id, to_id))
+    drawings = _drawings(session, (from_id, to_id))
+    shared = _shared(drawings[from_id], drawings[to_id])
+    if row is None:
+        row = WorkspaceProcessHandoff(
+            from_process_id=from_id, to_process_id=to_id, tenant_id=tenant_id(),
+            origin="name" if shared else "consultant",
+            goes_back=_comes_before(session, to_id, from_id), events_json="[]",
+        )
+        session.add(row)
+    # La decisione poggia su quello che i disegni dicono oggi.
+    kept = [name for name in json.loads(row.events_json) if _still_drawn(name, row, drawings)]
+    row.events_json = _written([*kept, *shared])
+    row.state, row.updated_at = decision, now_iso()
 
 
 def forget_handoff_decision(client_id: str, from_id: str, to_id: str) -> None:
@@ -120,6 +120,69 @@ def forget_handoff_decision(client_id: str, from_id: str, to_id: str) -> None:
         if row.origin == "split":
             row.state, row.updated_at = "suggested", now_iso()
         else:
+            session.delete(row)
+
+
+def list_handoff_contents(client_id: str) -> list[dict[str, Any]]:
+    """Che cosa passa fra i processi attivi dell'azienda, dove il consulente l'ha scritto."""
+    with workspace_connection() as session:
+        active = _active(client_id)
+        rows = session.scalars(
+            select(WorkspaceHandoffContent).where(
+                WorkspaceHandoffContent.tenant_id == tenant_id(),
+                WorkspaceHandoffContent.from_process_id.in_(active),
+                WorkspaceHandoffContent.to_process_id.in_(active),
+            ).order_by(WorkspaceHandoffContent.from_process_id, WorkspaceHandoffContent.to_process_id)
+        )
+        return [_content(row) for row in rows]
+
+
+def describe_handoff(
+    client_id: str, from_id: str, to_id: str, *,
+    what: str, channel: str, wait_minutes: int | None, incomplete_percent: int | None, note: str,
+) -> dict[str, Any]:
+    """Scrive che cosa passa da ``from_id`` a ``to_id``, al posto di quello che c'era.
+
+    Raises:
+        HandoffNotFound: un processo non c'e', o sono lo stesso.
+    """
+    assert_write_allowed("descrivere un collegamento fra processi")
+    with workspace_connection() as session:
+        _lock_pair(session, client_id, from_id, to_id)
+        return record_content(
+            session, from_id, to_id,
+            what=what, channel=channel, wait_minutes=wait_minutes, incomplete_percent=incomplete_percent, note=note,
+        )
+
+
+def record_content(session: Session, from_id: str, to_id: str, **fields: Any) -> dict[str, Any]:
+    """Scrive i campi dichiarati e lascia gli altri com'erano, dentro la transazione di chi chiama.
+
+    Raises:
+        ValueError: non c'era ancora una descrizione e ``what`` manca.
+    """
+    row = session.get(WorkspaceHandoffContent, (from_id, to_id))
+    if row is None:
+        if not fields.get("what"):
+            raise ValueError("Manca che cosa passa fra i due processi.")
+        row = WorkspaceHandoffContent(
+            from_process_id=from_id, to_process_id=to_id, tenant_id=tenant_id(), channel="", note=""
+        )
+        session.add(row)
+    for name, value in fields.items():
+        setattr(row, name, value)
+    row.updated_at = now_iso()
+    session.flush()
+    return _content(row)
+
+
+def clear_handoff_content(client_id: str, from_id: str, to_id: str) -> None:
+    """Toglie la descrizione: il collegamento resta. Raises: ``HandoffNotFound``."""
+    assert_write_allowed("togliere la descrizione di un collegamento fra processi")
+    with workspace_connection() as session:
+        _lock_pair(session, client_id, from_id, to_id)
+        row = session.get(WorkspaceHandoffContent, (from_id, to_id))
+        if row is not None:
             session.delete(row)
 
 
@@ -161,6 +224,25 @@ def save_split_handoffs(session: Session, family: Iterable[str], handoffs: Itera
 
 
 # --------------------------------------------------------------------------- #
+
+
+def _active(client_id: str) -> Select[tuple[str]]:
+    """Gli id dei processi attivi dell'azienda, se lei e i loro progetti non sono archiviati."""
+    return select(WorkspaceProcess.id).join(WorkspaceProject).join(
+        WorkspaceClient, WorkspaceProject.client_id == WorkspaceClient.id
+    ).where(
+        WorkspaceClient.id == client_id, WorkspaceClient.archived_at.is_(None),
+        WorkspaceProject.archived_at.is_(None), WorkspaceProcess.archived_at.is_(None),
+        WorkspaceProcess.tenant_id == tenant_id(),
+    )
+
+
+def _content(row: WorkspaceHandoffContent) -> dict[str, Any]:
+    return {
+        "from_process_id": row.from_process_id, "to_process_id": row.to_process_id,
+        "what": row.what, "channel": row.channel, "wait_minutes": row.wait_minutes,
+        "incomplete_percent": row.incomplete_percent, "note": row.note, "updated_at": row.updated_at,
+    }
 
 
 def _lock_pair(session: Session, client_id: str, from_id: str, to_id: str) -> None:

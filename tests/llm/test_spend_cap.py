@@ -352,6 +352,7 @@ def test_the_queues_skip_that_account_and_keep_its_work(two_accounts):
         ("evidence", "due_source_claims"),
         ("evidence", "due_source_reconcile"),
         ("evidence", "due_source_graph"),
+        ("source_tidy", "due_source_tidies"),
         ("plans", "due_plan_materializations"),
         ("conformance", "due_conformance_checks"),
     ],

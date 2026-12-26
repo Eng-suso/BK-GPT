@@ -6,14 +6,16 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import and_, case, delete, or_, select
 
 from backend.llm.spend_cap import accounts_over_share
 from backend.local_store import across_tenants
 from backend.workspace_database._common import now_iso, tenant_id, tenant_row
+from backend.workspace_database.claim_decisions import Decisions, requeue_opponents
 from backend.workspace_storage import (
     WorkspaceClaimRelation,
     WorkspaceEvidenceSegment,
+    WorkspaceProcess,
     WorkspaceSource,
     WorkspaceSourceClaim,
     workspace_connection,
@@ -39,7 +41,8 @@ CLAIMS_BACKOFF_SECONDS = 60
 
 
 # Un'estrazione lunga dura quanto il modello: il lease la copre intera.
-CLAIMS_LEASE_SECONDS = 900
+# Sedici letture, quattro alla volta, ognuna con il timeout piu' lungo.
+CLAIMS_LEASE_SECONDS = 1_800
 
 
 def due_source_claims(limit: int = 1, *, only_tenant_id: str | None = None) -> list[dict]:
@@ -119,14 +122,15 @@ def complete_source_claims(source_id: str, result: "ClaimsResult", *, content_ha
         source.claims_status = "done"
         source.claims_next_attempt_at = None
         # P1.13: prima di andare nel grafo, le affermazioni nuove si
-        # confrontano con quelle degli altri file del processo.
+        # confrontano con quelle degli altri file del progetto.
         source.reconcile_status = "pending"
         source.reconcile_attempts = 0
         source.reconcile_error = None
         source.reconcile_next_attempt_at = now
         # Fatto, ma non tutto: lo si dice invece di farlo credere completo.
         source.claims_error = (
-            f"Lette le prime porzioni: {result.segments_left_out} rimaste fuori per la lunghezza."
+            f"File molto lungo: le ultime {result.segments_left_out} porzioni non sono state analizzate. "
+            "Dividere il file per analizzarle."
             if result.segments_left_out
             else None
         )
@@ -158,10 +162,10 @@ RECONCILE_MAX_ATTEMPTS = 3
 RECONCILE_BACKOFF_SECONDS = 60
 
 
-RECONCILE_LEASE_SECONDS = 900
+RECONCILE_LEASE_SECONDS = 1_800
 
 
-def _queue_graph(source: WorkspaceSource) -> None:
+def queue_graph(source: WorkspaceSource) -> None:
     """La fonte entra nella coda del grafo (P1.14), che sostituisce cio' che c'era."""
     source.graph_status = "pending"
     source.graph_attempts = 0
@@ -170,7 +174,7 @@ def _queue_graph(source: WorkspaceSource) -> None:
 
 
 def due_source_reconcile(limit: int = 1, *, only_tenant_id: str | None = None) -> list[dict]:
-    """Prende in carico le fonti da confrontare con gli altri file del processo.
+    """Prende in carico le fonti da confrontare con gli altri file del progetto.
 
     Il tentativo si conta alla presa in carico, come nelle altre code.
     """
@@ -195,7 +199,7 @@ def due_source_reconcile(limit: int = 1, *, only_tenant_id: str | None = None) -
                 row.reconcile_next_attempt_at = None
                 row.reconcile_error = row.reconcile_error or "Il confronto si e' interrotto troppe volte."
                 # Il grafo non aspetta un confronto che non arrivera'.
-                _queue_graph(row)
+                queue_graph(row)
                 continue
             row.reconcile_attempts += 1
             row.reconcile_next_attempt_at = lease_until
@@ -213,33 +217,44 @@ def due_source_reconcile(limit: int = 1, *, only_tenant_id: str | None = None) -
 
 
 def _claims_as_input(session, sources: list) -> list[dict]:
-    # Righe ORM o tuple (`id`, `name`): servono solo quei due campi.
-    names = {source.id: source.name for source in sources}
-    if not names:
+    """Le affermazioni di queste fonti, nell'ordine in cui le fonti arrivano."""
+    # Righe ORM o tuple (`id`, `name`, `process_id`): servono solo quei campi.
+    if not sources:
         return []
+    names = {source.id: source.name for source in sources}
+    order = {source.id: position for position, source in enumerate(sources)}
+    processes = dict(
+        session.execute(
+            select(WorkspaceProcess.id, WorkspaceProcess.name)
+            .where(WorkspaceProcess.id.in_({source.process_id for source in sources if source.process_id}))
+            .where(WorkspaceProcess.tenant_id == tenant_id())
+        ).tuples().all()
+    )
+    process_of = {source.id: processes.get(source.process_id) for source in sources}
     rows = session.execute(
         select(WorkspaceSourceClaim)
         .where(WorkspaceSourceClaim.source_id.in_(list(names)))
         .order_by(WorkspaceSourceClaim.source_id, WorkspaceSourceClaim.ordinal)
     ).scalars().all()
     return [
-        {"id": row.id, "statement": row.statement, "source_id": row.source_id, "source_name": names[row.source_id]}
-        for row in rows
+        {"id": row.id, "statement": row.statement, "source_id": row.source_id, "source_name": names[row.source_id],
+         "process_name": process_of[row.source_id]}
+        for row in sorted(rows, key=lambda row: order[row.source_id])
     ]
 
 
 def reconcile_inputs(source_id: str) -> tuple[list[dict], list[dict]]:
     """Le affermazioni della fonte e quelle degli altri file con cui confrontarle.
 
-    Gli altri file sono quelli confermati, gia' estratti, dello stesso progetto e
-    dello stesso processo. Un file a livello di progetto (senza processo) si
-    confronta con tutti i file del progetto, e tutti con lui. Le fonti del cliente
+    Gli altri file sono quelli confermati, gia' estratti, dello stesso progetto: prima
+    quelli dello stesso processo, poi quelli senza processo, poi quelli degli altri
+    processi (ONB-6), cosi' un tetto taglia i piu' lontani. Le fonti del cliente
     (P1.16) valgono per tutti i suoi progetti: entrano nel confronto di ogni file
     del cliente, e una fonte del cliente si confronta con tutti.
 
     Returns:
         `(nuove, gia' presenti)`, entrambe con `id`, `statement`, `source_id`,
-        `source_name`.
+        `source_name`, `process_name`.
     """
     with workspace_connection() as session:
         source = tenant_row(session, WorkspaceSource, source_id)
@@ -247,9 +262,8 @@ def reconcile_inputs(source_id: str) -> tuple[list[dict], list[dict]]:
             return [], []
         client_wide = and_(WorkspaceSource.project_id.is_(None), WorkspaceSource.client_id == source.client_id)
         # Solo id e nome: la riga intera porta con se' il testo estratto.
-        # In ordine di id, lo stesso in cui le affermazioni arrivano al prompt.
         others = (
-            select(WorkspaceSource.id, WorkspaceSource.name)
+            select(WorkspaceSource.id, WorkspaceSource.name, WorkspaceSource.process_id)
             .where(WorkspaceSource.tenant_id == source.tenant_id)
             .where(WorkspaceSource.id != source.id)
             .where(WorkspaceSource.status == "approved")
@@ -258,20 +272,14 @@ def reconcile_inputs(source_id: str) -> tuple[list[dict], list[dict]]:
         if source.project_id is None:
             others = others.where(WorkspaceSource.client_id == source.client_id)
         else:
-            same_project = WorkspaceSource.project_id == source.project_id
-            if source.process_id:
-                same_project = and_(
-                    same_project,
-                    or_(WorkspaceSource.process_id.is_(None), WorkspaceSource.process_id == source.process_id),
-                )
-            others = others.where(or_(same_project, client_wide))
-        return (
-            _claims_as_input(session, [source]),
-            _claims_as_input(
-                session,
-                list(session.execute(others.order_by(WorkspaceSource.id).limit(MAX_RECONCILE_CANDIDATES)).all()),
-            ),
+            others = others.where(or_(WorkspaceSource.project_id == source.project_id, client_wide))
+        distance = case(
+            (WorkspaceSource.process_id == source.process_id, 0),
+            (WorkspaceSource.process_id.is_(None), 1),
+            else_=2,
         )
+        nearest = others.order_by(distance, WorkspaceSource.id).limit(MAX_RECONCILE_CANDIDATES)
+        return _claims_as_input(session, [source]), _claims_as_input(session, list(session.execute(nearest).all()))
 
 
 def complete_source_reconcile(source_id: str, result: "ReconcileResult") -> int | None:
@@ -307,11 +315,12 @@ def complete_source_reconcile(source_id: str, result: "ReconcileResult") -> int 
         source.reconcile_status = "done"
         source.reconcile_next_attempt_at = None
         source.reconcile_error = (
-            f"Confrontata con le prime affermazioni: {result.existing_left_out} rimaste fuori per la lunghezza."
+            f"Il progetto ha molte affermazioni: {result.existing_left_out} non sono state confrontate."
             if result.existing_left_out
             else None
         )
-        _queue_graph(source)
+        queue_graph(source)
+        requeue_opponents(session, source_id)
         session.flush()
         return len(result.relations)
 
@@ -330,7 +339,7 @@ def fail_source_reconcile(source_id: str, *, error: str, permanent: bool) -> Non
         if permanent or source.reconcile_attempts >= RECONCILE_MAX_ATTEMPTS:
             source.reconcile_status = "failed"
             source.reconcile_next_attempt_at = None
-            _queue_graph(source)
+            queue_graph(source)
         else:
             delay = RECONCILE_BACKOFF_SECONDS * (2 ** max(0, source.reconcile_attempts - 1))
             source.reconcile_next_attempt_at = (datetime.now(UTC) + timedelta(seconds=delay)).isoformat(
@@ -357,6 +366,13 @@ def _sides(session, relation: WorkspaceClaimRelation, source_id: str):
     return (claim, other) if claim.source_id == source_id else (other, claim)
 
 
+def _decisions_on(session, relations: list[WorkspaceClaimRelation]) -> Decisions:
+    claims = {one for relation in relations for one in (relation.claim_id, relation.other_claim_id)}
+    return Decisions(session, session.scalars(
+        select(WorkspaceSourceClaim.source_id).where(WorkspaceSourceClaim.id.in_(claims))
+    ).all())
+
+
 def graph_divergences(source_id: str) -> list[dict]:
     """Le divergenze di questa fonte da portare nel grafo come contraddizioni.
 
@@ -373,11 +389,14 @@ def graph_divergences(source_id: str) -> list[dict]:
         if tenant_row(session, WorkspaceSource, source_id) is None:
             return []
         out = []
-        for relation in _relations_touching(session, source_id):
+        relations = _relations_touching(session, source_id)
+        decisions = _decisions_on(session, relations)
+        for relation in relations:
             if relation.kind != "divergence":
                 continue
             mine, theirs = _sides(session, relation, source_id)
-            if not theirs.kg_claim_id:
+            # Decisa dal consulente non e' piu' una domanda aperta.
+            if not theirs.kg_claim_id or decisions.between(mine, theirs):
                 continue
             out.append(
                 {
@@ -419,10 +438,12 @@ def list_claim_relations(source_id: str) -> list[dict]:
     from backend.memory.provenance import DIVERGENCE_LABEL_IT
 
     def side(claim: WorkspaceSourceClaim, source: WorkspaceSource) -> dict:
+        process = tenant_row(session, WorkspaceProcess, source.process_id) if source.process_id else None
         return {
             "claim_id": claim.id,
             "source_id": source.id,
             "source_name": source.name,
+            "process_name": process.name if process else None,
             "statement": claim.statement,
             "anchor_ref": claim.anchor_ref,
             "quote": claim.quote,
@@ -433,7 +454,9 @@ def list_claim_relations(source_id: str) -> list[dict]:
         if tenant_row(session, WorkspaceSource, source_id) is None:
             return []
         out = []
-        for relation in _relations_touching(session, source_id):
+        relations = _relations_touching(session, source_id)
+        decisions = _decisions_on(session, relations)
+        for relation in relations:
             mine, theirs = _sides(session, relation, source_id)
             out.append(
                 {
@@ -446,6 +469,7 @@ def list_claim_relations(source_id: str) -> list[dict]:
                     "explanation": relation.explanation,
                     "claim": side(mine, session.get(WorkspaceSource, mine.source_id)),
                     "other": side(theirs, session.get(WorkspaceSource, theirs.source_id)),
+                    "decision": decisions.between(mine, theirs) if relation.kind == "divergence" else None,
                 }
             )
         return out
@@ -498,16 +522,18 @@ def due_source_graph(limit: int = 1, *, only_tenant_id: str | None = None) -> li
                     "process_id": row.process_id,
                     "content_hash": row.content_hash,
                     "byte_size": row.byte_size,
+                    "lease": lease_until,
                 }
             )
         session.flush()
         return claimed
 
 
-def complete_source_graph(source_id: str) -> None:
+def complete_source_graph(source_id: str, lease: str) -> None:
+    """Fatto, se nel frattempo la fonte non e' stata rimessa in coda: allora si ripassa."""
     with workspace_connection() as session:
-        source = tenant_row(session, WorkspaceSource, source_id)
-        if source is None:
+        source = session.get(WorkspaceSource, source_id, with_for_update=True)
+        if source is None or source.tenant_id != tenant_id() or source.graph_next_attempt_at != lease:
             return
         source.graph_status = "done"
         source.graph_next_attempt_at = None
@@ -544,6 +570,7 @@ def list_source_claims(source_id: str) -> list[dict]:
             .where(WorkspaceSourceClaim.tenant_id == tenant_id())
             .order_by(WorkspaceSourceClaim.ordinal)
         ).scalars().all()
+        decisions = Decisions(session, [source_id])
         return [
             {
                 "id": row.id,
@@ -555,13 +582,18 @@ def list_source_claims(source_id: str) -> list[dict]:
                 "quote": row.quote,
                 "quote_verified": row.quote_verified,
                 "extracted_at": row.extracted_at,
+                "superseded": decisions.superseded(row),
+                "confirmed": decisions.confirmed(row),
             }
             for row in rows
         ]
 
 
 def list_claims_for_sources(source_ids: list[str]) -> list[dict]:
-    """Le affermazioni di piu' fonti del tenant corrente, in una sola lettura."""
+    """Le affermazioni che valgono, di piu' fonti del tenant corrente, in una sola lettura.
+
+    Quelle superate da un'altra versione (ONB-7) restano fuori.
+    """
     if not source_ids:
         return []
     with workspace_connection() as session:
@@ -571,10 +603,11 @@ def list_claims_for_sources(source_ids: list[str]) -> list[dict]:
             .where(WorkspaceSourceClaim.tenant_id == tenant_id())
             .order_by(WorkspaceSourceClaim.source_id, WorkspaceSourceClaim.ordinal)
         ).scalars().all()
+        decisions = Decisions(session, source_ids)
         return [
             {"id": row.id, "statement": row.statement, "quote": row.quote,
              "quote_verified": row.quote_verified, "source_id": row.source_id}
-            for row in rows
+            for row in rows if not decisions.superseded(row)
         ]
 
 
