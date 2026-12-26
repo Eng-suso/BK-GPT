@@ -393,6 +393,9 @@ class PhaseFold:
             following = next((scope for scope in after if scope), None)
             if following is not None and (None not in before or not certain):
                 return following
+            # Piu' fasi che arrivano alla fine si incontrano nella vista d'insieme: dentro una di loro sembrerebbe un giro.
+            if len(inside_before) > 1 and all(scope == "" for scope in after):
+                return ""
         elif inside_before:
             return before[0] or next(iter(inside_before))
         if certain:
