@@ -2,6 +2,7 @@
 
     .venv/bin/python -m scripts.anomaly_reference planted [--write]
     .venv/bin/python -m scripts.anomaly_reference clean [--write]
+    .venv/bin/python -m scripts.anomaly_reference real [--write]
 
 Che cosa si accompagna a un esito, su log in cui non dipende da nulla (``nothing``) o da una cosa sola, con altre che la
 accompagnano soltanto (``causes``):
@@ -9,12 +10,14 @@ accompagnano soltanto (``causes``):
     .venv/bin/python -m scripts.anomaly_reference nothing [--write]
     .venv/bin/python -m scripts.anomaly_reference causes [--write]
 
+Le soglie si scelgono con ``--first 0``; il risultato scritto viene da semi mai guardati prima.
 Risultati in ``docs/vpt/bench-oc/anomalies.json``: solo conteggi.
 """
 
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import os
 import random
@@ -24,6 +27,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from statistics import fmean
 from typing import Any
@@ -39,10 +43,13 @@ from backend.eventlog.linked import ACTIVITY, TIMESTAMP  # noqa: E402
 from backend.eventlog.mapping import ColumnMapping, apply_mapping  # noqa: E402
 from backend.eventlog.readers import read_table  # noqa: E402
 from backend.eventlog.workbench import Prepared  # noqa: E402
-from scripts.change_reference import arrivals, every  # noqa: E402
+from scripts.change_reference import PERFORMANCE, arrivals, every  # noqa: E402
+from scripts.fetch_datasets import dataset_path, load_manifest  # noqa: E402
 
 RESULT = ROOT / "docs" / "vpt" / "bench-oc" / "anomalies.json"
 _DAY = 86_400.0
+#: Il primo seme dei log generati.
+FIRST = 0
 
 #: Specie inserite, e i motivi con cui DeliR le puo' dire.
 KINDS: dict[str, tuple[str, ...]] = {
@@ -223,7 +230,7 @@ def total(rows: Sequence[dict[str, Any]], name: str) -> dict[str, int]:
 
 
 def planted() -> dict[str, Any]:
-    rows = every(one_log, [(seed, True) for seed in range(120)])
+    rows = every(one_log, [(seed, True) for seed in range(FIRST, FIRST + 120)])
     kinds, missed = total(rows, "kinds"), total(rows, "missed")
     print("motivo sbagliato", total(rows, "wrong"), "f minimo", sorted(round(row["f"], 2) for row in rows)[:8])
     return {
@@ -234,12 +241,131 @@ def planted() -> dict[str, Any]:
 
 
 def clean() -> dict[str, Any]:
-    rows = every(one_log, [(seed, False) for seed in range(1000, 1200)])
+    rows = every(one_log, [(seed, False) for seed in range(FIRST + 1000, FIRST + 1200)])
     return {
         "logs": len(rows), "objects": sum(row["objects"] for row in rows), "flagged": sum(row["found"] for row in rows),
         "share": round(sum(row["found"] for row in rows) / sum(row["objects"] for row in rows), 4),
         "worst": round(max(row["found"] / row["objects"] for row in rows), 4), "why": total(rows, "false"),
     }
+
+
+# --------------------------------------------------------------------------- #
+# Log pubblici, com'erano e con anomalie inserite
+# --------------------------------------------------------------------------- #
+
+#: Un evento di un log vero: attivita', quando finisce, chi l'ha svolta.
+Told = tuple[str, float, str]
+REAL = {"order-management": 2000, "procure-to-pay": 2000, "bpic2017": 6000}
+
+
+def told_lives(name: str) -> dict[str, list[Told]]:
+    item = next(one for one in json.loads(PERFORMANCE.read_text(encoding="utf-8"))["logs"] if one["name"] == name)
+    path = dataset_path(load_manifest()[item["dataset"]]) / item["file"]
+    content = path.read_bytes()
+    table = read_table(path.name.removesuffix(".gz"), gzip.decompress(content) if path.suffix == ".gz" else content)
+    mapping = ColumnMapping.model_validate(item["mapping"])
+    cases = apply_mapping(table, mapping)[0].cases()
+    chosen = random.Random(1).sample(sorted(cases), min(REAL[name], len(cases)))
+    return {one: [(event.activity, event.end.timestamp(), event.resource or "") for event in cases[one]] for one in chosen}
+
+
+def as_log(lives: dict[str, list[Told]]) -> Prepared:
+    lines = ["caso;attività;fine;persona"]
+    lines += [f"{one};{name};{datetime.fromtimestamp(at, UTC):%Y-%m-%d %H:%M:%S};{who}" for one, events in lives.items() for name, at, who in events]
+    table = read_table("log.csv", "\n".join(lines).encode())
+    mapping = ColumnMapping.model_validate({
+        "case_id": ["caso"], "activity": ["attività"], "end": "fine", "resource": "persona", "timestamps": {"timezone": "UTC"},
+    })
+    return Prepared(table, mapping, *apply_mapping(table, mapping))
+
+
+class Spoiler:
+    """Rovina qualche oggetto di un log vero, con cio' che in quel log non succede mai o quasi: lo dicono i suoi conti."""
+
+    def __init__(self, lives: dict[str, list[Told]], draw: random.Random) -> None:
+        self.draw = draw
+        times = {one: Counter(name for name, _, _ in events) for one, events in lives.items()}
+        count, held = len(lives), Counter(name for found in times.values() for name in found)
+        again = Counter(name for found in times.values() for name, seen in found.items() if seen > 1)
+        self.last = Counter(events[-1][0] for events in lives.values()).most_common(1)[0][0]
+        #: Sempre presenti, e mai ripetute.
+        self.always = {name for name, seen in held.items() if seen >= count * 0.995} - {self.last}
+        self.once = {name for name, seen in held.items() if again[name] <= seen * 0.002} - {self.last}
+        self.longest: dict[str, float] = {}
+        first: Counter[tuple[str, str]] = Counter()
+        for events in lives.values():
+            place = {name: at for at, (name, _, _) in reversed(list(enumerate(events)))}
+            sure = sorted(self.always & set(place), key=lambda name: place[name])
+            first.update((one, two) for at, one in enumerate(sure) for two in sure[at + 1:])
+            for (_, before, _), (name, after, _) in pairwise(events):
+                self.longest[name] = max(self.longest.get(name, 0.0), after - before)
+        self.ordered = [(one, two) for (one, two), seen in first.items() if first[two, one] <= seen * 0.002]
+        self.does = Counter((who, name) for events in lives.values() for name, _, who in events if who)
+        self.works = Counter(who for events in lives.values() for _, _, who in events if who)
+
+    def spoil(self, events: list[Told], kind: str) -> list[Told] | None:
+        """``None`` se su questo oggetto quella specie non si puo' inserire."""
+        draw, names = self.draw, [name for name, _, _ in events]
+        if kind == "foreign":
+            at = draw.randint(1, len(events) - 1)
+            return [*events[:at], (draw.choice(("Estranea 1", "Estranea 2", "Estranea 3")), events[at - 1][1], events[at - 1][2]), *events[at:]]
+        if kind == "skipped":
+            # Chi non ha concluso non ha saltato niente: puo' ancora farla.
+            allowed = [name for name in self.always if name in names[1:]] if self.last in names else []
+            gone = draw.choice(allowed) if allowed else None
+            return [event for event in events if event[0] != gone] if gone else None
+        if kind == "repeated":
+            allowed = [at for at, name in enumerate(names[:-1]) if name in self.once]
+            if not allowed:
+                return None
+            name, _, who = events[draw.choice(allowed)]
+            return [*events[:-1], (name, events[-2][1], who), events[-1]]
+        if kind == "moved":
+            allowed = [(one, two) for one, two in self.ordered if one in names and two in names]
+            if not allowed:
+                return None
+            one, two = draw.choice(allowed)
+            here, there = names.index(one), names.index(two)
+            moved = [event for at, event in enumerate(events) if at != there]
+            return [*moved[:here], (two, events[here][1] - 1, events[there][2]), *moved[here:]]
+        if kind == "slow":
+            at = draw.randint(1, len(events) - 1)
+            extra = self.longest[names[at]] * 2
+            return [*events[:at], *((name, when + extra, who) for name, when, who in events[at:])]
+        people = [who for who, count in self.works.items() if count >= 300]
+        allowed_people = [(at, who) for at, name in enumerate(names) for who in people if not self.does[who, name]]
+        if not allowed_people:
+            return None
+        at, who = draw.choice(allowed_people)
+        return [*events[:at], (events[at][0], events[at][1], who), *events[at + 1:]]
+
+
+def one_real(job: tuple[str, int]) -> dict[str, Any]:
+    name, seed = job
+    lives, draw = told_lives(name), random.Random(seed)
+    before = anomalies(as_log(lives))
+    already = {one.object for one in before.found}
+    spoiler, planted = Spoiler(lives, draw), dict[str, str]()
+    for one in draw.sample([one for one in lives if one not in already and len(lives[one]) > 3], int(len(lives) * 0.05)):
+        for kind in draw.sample(REAL_KINDS, len(REAL_KINDS)):
+            spoiled = spoiler.spoil(lives[one], kind)
+            if spoiled is not None:
+                lives[one], planted[one] = spoiled, kind
+                break
+    found = {one.object: one.reasons[0].kind for one in anomalies(as_log(lives), closed_by=before.closed_by).found}
+    kinds, hit = Counter(planted.values()), Counter(kind for one, kind in planted.items() if one in found)
+    named = sum(found.get(one) in KINDS[kind] for one, kind in planted.items())
+    return {
+        "objects": len(lives), "already": len(already), "why": dict(Counter(one.reasons[0].kind for one in before.found)), "planted": len(planted),
+        "found": hit.total(), "share": round(hit.total() / len(planted), 3), "named": named, "by_kind": {kind: f"{hit[kind]}/{count}" for kind, count in sorted(kinds.items())},
+    }
+
+
+REAL_KINDS = ("skipped", "foreign", "repeated", "moved", "slow", "wrong_performer")
+
+
+def real() -> dict[str, Any]:
+    return dict(zip(REAL, every(one_real, [(name, FIRST + 5) for name in REAL]), strict=True))
 
 
 # --------------------------------------------------------------------------- #
@@ -310,12 +436,12 @@ def one_outcome(job: tuple[int, str | None]) -> dict[str, Any]:
 
 
 def nothing() -> dict[str, Any]:
-    rows = every(one_outcome, [(seed, None) for seed in range(240)])
+    rows = every(one_outcome, [(seed, None) for seed in range(FIRST, FIRST + 240)])
     return {"logs": len(rows), "with_false": sum(row["declared"] > 0 for row in rows)}
 
 
 def causes() -> dict[str, Any]:
-    rows = every(one_outcome, [(seed, cause) for cause in TRUE for seed in range(120)])
+    rows = every(one_outcome, [(seed, cause) for cause in TRUE for seed in range(FIRST, FIRST + 120)])
     return {
         cause: {
             "logs": len(mine), "kept": sum(row["kept"] for row in mine), "friend": dict(Counter(row["friend"] for row in mine)),
@@ -325,16 +451,19 @@ def causes() -> dict[str, Any]:
     }
 
 
-MODES: dict[str, Callable[[], dict[str, Any]]] = {"planted": planted, "clean": clean, "nothing": nothing, "causes": causes}
+MODES: dict[str, Callable[[], dict[str, Any]]] = {"real": real, "planted": planted, "clean": clean, "nothing": nothing, "causes": causes}
 
 
 def main() -> None:
     reader = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     reader.add_argument("mode", choices=MODES)
     reader.add_argument("--write", action="store_true")
+    reader.add_argument("--first", type=int, default=0)
     chosen = reader.parse_args()
+    global FIRST
+    FIRST = chosen.first
     began = time.monotonic()
-    result = MODES[chosen.mode]()
+    result = MODES[chosen.mode]() | {"first_seed": FIRST}
     print(json.dumps(result, ensure_ascii=False), f"in {time.monotonic() - began:.0f} s")
     if chosen.write:
         kept = json.loads(RESULT.read_text(encoding="utf-8")) if RESULT.exists() else {}

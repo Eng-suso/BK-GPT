@@ -39,7 +39,8 @@ RARE = 0.02
 RARE_FOR_PERSON = 0.05
 #: Il 95% di confidenza, da un lato solo.
 _Z = 1.645
-#: Quanti scarti interquartili oltre il terzo quartile, sui logaritmi: una coda lunga ma regolare resta dentro.
+#: Quante volte la distanza fra il 75% e il 95% dei valori, oltre il 95%, sui logaritmi: una coda lunga ma regolare resta
+#: dentro. Si guarda solo la parte alta: le attese quasi nulle sono spesso un'altra specie di attesa.
 _FAR = 2.2
 _FEW = 0.05
 #: Sotto questi confronti una misura non ha un «solito».
@@ -232,7 +233,7 @@ def _waits(view: Checker) -> list[tuple[str, Reason]]:
             previous, ready = event.activity, event.end if ready is None else max(ready, event.end)
     found = []
     for (before, activity), waits in taken.items():
-        far = _far([wait for wait, _, _ in waits])
+        far = _far([wait for wait, _, _ in waits], RARE / 2)
         for index in far:
             wait, one, event = waits[index]
             usual = float(np.median([item[0] for item in waits]))
@@ -240,21 +241,23 @@ def _waits(view: Checker) -> list[tuple[str, Reason]]:
     return found
 
 
-def _far(values: Sequence[float], least: float = 0.0) -> list[int]:
+def _far(values: Sequence[float], most: float, least: float = 0.0) -> list[int]:
     if len(values) < MIN_MEASURES:
         return []
     scale = np.log1p(np.asarray(values, dtype=np.float64))
-    low, high = np.quantile(scale, (0.25, 0.75))
+    low, high = np.quantile(scale, (0.75, 0.95))
     far = np.flatnonzero(scale > high + _FAR * max(high - low, least))
     # Se sono in tanti non e' una stranezza: gli oggetti sono di due specie.
-    return far.tolist() if rare(len(far), len(values), _FEW) else []
+    return far.tolist() if rare(len(far), len(values), most) else []
 
 
 def _people(view: Checker) -> list[tuple[str, Reason]]:
     who = [(event, name) for event in view.log_events if (name := person(event)) is not None]
     pair = Counter((name, event.activity) for event, name in who)
     works, done = Counter(name for _, name in who), Counter(event.activity for event, _ in who)
-    seldom = {key for key, count in pair.items() if rare(count, works[key[0]], RARE_FOR_PERSON)}
+    usual = {activity: count / max(1, len(who)) for activity, count in done.items()}
+    seldom = {key for key, count in pair.items() if rare(count, works[key[0]], min(RARE_FOR_PERSON, usual[key[1]] / 4))}
+    # Un quarto del solito, con la stessa confidenza: chi ha lavorato poco non ha ancora un'abitudine.
     # Se la svolgono in tanti ogni tanto, e' un'attivita' di tutti: nessuno e' insolito.
     by_them = Counter[str]()
     for name, activity in seldom:
@@ -277,7 +280,7 @@ def _links(view: Checker, others: dict[str, Checker]) -> list[tuple[str, Reason]
         counts = [len(codes) for codes in held.values()]
         objects = list(held)
         usual = float(np.median(counts))
-        for index in _far(counts, least=np.log(1.5)):
+        for index in _far(counts, _FEW, least=np.log(1.5)):
             most = sum(count >= counts[index] for count in counts)
             found.append((objects[index], Reason("linked", kind, "", most, len(counts), counts[index], usual)))
         whole = [one for one in objects if one in view.concluded and one not in view.cut_at_start]
