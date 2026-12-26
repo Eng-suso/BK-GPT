@@ -18,7 +18,7 @@ from itertools import chain
 from backend.eventlog.discovery import Block, tidy
 from backend.eventlog.roles import together
 from backend.eventlog.touch_up import anywhere, loosened, recounted, reshaped, tightened
-from backend.eventlog.trial import Trace, Trial, wider
+from backend.eventlog.trial import Trace, Trial
 
 #: Quanto deve far salire il giudizio sui casi da parte, e quello piu' largo.
 _BETTER, _MUCH_BETTER = 0.002, 0.004
@@ -29,7 +29,7 @@ _EXPLAINS, _BY_CHANCE = 0.15, 2
 
 def refined(block: Block, trial: Trial, log: Counter[Trace]) -> Block:
     """Il disegno dopo i ritocchi. ``log``: i casi con i nomi del disegno, per ricontare i passaggi."""
-    wide = wider(trial)
+    wide = trial.wider
     seen, start = {block}, block
     while True:
         best = None

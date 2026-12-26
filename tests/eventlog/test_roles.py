@@ -102,18 +102,23 @@ def test_corrections_are_the_true_minimum_when_a_name_is_repeated(seed):
         assert needed == least if corrections.exact else needed >= least, trace
 
 
-def test_far_cases_are_an_estimate_when_a_shared_step_happens_too_many_times():
-    def branch(*names: str) -> Block:
-        return Block("sequence", 1, children=tuple(Block("step", 1, name) for name in names))
+def test_far_cases_are_an_estimate_only_when_many_long_branches_share_a_step():
+    def drawn(branches: str) -> tuple[Corrections, tuple[str, ...], tuple[str, ...]]:
+        ways = [[*(f"{b}{n}" for n in range(6)), "Controlla"] for b in branches]
+        steps = (Block("sequence", 1, children=tuple(Block("step", 1, name) for name in way)) for way in ways)
+        usual = (*(f"{b}{n}" for b in branches for n in range(6)), *("Controlla",) * len(branches))
+        backwards = (*(f"{b}{n}" for n in reversed(range(6)) for b in branches), *("Controlla",) * len(branches))
+        return Corrections(Block("parallel", 1, children=tuple(steps))), usual, backwards
 
-    corrections = Corrections(Block("parallel", 1, children=tuple(branch(*(f"{b}{n}" for n in range(6)), "Controlla") for b in "abcd")))
-    assert corrections.of((*(f"{b}{n}" for b in "abcd" for n in range(6)), *("Controlla",) * 4)) == 0 and corrections.exact
-    far = tuple(f"{b}{n}" for n in reversed(range(6)) for b in "abcd")
-    # Con quattro comparse si provano tutti i modi di dividerle fra i rami; con sei sono troppi.
-    corrections.of((*far, *("Controlla",) * 4))
-    assert corrections.exact
-    corrections.of((*far, *("Controlla",) * 6))
-    assert not corrections.exact
+    corrections, usual, far = drawn("abcd")
+    # Di ogni ramo resta al suo posto un passo solo: gli altri cinque vanno tolti e rifatti.
+    assert corrections.of(usual) == 0 and corrections.of(far) == 4 * 5 * 2 and corrections.exact
+
+    corrections, usual, far = drawn("abcde")
+    assert corrections.of(usual) == 0 and corrections.exact
+    # Con pochi passi in comune si prova ogni modo di dividerli: il minimo e' esatto anche con cinque rami.
+    assert corrections.of(far[:-4]) == 54 and corrections.exact
+    assert corrections.of(far) >= 5 * 5 * 2 and not corrections.exact
 
 
 def test_a_box_with_the_same_name_is_observed_unless_the_consultant_told_them_apart():
