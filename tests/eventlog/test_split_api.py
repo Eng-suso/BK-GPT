@@ -259,6 +259,54 @@ def test_a_file_with_other_names_for_the_same_steps_is_not_unusual(client, monke
     assert learned == [1]
 
 
+def _orders_with_a_seldom_check() -> bytes:
+    rows = ["Ordine,Passo,Quando"]
+    for case in range(200):
+        steps = ["Ordina", *(["Controlla scorte"] if case % 40 == 0 else []), "Ricevi merce", "Paga"]
+        if case == 7:
+            steps = ["Paga", "Ordina", "Ricevi merce"]
+        rows += [f"C{case:03d},{step},2026-01-{1 + case % 27:02d} {8 + hour:02d}:00:00" for hour, step in enumerate(steps)]
+    return "\n".join(rows).encode()
+
+
+def test_a_step_left_out_to_keep_the_drawing_short_is_not_a_deviation(client):
+    headers = _tenant()
+    process_id = _process(client, headers)
+    log_id = _upload(client, headers, process_id, _orders_with_a_seldom_check(), name="ordini.csv").json()["id"]
+    mapping = {"case_id": ["Ordine"], "activity": ["Passo"], "timestamp": "Quando"}
+    assert client.post(f"/v1/workspace/event-logs/{log_id}/mapping", json={"mapping": mapping}, headers=headers).status_code == 200
+    made = _create(client, headers, log_id, name="Ordini", detail="essential").json()
+    url = f"/v1/workspace/event-logs/{made['event_log']['id']}/conformance"
+
+    body = client.get(url, headers=headers).json()
+    assert body["reference"] == {"activities": 4, "shown": 3, "hidden": [
+        {"activity": "Controlla scorte", "cases": 5, "after": "Ordina", "before": "Ricevi merce"},
+    ]}
+    # Resta fuori solo chi paga prima di ordinare, e i riquadri sono quelli del canvas.
+    assert (body["cases"], body["fitting_cases"], body["unmodeled_activities"]) == (200, 199, {})
+    model = client.get(f"/v1/workspace/processes/{made['process']['id']}", headers=headers).json()["bpmn_model_id"]
+    drawn = client.get(f"/v1/workspace/bpmn-models/{model}", headers=headers).json()["xml"]
+    named = [one for one in body["deviations"] if one["name"] in ("Ordina", "Ricevi merce", "Paga")]
+    assert named and all(one["on_drawing"] and f'id="{one["element_id"]}"' in drawn for one in named)
+    wrong = [case for case in client.get(f"{url}/cases", params={"limit": 200}, headers=headers).json()["cases"] if case["corrections"]]
+    assert [case["case_id"] for case in wrong] == ["C007"]
+
+    # Rinominare un riquadro non cambia il percorso.
+    renamed = drawn.replace('name="Paga"', 'name="Pagamento"')
+    assert client.put(f"/v1/workspace/bpmn-models/{model}", json={"xml": renamed}, headers=headers).status_code == 200
+    again = client.get(url, headers=headers).json()
+    assert again["reference"] == body["reference"]
+    assert "Pagamento" in {one["name"] for one in again["deviations"]} and "Paga" not in {one["name"] for one in again["deviations"]}
+
+    # Un percorso cambiato dal consulente e' la sua regola: si confronta quello, e il passo che non c'e' ne sta fuori.
+    first, second = (re.search(rf'id="([^"]+)" name="{name}"', renamed)[1] for name in ("Ordina", "Pagamento"))
+    swap = {first: second, second: first}
+    changed = re.sub(r"<bpmn:sequenceFlow [^>]*>", lambda flow: re.sub(f"{first}|{second}", lambda one: swap[one[0]], flow[0]), renamed)
+    assert client.put(f"/v1/workspace/bpmn-models/{model}", json={"xml": changed}, headers=headers).status_code == 200
+    edited = client.get(url, headers=headers).json()
+    assert edited["reference"] is None and edited["unmodeled_activities"] == {"Controlla scorte": 5}
+
+
 def test_a_drawing_emptied_by_hand_says_why_it_cannot_be_compared(client):
     headers = _tenant()
     _, log_id = _mapped(client, headers)

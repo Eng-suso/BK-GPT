@@ -16,7 +16,7 @@ from backend.eventlog import jobs, lifecycles, limits, linked_tables, questions,
 from backend.eventlog.comparisons import GROUP_JOINER
 from backend.eventlog.drawing import draw
 from backend.eventlog.ocel_reading import SUFFIXES
-from backend.eventlog.service import EventLogNotFound, clean_filename, mapped_log
+from backend.eventlog.service import BPMN_SOURCE, EventLogNotFound, clean_filename, mapped_log
 from backend.eventlog.split import Detail, Part
 from backend.eventlog.mapping import ColumnMapping
 from backend.schemas.eventlog import (
@@ -42,8 +42,6 @@ from backend.workspace_database.storage_quota import ensure_storage_room
 
 logger = logging.getLogger(__name__)
 
-#: Origine della versione BPMN: il disegno non l'ha fatto ne' una persona ne' un agente.
-BPMN_SOURCE = "event_log"
 #: Quanto si aspetta chi chiede lo stesso processo mentre un altro lo sta creando.
 TURN_SECONDS = 120.0
 
