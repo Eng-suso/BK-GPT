@@ -85,7 +85,7 @@ def _score(name: str, result: TidyResult) -> tuple[Counter[str], list[str]]:
         text = " ".join(value for value, _ in values).lower()
         missing = [
             what for what, found in (
-                ("parola", fact.word.lower() in text), ("ordine", fact.order in text), ("chi", fact.who.lower() in text),
+                ("parola", fact.word.lower() in text), ("ordine", not fact.order or (fact.order, "text") in values), ("chi", fact.who.lower() in text),
                 ("data", not fact.day or (fact.day, "date") in values), ("ore", not fact.hours or (fact.hours, "number") in values),
             ) if not found
         ]
