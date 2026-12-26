@@ -106,5 +106,10 @@
       "logs": 40,
       "with_alarm": 0
     }
+  },
+  "still": {
+    "logs": 216,
+    "with_alarm": 3,
+    "share": 0.0139
   }
 }

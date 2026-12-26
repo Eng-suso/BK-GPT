@@ -106,6 +106,10 @@ class PerformerPeriodResponse(_Read):
 
 class EventLogPerformersResponse(BaseModel):
     column: str | None
+    # Se e' la colonna della risorsa: allora la scelta vale per ogni log del processo, comunque la chiami.
+    resource: bool
+    # I tipi salvati per questa colonna, anche di chi in questo log non compare.
+    saved: dict[str, Performer]
     columns: list[str]
     values: list[PerformerValueResponse]
     other_values: int

@@ -66,7 +66,7 @@ def test_two_periods(client):
     apart = _get(client, headers, log_id, "periods", first_until="2026-01-29", second_since="2026-01-30").json()
     assert {"kind": "activity", "name": "Collauda", "then": ""} in [one["sign"] for one in apart["differences"] if one["supported"]]
     refused = _get(client, headers, log_id, "periods", first_until="2026-01-06", second_since="2026-01-07")
-    assert refused.status_code == 422 and "almeno 30" in refused.json()["detail"]
+    assert refused.status_code == 422 and "almeno 30" in refused.text
     assert _get(client, headers, log_id, "periods", first_until="ieri").status_code == 422
 
 
@@ -79,6 +79,8 @@ def test_performers_are_kept_for_the_next_consultant(client):
     after = _get(client, headers, log_id, "performers").json()
     assert {one["who"]: one["events"] for one in after["kinds"]} == {"person": 600, "bot": 100} and after["events"] == 700
     assert {(one["before"], one["after"]): one["times"] for one in after["handovers"]} == {("person", "bot"): 100, ("bot", "person"): 100}
+    assert after["resource"] and after["saved"] == KINDS["kinds"]
+    assert _get(client, headers, log_id, "performers", column="persona").json()["kinds"] == after["kinds"]
     # Il passaggio al servizio entra fra le differenze del cambiamento.
     [change] = _get(client, headers, log_id, "changes").json()["changes"]
     assert {"kind": "performer", "name": "bot", "then": ""} in [one["sign"] for one in change["differences"]]

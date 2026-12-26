@@ -57,11 +57,12 @@ def performers(event_log_id: str, *, column: str | None = None) -> EventLogPerfo
     """
     log, file, mapping = mapped_log(event_log_id)
     saved = rules_of(log.process_id).performers
-    found = workbench.run(
-        file, mapping, questions.performers, chosen=_chosen(saved) if column in (None, saved.column) else Performers(column), saved=column is None,
-    )
+    known = column is None or column == (saved.column or mapping.resource)
+    found = workbench.run(file, mapping, questions.performers, chosen=_chosen(saved) if known else Performers(column), saved=column is None)
     return EventLogPerformersResponse(
         column=found.column,
+        resource=found.column is not None and found.column == mapping.resource,
+        saved=saved.kinds if found.column == (saved.column or mapping.resource) else {},
         columns=list(found.columns),
         values=[PerformerValueResponse.model_validate(one) for one in found.values],
         other_values=found.other_values,

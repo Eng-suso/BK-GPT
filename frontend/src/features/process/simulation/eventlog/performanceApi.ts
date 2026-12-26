@@ -6,7 +6,7 @@ import { http } from "@/lib/http";
 import { hoursSchema } from "./rulesApi";
 import { complianceKey } from "./useRules";
 
-const spreadSchema = z.object({ cases: z.number(), typical: z.number(), average: z.number(), p90: z.number() });
+export const spreadSchema = z.object({ cases: z.number(), typical: z.number(), average: z.number(), p90: z.number() });
 /** Durate in secondi: mediana, media, 90° percentile. */
 export type Spread = z.infer<typeof spreadSchema>;
 const basisSchema = z.enum(["measured", "derived"]);
