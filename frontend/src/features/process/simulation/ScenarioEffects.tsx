@@ -9,7 +9,7 @@ import type { ScenarioDelta } from "./scenarioWorkspace";
 
 const KEY = "simulation.scenarios.effects";
 const TONE: Partial<Record<RuleEffectStatus, string>> = {
-  broken: "far", idle: "calibrate", condition: "calibrate", people: "calibrate", not_drawn: "calibrate", kept: "close",
+  broken: "far", idle: "calibrate", condition: "calibrate", people: "calibrate", objects: "calibrate", not_drawn: "calibrate", kept: "close",
 };
 
 /**

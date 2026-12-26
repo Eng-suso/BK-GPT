@@ -219,6 +219,10 @@ class History:
             found = value
         return found
 
+    def ever(self, owner: str, name: str) -> set[str]:
+        """Tutti i valori scritti, senza i vuoti: un vuoto dice che lì non c'e' scritto niente, non un valore nuovo."""
+        return {value.strip() for _, value in self._values.get(owner, {}).get(name, ())} - {""}
+
     def last(self, owner: str) -> dict[str, str]:
         return {name: changes[-1][1] for name, changes in self._values.get(owner, {}).items()}
 

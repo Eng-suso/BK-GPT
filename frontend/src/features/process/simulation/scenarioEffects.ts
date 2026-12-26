@@ -12,7 +12,7 @@ import type { ScenarioDelta } from "./scenarioWorkspace";
 
 /** M7: che cosa cambia intorno a uno scenario (backend: `simulation/drawing_effects.py`). */
 
-const RULE_STATUSES = ["broken", "idle", "condition", "people", "not_drawn", "as_today", "kept"] as const;
+const RULE_STATUSES = ["broken", "idle", "condition", "people", "objects", "not_drawn", "as_today", "kept"] as const;
 export type RuleEffectStatus = (typeof RULE_STATUSES)[number];
 
 const ruleEffectSchema = savedRuleSchema.extend({

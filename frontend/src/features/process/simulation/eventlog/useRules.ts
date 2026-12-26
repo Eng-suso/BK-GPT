@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { fetchCase, fetchCompliance, fetchRuleCases, fetchRuleWords, interpretRule, saveRules, type RuleOutcome, type SavedRule } from "./rulesApi";
+import { fetchCase, fetchCompliance, fetchDeclaredRules, fetchRuleCases, fetchRuleWords, interpretRule, saveRules, type RuleOutcome, type RulesInput } from "./rulesApi";
 
 const FRESH = 5 * 60_000;
 export const CASES_PER_PAGE = 20;
@@ -11,7 +11,8 @@ const keys = {
   check: (eventLogId: string, mappedAt: string | null) => [...keys.all, eventLogId, mappedAt] as const,
   cases: (eventLogId: string, revision: number, ruleId: string, outcome: RuleOutcome, page: number) => [...keys.all, eventLogId, "cases", revision, ruleId, outcome, page] as const,
   words: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-rule-words", eventLogId, mappedAt] as const,
-  case: (eventLogId: string, mappedAt: string | null, caseId: string) => ["workspace", "event-log-case", eventLogId, mappedAt, caseId] as const,
+  case: (eventLogId: string, mappedAt: string | null, caseId: string, objectType: string | null) => ["workspace", "event-log-case", eventLogId, mappedAt, objectType, caseId] as const,
+  declared: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-declared-rules", eventLogId, mappedAt] as const,
 };
 
 type LogRef = { id: string; process_id: string; mapped_at: string | null };
@@ -39,8 +40,13 @@ export function useRuleCases(log: LogRef, revision: number, ruleId: string, outc
   });
 }
 
-export function useOpenedCase(log: LogRef, caseId: string) {
-  return useQuery({ queryKey: keys.case(log.id, log.mapped_at, caseId), queryFn: () => fetchCase(log.id, caseId), staleTime: Infinity, retry: false });
+export function useOpenedCase(log: LogRef, caseId: string, objectType: string | null = null) {
+  return useQuery({ queryKey: keys.case(log.id, log.mapped_at, caseId, objectType), queryFn: () => fetchCase(log.id, caseId, objectType), staleTime: Infinity, retry: false });
+}
+
+/** Le fonti cambiano da un'altra pagina: si richiedono a ogni apertura. */
+export function useDeclaredRules(log: LogRef) {
+  return useQuery({ queryKey: keys.declared(log.id, log.mapped_at), queryFn: () => fetchDeclaredRules(log.id), staleTime: 0, retry: false });
 }
 
 export function useInterpretRule(eventLogId: string) {
@@ -51,7 +57,7 @@ export function useInterpretRule(eventLogId: string) {
 export function useSaveRules(log: LogRef) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { revision: number; closedBy: string[] | null; rules: SavedRule[] }) => saveRules(log.process_id, input),
+    mutationFn: (input: RulesInput) => saveRules(log.process_id, input),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.all }),
   });
 }

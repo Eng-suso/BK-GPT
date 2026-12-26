@@ -18,6 +18,33 @@ Modello:
 
 ---
 
+## 2026-12-25 — OC-M6 conformità a oggetti — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Le regole valgono per ogni tipo di oggetto e fra oggetti collegati: precedenza, termine, persone diverse,
+  attività incompatibili, stati, numero di oggetti, attività svolta con tutti insieme, importo contro la somma. Le quantità dette nelle interviste si
+  propongono come regole con la loro frase.
+- Meta → misura (`scripts/object_rules_reference.py`, `CORE-OC-BENCHMARK.md` § 10): stessi oggetti in violazione di una seconda versione in SQL → 38
+  regole su Order Management, Procure-to-Pay e BPI 2019 intero, nessuna differenza; almeno 200 log casuali → 250, nessuna differenza; violazioni
+  inserite → trovate tutte e solo quelle; 16 regole storiche → 16 su 16; dieci regole entro 60 s → 36 s nel caso peggiore, lettura compresa, con 150.283
+  eventi; 10 motori con le stesse risposte su BPI 2017 e BPI 2019 interi.
+- Decisione: una regola è sempre di un tipo di oggetto, e il log si apre da quel tipo. Nessun allineamento fra log e rete (`CORE-OC-ARCHITECTURE.md` § 7).
+- Iterazioni: 1) tipi mai collegati nei dati accusavano ogni oggetto → la regola è non verificabile; 2) 927 importi «non determinabili» perché il file
+  lascia un valore vuoto al pagamento → si leggono i valori scritti.
+- Prove di chiusura:
+  1. unità: `test_object_rules.py`, conti a mano, log casuali, violazioni inserite; frontend 1.272;
+  2. integrazione con Postgres: suite del backend, 7.134 prove; due della simulazione cadono con i gruppi in parallelo e passano da sole;
+  3. sicurezza: rotte nuove con il log e le fonti di un'altra azienda, regole ostili rifiutate;
+  4. end-to-end: 35 prove full-stack su 35, con `object-rules` nuova;
+  5. frontend e backend: le stesse prove usano le rotte vere;
+  6. persistenza: regole, fonti, attività conclusive, esiti e casi identici dopo il riavvio del server;
+  7. più consulenti: sei colleghi salvano insieme sulle stesse regole, ne passa uno e gli altri lo sanno; quattro consulenti insieme, 48 richieste l'uno.
+- Review: `code-review`, 3 rilievi, corretti con una prova: un legame incerto lasciava «conformi» oggetti dello stesso evento; una frase riscritta teneva
+  la fonte di prima; due regole dalla stessa frase, aggiunta una spariva l'altra. Qualità e sicurezza riviste a mano, regole ast-grep pulite.
+- Roadmap: i quesiti della BPI Challenge 2027 che mancavano entrano in OC-M7, M10 e M12 (Sohayb). Nessuna milestone in più.
+- Resta aperto: legami senza data; importi in valute diverse; il testo libero non diventa una regola fra oggetti.
+- Gate UX: `ux/OC-M6/`, desktop e mobile, aperte e lette.
+- Skill: react-ui-patterns, ui-ux-designer, frontend-dev-guidelines, accessibility-compliance-accessibility-audit, ui-visual-validator, code-review.
+- Prossimo: OC-M7, tempi a oggetti.
 ## 2026-12-25 — BENCH-PDC: programma di ricerca, registro dei log e reti generate — in corso
 
 - #313 unita in `main`. Branch `claude/amazing-cerf-r1fvwc`. Obiettivo 98 su tutte le edizioni **non raggiunto**.

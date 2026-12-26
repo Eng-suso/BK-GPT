@@ -180,7 +180,8 @@ def _sketch(log: EventLog, object_type: str, detail: Detail) -> Sketch:
     return sketch(log, log.cases(), detail)
 
 
-def _names(prepared: Prepared) -> Iterator[str]:
+def object_names(prepared: Prepared) -> Iterator[str]:
+    """I tipi di oggetto con almeno un evento, il caso per primo."""
     _, mapping, _ = prepared.mapped()
     linked = prepared.table.linked
     found = (name for name, (_, events) in linked.counts.items() if events) if linked else (one.name for one in mapping.objects)
@@ -195,7 +196,7 @@ def _read(prepared: Prepared) -> Lifecycles:
     touches: dict[str, list[Touch]] = {}
     events: Counter[str] = Counter()
     together: Counter[str] = Counter()
-    for name in _names(prepared):
+    for name in object_names(prepared):
         log, quality = _seen(prepared, _view(prepared, name))
         if not log.events:
             continue
