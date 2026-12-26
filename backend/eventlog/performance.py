@@ -146,7 +146,7 @@ class Performance:
     work: Work
     resources: tuple[Resource, ...]
     other_resources: int
-    #: Eventi senza una persona.
+    #: Risorse ed eventi senza una persona, su tutto il log.
     nobody: int
 
 
@@ -224,7 +224,9 @@ def _measure(prepared: Prepared, views: Views, wanted: Sequence[str], hours: Seq
     rows = _rows({name: seen[name] for name in measured})
     zone = ZoneInfo(mapping.timestamps.timezone)
     step = _step(period)
-    resources, others, nobody = _resources(rows.values(), zone, hours)
+    # Una persona lavora anche sugli oggetti che non si misurano: le sue ore non dipendono dai tipi scelti.
+    everything = {event.source_row: event for view in seen.values() for event in view.log_events}
+    resources, others, nobody = _resources(everything.values(), zone, hours)
     return Performance(
         types=tuple(_type_times(name, name == mapping.case_type(), seen[name], rows) for name in measured),
         always=tuple(name for name in seen if name in always and name not in measured),
@@ -410,18 +412,18 @@ def _work(rows: Iterable[_Row]) -> Work:
 # --------------------------------------------------------------------------- #
 
 
-def _resources(rows: Iterable[_Row], zone: ZoneInfo, hours: Sequence[tuple[float, float]]) -> tuple[tuple[Resource, ...], int, int]:
+def _resources(events: Iterable[CanonicalEvent], zone: ZoneInfo, hours: Sequence[tuple[float, float]]) -> tuple[tuple[Resource, ...], int, int]:
     by_person: dict[str, list[CanonicalEvent]] = defaultdict(list)
     nobody = 0
-    for row in rows:
-        name = person(row.event)
+    for event in events:
+        name = person(event)
         if name is None:
             nobody += 1
         else:
-            by_person[name].append(row.event)
+            by_person[name].append(event)
     ordered = sorted(by_person.items(), key=lambda item: (-len(item[1]), item[0]))
     calendar = WorkingTime(hours) if hours else None
-    return tuple(_resource(name, events, zone, calendar) for name, events in ordered[:MAX_RESOURCES]), max(0, len(ordered) - MAX_RESOURCES), nobody
+    return tuple(_resource(name, done, zone, calendar) for name, done in ordered[:MAX_RESOURCES]), max(0, len(ordered) - MAX_RESOURCES), nobody
 
 
 def _resource(name: str, events: list[CanonicalEvent], zone: ZoneInfo, calendar: WorkingTime | None) -> Resource:

@@ -79,6 +79,14 @@ def test_endings_and_working_hours_are_kept_for_the_next_consultant(client):
     assert _read(client, headers, log_id).json()["hours"] is None
 
 
+def test_the_hours_of_a_person_do_not_depend_on_the_chosen_objects(client):
+    headers = _tenant()
+    process_id, log_id = _mapped(client, headers)
+    assert _save(client, headers, process_id, hours=OFFICE).status_code == 200
+    whole, part = _read(client, headers, log_id).json(), _read(client, headers, log_id, types=["fattura"]).json()
+    assert part["resources"] == whole["resources"] and part["work"]["events"] == 4
+
+
 def test_the_limit_of_an_object_is_a_rule_of_the_process(client):
     headers = _tenant()
     process_id, log_id = _mapped(client, headers)
