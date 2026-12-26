@@ -18,6 +18,34 @@ Modello:
 
 ---
 
+## 2026-12-26 — OC-M8 anomalie e possibili cause (criteri 1–10) — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Sezione nuova del registro, «Anomalie e possibili cause»: gli oggetti con un andamento raro, ognuno con motivo, rarità ed evento che lo
+  mostra; e per un esito scelto dal consulente (durata oltre un limite, attività, regola salvata, anomalia) le possibili cause, separate da ciò che è solo associato.
+- Meta → misura (`scripts/anomaly_reference.py`, `CORE-OC-BENCHMARK.md` § 13), su semi mai usati per scegliere le soglie: F-score ≥ 0,90 → 0,964; primo motivo giusto ≥ 90% → 99,1%;
+  falsi allarmi ≤ 1% → 0,07% degli oggetti; anomalie ritrovate nei log veri ≥ 80% → 87%, 100% e 84%; associazioni false ≤ 5% → 1,7% dei log; causa vera tenuta ≥ 95% → 240 su 240;
+  chi l'accompagna spiegato ≥ 95% → 97,1%; numeri uguali a SQL → 1.522, nessuna differenza; 150.283 eventi entro 60 s → 32 s.
+- Iterazioni sulle attese: 1) soglia sullo scarto fra i quartili → falsi allarmi; 2) fra 50% e 95% → persi i log veri; 3) fra 95% e 99% → bastano poche anomalie a spostarla, F 0,855;
+  4) fra 75% e 95%, dalla sola parte alta → 0,964.
+- Decisioni: soglie fisse, dichiarate in `CORE-OC-ARCHITECTURE.md` § 10. Il limite di durata lo propone il log (lo supera un oggetto concluso su quattro) e il consulente lo cambia.
+- Prove di chiusura:
+  1. unità: `test_anomalies.py`, 17 casi: ogni specie con il suo evento, casi aperti, strade rare ma regolari, causa e caratteristica che l'accompagna; frontend 1.366;
+  2. integrazione con Postgres: suite del backend, 7.614 prove; tre di simulazione fallite solo perché le tre parti in parallelo si dividono la coda dei lavori nello stesso database,
+     passate due volte su due da sole; `test_anomalies_api.py`;
+  3. sicurezza: rotte nuove con il log di un'altra azienda; attività, regole, giorni e tipi impossibili rifiutati; pagine limitate a cento oggetti;
+  4. end-to-end: 42 prove full-stack, con `anomalies-causes` nuova; `onboarding` fallita una volta a macchina carica, poi 9 su 9; 13 su 13 del registro con il server finto;
+  5. frontend e backend: le stesse prove usano le rotte vere;
+  6. persistenza: anomalie e associazioni, anche da una regola salvata, identiche dopo il riavvio del server;
+  7. più consulenti: due salvano conclusioni diverse insieme, ne passa uno e l'altro lo sa; sei letture intanto riescono; dal browser due colleghi vedono lo stesso elenco.
+- Review: `code-review`, 3 rilievi, corretti: la scelta delle cause poteva girare all'infinito, esempi senza l'esito presentati come con l'esito, un esecutore insolito contato due volte.
+  Qualità e sicurezza riviste a mano, regole ast-grep pulite.
+- Misure di partenza: dieci motori su dieci uguali su BPI 2019 demo; su BPI 2017 cambia solo l'impronta del disegno, per la correzione `85871948` del disegno per fasi già in `main`
+  (sul commit prima coincide): ricongelata.
+- Resta aperto: nei log veri le attese troppo lunghe si trovano poco (3 su 16, 23 su 57).
+- Gate UX: `ux/OC-M8/`, desktop e mobile, aperte e lette.
+- Skill: react-ui-patterns, ui-ux-designer, frontend-dev-guidelines, accessibility-compliance-accessibility-audit, ui-visual-validator, code-review, simplify.
+- Prossimo: OC-M9, quando lo dice Sohayb: prima prova il prodotto dall'inizio alla fine.
+
 ## 2026-12-26 — Riordina Excel provato su due diari tenuti male — fatto
 
 - Branch: `claude/upbeat-brown-drsckp`, dopo #321 e #327. Meta: un diario confuso di sette fogli e un CSV, inventati (`tests/evidence/messy_diary.py`).
