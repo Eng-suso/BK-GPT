@@ -121,6 +121,32 @@ paragone è il solo ordine del racconto: ogni passo prima di quelli elencati dop
 - Il racconto da solo **ritrova più ordini veri**: 95% contro 87% su A, 99% contro 95% su B. Dove le prove tacciono, KD-M5 può usarlo come indizio debole.
 - L'ordine sbagliato delle tabelle viene soprattutto dalle attività che mancano fra una e l'altra: fra quelle riconosciute, l'ordine c'è quasi sempre.
 
+### Seconda passata: i giri
+
+Una freccia che torna su un passo già fatto diceva «viene dopo», e tutto il giro perdeva l'ordine. Ora la relazione dice che si torna indietro
+(`Relation.returns`), e dentro il giro vale il cammino senza il ritorno. Per leggerlo è cambiata anche la diagnosi: ecco i due effetti separati.
+La tabella sopra è la misura prima della modifica; `diagnosi.json` contiene l'ultima riga.
+
+| Motore, lettura della diagnosi | Giusti, A | Contrari, A | In più, A | Dati come giro, A | Giusti, B | Contrari, B | In più, B | Dati come giro, B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| prima, prima | 432 | 18 | 17 | 15 | 266 | 2 | 15 | 4 |
+| prima, nuova | 432 | 18 | 17 | 15 | 266 | 2 | 15 | 4 |
+| **nuovo, nuova** | **443** | 22 | 17 | 0 | **270** | 2 | 15 | 0 |
+
+Delle 19 coppie che erano «giri», 15 hanno ora l'ordine vero e 4 quello contrario. La precisione resta la stessa: 92% su A, 94% su B.
+
+**Provato e scartato**
+
+| Idea | Risultato | Decisione |
+| --- | --- | --- |
+| Dedurre l'ordine dai percorsi raccontati dove mancano le frecce | 5 ordini veri in più, 17 inventati in più | scartata |
+| Dare i racconti al miner dei log (quello di `main`) e leggere il suo ordine | A alla pari (441 contro 443); B 174 contro 270 | scartata: con un racconto per caso crede indipendenti passi in fila |
+| Tenere solo gli ordini che anche il testo racconta in quel verso | A 440 giusti e 35 sbagliati invece di 443 e 39; B 266 e 15 invece di 270 e 17 | non cambia abbastanza |
+
+**Quanto è provato.** Su A, 212 frecce su 410 hanno una frase che parla di tutti e due gli elementi; 185 ne citano una che non li tocca entrambi, 13 nessuna.
+Le istruzioni di estrazione non chiedono le parole che dicono l'ordine. Se una freccia dichiarata sia più affidabile di una dedotta **non si sa ancora**:
+quelle fra due attività riconosciute sono 12 in tutto.
+
 **Il disegno migliora poco.** Il prodotto di oggi (correzione dei pool e KD-M4) disegna tutti e 42 i processi di PMo, contro 35. Attività 0,56 → 0,61, ordine
 0,26 → 0,27: differenze provate, ma vengono quasi tutte dai 7 disegni che prima non c'erano. Resta sotto ProMoAI (0,75 e 0,43).
 
