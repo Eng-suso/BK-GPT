@@ -1,0 +1,104 @@
+{
+ "logs": [
+  {
+   "name": "order-management",
+   "dataset": "ocel-order-management",
+   "file": "order-management.json",
+   "mapping": {
+    "case_id": [
+     "orders"
+    ],
+    "activity": [
+     "ocel:activity"
+    ],
+    "timestamp": "ocel:timestamp",
+    "resource": null,
+    "timestamps": {
+     "timezone": "UTC"
+    }
+   },
+   "types": [
+    "orders",
+    "items",
+    "packages"
+   ],
+   "limits": {
+    "orders": 14,
+    "items": 14,
+    "packages": 3
+   },
+   "delays": [
+    {
+     "object_type": "orders",
+     "first": "confirm order",
+     "linked_type": "items",
+     "then": "send package"
+    },
+    {
+     "object_type": "items",
+     "first": "pick item",
+     "linked_type": "packages",
+     "then": "package delivered"
+    }
+   ],
+   "result": {
+    "numbers": 219,
+    "different": 0,
+    "late": {
+     "orders": 629,
+     "items": 3028,
+     "packages": 228
+    }
+   }
+  },
+  {
+   "name": "procure-to-pay",
+   "dataset": "ocel-procure-to-pay",
+   "file": "procure_to_pay.json",
+   "mapping": {
+    "case_id": [
+     "purchase_order"
+    ],
+    "activity": [
+     "ocel:activity"
+    ],
+    "timestamp": "ocel:timestamp",
+    "resource": null,
+    "timestamps": {
+     "timezone": "UTC"
+    }
+   },
+   "types": [
+    "purchase_order",
+    "goods receipt",
+    "invoice receipt",
+    "material",
+    "payment",
+    "purchase_requisition",
+    "quotation"
+   ],
+   "limits": {
+    "purchase_order": 20,
+    "invoice receipt": 5,
+    "material": 7
+   },
+   "delays": [
+    {
+     "object_type": "purchase_order",
+     "first": "Approve Purchase Order",
+     "linked_type": "goods receipt",
+     "then": "Create Goods Receipt"
+    }
+   ],
+   "result": {
+    "numbers": 577,
+    "different": 0,
+    "late": {
+     "purchase_order": 334,
+     "invoice receipt": 388,
+     "material": 468
+    }
+   }
+  }
+ ]
+}
