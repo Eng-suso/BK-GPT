@@ -441,6 +441,8 @@ class SaveEventLogTemplateRequest(BaseModel):
 class ComparisonSpreadResponse(BaseModel):
     """Durate in secondi: mediana, media e il valore entro cui stanno 9 casi su 10."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     cases: int
     typical: float
     average: float

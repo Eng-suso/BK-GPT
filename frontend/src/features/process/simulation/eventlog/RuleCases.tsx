@@ -83,13 +83,19 @@ export function CaseList({ log, objectType = null, linkedType = null, label, que
 }
 
 /** Gli oggetti collegati che provano l'esito, ognuno con la sua sequenza di eventi. */
-function LinkedProof({ log, type, codes, proof }: { log: EventLog; type: string; codes: string[]; proof: number[] }): React.JSX.Element {
+export function LinkedProof({ log, type, codes, proof, label, open = false }: {
+  log: EventLog; type: string; codes: string[]; proof: number[];
+  /** Che cosa sono gli oggetti elencati; senza, quelli collegati che provano l'esito. */
+  label?: string;
+  open?: boolean;
+}): React.JSX.Element {
   const { t } = useTranslation("process");
-  const [opened, setOpened] = React.useState<string | null>(null);
+  const [opened, setOpened] = React.useState<string | null>(open ? codes[0] : null);
+  const title = label ?? t(`${KEY}.linkedProof`, { object: type });
   return (
     <div className="sim-rule-case">
-      <p className="sim-eventlog-hint">{t(`${KEY}.linkedProof`, { object: type })}</p>
-      <div className="sim-rule-linked" role="group" aria-label={t(`${KEY}.linkedProof`, { object: type })}>
+      <p className="sim-eventlog-hint">{title}</p>
+      <div className="sim-rule-linked" role="group" aria-label={title}>
         {codes.map((code) => (
           <Button key={code} size="sm" variant="outline" aria-expanded={opened === code} onClick={() => setOpened(opened === code ? null : code)}>{code}</Button>
         ))}

@@ -5,9 +5,12 @@ import { fetchCase, fetchCompliance, fetchDeclaredRules, fetchRuleCases, fetchRu
 const FRESH = 5 * 60_000;
 export const CASES_PER_PAGE = 20;
 
+/** Ciò che dipende dalle scelte salvate con le regole. */
+export const complianceKey = ["workspace", "event-log-compliance"] as const;
+
 const keys = {
   // Le regole sono del processo: salvandole si ricontrolla ogni suo log.
-  all: ["workspace", "event-log-compliance"] as const,
+  all: complianceKey,
   check: (eventLogId: string, mappedAt: string | null) => [...keys.all, eventLogId, mappedAt] as const,
   cases: (eventLogId: string, revision: number, ruleId: string, outcome: RuleOutcome, page: number) => [...keys.all, eventLogId, "cases", revision, ruleId, outcome, page] as const,
   words: (eventLogId: string, mappedAt: string | null) => ["workspace", "event-log-rule-words", eventLogId, mappedAt] as const,
