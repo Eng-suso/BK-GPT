@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.eventlog.rules import MAX_RULES, Outcome, ProblemCode, Reason, Rule
 
@@ -34,6 +34,28 @@ class SavedRule(BaseModel):
     sources: list[RuleSource] = Field(default_factory=list, max_length=20)
 
 
+class WorkingHours(BaseModel):
+    """L'orario di lavoro dichiarato, uguale nei giorni scelti."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: Da lunedi' (0) a domenica (6). Vuoto: nessun orario dichiarato.
+    days: list[Annotated[int, Field(ge=0, le=6)]] = Field(max_length=7)
+    #: Minuti dalla mezzanotte.
+    opens: int = Field(ge=0, lt=1440)
+    closes: int = Field(gt=0, le=1440)
+
+    @model_validator(mode="after")
+    def _opens_before_closing(self) -> Self:
+        if self.closes <= self.opens:
+            raise ValueError("l'orario di fine deve seguire quello di inizio")
+        return self
+
+    def windows(self) -> tuple[tuple[float, float], ...]:
+        """In secondi dal lunedi' a mezzanotte."""
+        return tuple((day * 86_400.0 + self.opens * 60, day * 86_400.0 + self.closes * 60) for day in sorted(set(self.days)))
+
+
 class SaveComplianceRulesRequest(BaseModel):
     """Tutte le regole del processo. ``revision`` e' quella da cui si e' partiti (0 = nessuna regola salvata)."""
 
@@ -46,6 +68,8 @@ class SaveComplianceRulesRequest(BaseModel):
     endings: dict[Annotated[str, Field(min_length=1, max_length=200)], Annotated[list[str], Field(max_length=MAX_ENDINGS)]] | None = Field(
         default=None, max_length=MAX_OBJECT_TYPES,
     )
+    #: Con cui si misura l'utilizzo delle persone; ``None`` lascia quello salvato.
+    hours: WorkingHours | None = None
     rules: list[SavedRule] = Field(max_length=MAX_RULES)
 
 
@@ -53,6 +77,7 @@ class ComplianceRulesResponse(BaseModel):
     revision: int
     closed_by: list[str]
     endings: dict[str, list[str]] = Field(default_factory=dict)
+    hours: WorkingHours | None = None
     rules: list[SavedRule]
 
 

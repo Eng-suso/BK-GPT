@@ -12,6 +12,7 @@ dichiara deve essere fra i suoi «non si puo' sapere», contati per motivo. SQL 
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import sqlite3
 import sys
@@ -168,7 +169,29 @@ def _seconds(text: str) -> float:
     return datetime.fromisoformat(text).timestamp()
 
 
+def read_ocel_tables(path: Path) -> Log:
+    """OCEL 2.0 in SQLite: una tabella per ogni tipo di evento, i nomi in ``event_map_type``."""
+    source = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    touched: dict[str, dict[tuple[str, str], None]] = {}
+    for event, kind, code in source.execute("SELECT r.ocel_event_id, o.ocel_type, o.ocel_id FROM event_object r JOIN object o ON o.ocel_id=r.ocel_object_id"):
+        touched.setdefault(event, {})[kind, code] = None
+    log = Log([])
+    rows: dict[str, tuple[str, float]] = {}
+    for name, table in source.execute("SELECT ocel_type, ocel_type_map FROM event_map_type").fetchall():
+        rows |= {code: (name, _seconds(when)) for code, when in source.execute(f'SELECT ocel_id, ocel_time FROM "event_{table}"')}  # noqa: S608 - nomi del dataset verificato
+    # L'ordine e' quello della tabella degli eventi: conta per due eventi nello stesso secondo.
+    for (code,) in source.execute("SELECT ocel_id FROM event ORDER BY rowid"):
+        name, when = rows[code]
+        log.events.append((name, when, when, "", list(touched.get(code, ()))))
+    kinds = dict(source.execute("SELECT ocel_id, ocel_type FROM object"))
+    log.links = [((kinds[one], one), (kinds[other], other)) for one, other in source.execute("SELECT ocel_source_id, ocel_target_id FROM object_object") if one in kinds and other in kinds]
+    source.close()
+    return log
+
+
 def read_ocel(path: Path) -> Log:
+    if path.suffix == ".sqlite":
+        return read_ocel_tables(path)
     data = json.loads(path.read_bytes())
     kind = {one["id"]: one["type"] for one in data["objects"]}
     log = Log([])
@@ -192,7 +215,7 @@ def read_xes(path: Path, case: str, objects: Mapping[str, str], resource: str) -
 
     log = Log([])
     around: dict[str, str] = {}
-    for _, node in iterparse(path):  # noqa: S314 - dataset pubblico con impronta verificata
+    for _, node in iterparse(gzip.open(path) if path.suffix == ".gz" else path):  # type: ignore[arg-type]  # noqa: S314 - dataset pubblico con impronta verificata
         tag = node.tag.rpartition("}")[2]
         if tag not in ("event", "trace"):
             continue

@@ -506,7 +506,7 @@ def list_event_log_conformance_cases(
 
 
 @contextmanager
-def _choices_on_log() -> Iterator[None]:
+def choices_on_log() -> Iterator[None]:
     """Gli errori comuni a chi fa una scelta su un log: non c'e', la scelta non esiste, non e' ancora mappato."""
     try:
         yield
@@ -528,7 +528,7 @@ def get_event_log_comparison(
     step: str | None = Query(None),
 ) -> EventLogComparisonResponse:
     """Tempi fra due passi, passi ripetuti e gruppi di casi a confronto, anche a parita' di gruppo."""
-    with _choices_on_log():
+    with choices_on_log():
         return comparison(event_log_id, closed_by=closed_by, group_by=group_by, first=first, then=then, step=step)
 
 
@@ -551,7 +551,7 @@ def get_event_log_timings(
     group_by: list[str] = Query([], max_length=3),
 ) -> EventLogTimingsResponse:
     """Tempi fra coppie di attivita', per popolazione (conclusi, annullati, aperti) e per segmento."""
-    with _choices_on_log():
+    with choices_on_log():
         return timings(
             event_log_id, pairs=pairs, population=population,
             closed_by=closed_by, cancelled_by=cancelled_by, group_by=group_by,
@@ -566,7 +566,7 @@ def get_event_log_diagnostics(
     group_by: list[str] = Query([], max_length=3),
 ) -> EventLogDiagnosticsResponse:
     """Lotti e ricorrenze di ogni attivita', e gli scostamenti che allungano di piu' i casi."""
-    with _choices_on_log():
+    with choices_on_log():
         return diagnostics(event_log_id, closed_by=closed_by, shared_by=shared_by, group_by=group_by)
 
 
@@ -597,7 +597,7 @@ def get_event_log_documents(
     choices: dict[str, Any] = Depends(_document_choices),
 ) -> EventLogDocumentsResponse:
     """Consegne, fatture e pagamenti associati fra loro. Senza passi scelti, quelli riconosciuti dal nome."""
-    with _choices_on_log():
+    with choices_on_log():
         return documents(event_log_id, **choices)
 
 
@@ -611,14 +611,14 @@ def list_event_log_document_cases(
     limit: int = Query(20, ge=1, le=100),
 ) -> DocumentCasesResponse:
     """I casi in cui fra due documenti succede ``finding``, con le righe che lo provano."""
-    with _choices_on_log():
+    with choices_on_log():
         return document_cases(event_log_id, **choices, pair=pair, finding=finding, offset=offset, limit=limit)
 
 
 @router.get("/event-logs/{event_log_id}/ocel")
 def export_event_log_ocel(event_log_id: str, format: OcelFormat = Query("json")) -> Response:
     """Il log nello standard OCEL 2.0, per aprirlo in un altro strumento."""
-    with _choices_on_log():
+    with choices_on_log():
         export = export_ocel(event_log_id, format)
     return Response(content=export.file.content, media_type=export.file.media_type, headers={
         # Il nome del file del cliente puo' avere accenti: nell'intestazione entrano solo codificati.
@@ -635,14 +635,14 @@ def get_event_log_groups(
     detail: DrawingDetail = Query("balanced"),
 ) -> EventLogSplitResponse:
     """I gruppi di casi che una colonna, o piu' colonne insieme, distinguono, con i passi del disegno che ognuno avrebbe."""
-    with _choices_on_log():
+    with choices_on_log():
         return drawn_processes.groups(event_log_id, column=column, also=also if column else (), detail=detail)
 
 
 @router.get("/event-logs/{event_log_id}/lifecycles")
 def get_event_log_lifecycles(event_log_id: str) -> EventLogLifecyclesResponse:
     """Il ciclo di vita di ogni tipo di oggetto, e le attivita' in cui piu' tipi si incontrano."""
-    with _choices_on_log():
+    with choices_on_log():
         return drawn_processes.object_lifecycles(event_log_id)
 
 
@@ -653,7 +653,7 @@ def get_event_log_lifecycle_drawing(
     detail: DrawingDetail = Query("balanced"),
 ) -> LifecycleDrawingResponse:
     """Il BPMN del ciclo di vita di un tipo di oggetto."""
-    with _choices_on_log():
+    with choices_on_log():
         return drawn_processes.lifecycle_drawing(event_log_id, object_type=object_type, detail=detail)
 
 
@@ -662,7 +662,7 @@ def get_event_log_lifecycle_drawing(
 )
 def create_process_from_event_log(event_log_id: str, request: DrawProcessRequest) -> DrawnProcessResponse:
     """Un gruppo di casi o il ciclo di vita di un tipo di oggetto diventa un processo dello stesso progetto, con disegno e log."""
-    with _choices_on_log():
+    with choices_on_log():
         return drawn_processes.create(event_log_id, request)
 
 
@@ -672,7 +672,7 @@ _PROCESS_NOT_FOUND = "Processo non trovato in questa azienda, o senza event log.
 @contextmanager
 def _two_processes() -> Iterator[None]:
     try:
-        with _choices_on_log():
+        with choices_on_log():
             yield
     except process_links.ProcessNotFound as exc:
         raise HTTPException(status_code=404, detail=_PROCESS_NOT_FOUND) from exc

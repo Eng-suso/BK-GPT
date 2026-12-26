@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/ui/button";
 
 import { Choice } from "./ConcludedCases";
-import { comparesNumbers, conditionOn, mayLink, MAX_CONDITIONS, mustLink, needsTwoSteps, NO_CONDITION, ruleFromDraft, ruleSentence, wordsOf, type ConditionDraft, type RuleDraft } from "./ruleView";
+import { comparesNumbers, conditionOn, mayLink, MAX_CONDITIONS, mustLink, needsTwoSteps, NO_CONDITION, NO_STEP, ruleFromDraft, ruleSentence, wordsOf, type ConditionDraft, type RuleDraft } from "./ruleView";
 import { NUMBER_OPERATORS, RULE_KINDS, TOTALS, VALUE_OPERATORS, type Rule, type RuleKind, type RuleOperator, type RuleWords, type Total } from "./rulesApi";
 
 const KEY = "simulation.eventLog.rules";
@@ -83,7 +83,7 @@ export function RuleForm({ initial, words, pending, submitLabel, onSubmit, onCan
         </div>
       )}
       <div className="sim-comparison-choices">
-        {draft.kind !== "linked_amount" && (
+        {!NO_STEP.includes(draft.kind) && (
           <Choice label={label(t(`${KEY}.form.step.${draft.kind}`), ofStep)} value={draft.step} options={keep(ofStep.steps, draft.step)}
             empty={t(`${KEY}.form.${draft.kind === "linked_count" ? "wholeLife" : "chooseStep"}`)} onChange={(step) => change({ step })} />
         )}
@@ -127,9 +127,9 @@ export function RuleForm({ initial, words, pending, submitLabel, onSubmit, onCan
             </label>
           </>
         )}
-        {draft.kind === "after" && (
+        {(draft.kind === "after" || draft.kind === "completed_within") && (
           <label className="sim-field"><span>{t(`${KEY}.form.withinDays`)}</span>
-            <input type="number" min="0" step="any" value={draft.withinDays} placeholder={t(`${KEY}.form.noLimit`)} onChange={(event) => change({ withinDays: event.target.value })} />
+            <input type="number" min="0" step="any" value={draft.withinDays} placeholder={draft.kind === "after" ? t(`${KEY}.form.noLimit`) : undefined} onChange={(event) => change({ withinDays: event.target.value })} />
           </label>
         )}
         {draft.kind === "before" && !linked && (

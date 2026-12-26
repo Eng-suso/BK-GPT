@@ -298,6 +298,7 @@ BODIES: dict[str, Body] = {
     "POST /event-logs/{event_log_id}/tables": lambda a: {"json": CHOICES},
     # Il processo e il log sono tutti e due di Anna.
     "POST /processes/{process_id}/event-logs/shared": lambda a: {"json": {"event_log_id": a.ids["event_log_id"]}},
+    "GET /event-logs/{event_log_id}/delays": lambda a: {"params": {"object_type": "a", "first": "b", "linked_type": "c", "then": "d"}},
     "GET /event-logs/{event_log_id}/lifecycles/drawing": lambda a: {"params": {"object_type": MAPPING["case_id"][0]}},
     "POST /event-logs/{event_log_id}/processes": lambda a: {"json": {"name": "Intruso"}},
     "POST /event-logs/{event_log_id}/mapping": lambda a: {"json": {"mapping": MAPPING}},

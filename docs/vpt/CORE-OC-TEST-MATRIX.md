@@ -31,7 +31,7 @@ dice che cosa si aggiunge milestone per milestone; un trattino indica che bastan
 | M4 | dichiarato contro osservato, nomi unificati, scelte tolte e rimesse | dalla fonte al concetto, storia e cancellazione | fonti e scelte di un altro cliente, nomi ostili | contraddizioni, correzioni, dati che arrivano dopo | casi con verità a parte (`concept_truth.py`) |
 | M5 | conti a mano, dodici log casuali, passi saltati insieme | il ciclo di vita diventa un processo, il caso cambia, più consulenti insieme | log di un altro cliente, nomi ostili nel BPMN | `lifecycles.spec.ts`, desktop e mobile | PM4Py, ocpa, `ocel_reference.py` |
 | M6 | conti a mano, 250 log casuali, violazioni inserite | dalla frase alla violazione e alle prove, sei colleghi sulle stesse regole | log di un altro cliente, regole ostili | `object-rules.spec.ts`, desktop e mobile, due consulenti | SQL (`object_rules_reference.py`) |
-| M7 | un evento contato una volta | — | — | tempi per tipo | SQL |
+| M7 | conti a mano, 300 log casuali, un evento contato una volta, parità con i KPI | orario, conclusioni e SLA salvati sul processo, letture mentre un altro salva | log di un altro cliente, orari impossibili | `object-performance.spec.ts`, desktop e mobile, due consulenti | SQL (`performance_reference.py`), ocpa |
 | M8 | falsi allarmi su dati senza anomalie | — | — | parole: «associato», non «causa» | anomalie note |
 | M9 | stesso seme, stesso risultato | — | limiti di calcolo | — | SimOC |
 | M10 | nessun dato futuro nelle colonne | — | — | incertezza mostrata | separazione degli autori |
