@@ -27,15 +27,17 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from backend.eventlog.comparisons import UnknownChoice
 from backend.eventlog.coverage import usual_period
 from backend.eventlog.lifecycles import object_names
 from backend.eventlog.model import CanonicalEvent
 from backend.eventlog.object_rules import Endings, Views
 from backend.eventlog.objects import UnknownObjectType
+from backend.eventlog.performers import Performers, Reader, Who, on_log
 from backend.eventlog.rules import Checker
 from backend.eventlog.workbench import Prepared
 
-SignKind = Literal["activity", "repeat", "step", "wait", "duration", "linked"]
+SignKind = Literal["activity", "repeat", "step", "wait", "duration", "linked", "performer"]
 
 #: Oggetti di un tratto: con meno non si dice niente.
 MIN_OBJECTS = 30
@@ -55,12 +57,13 @@ MIN_DIFFERENCE = 0.05
 _UNUSUAL = 2.5
 _WEEKDAYS_FROM = 28
 MAX_DIFFERENCES, MAX_EXAMPLES = 12, 5
+NOT_SAID = Performers()
 _DAY = 86_400.0
 
 
 @dataclass(frozen=True, slots=True)
 class Sign:
-    """Che cosa si guarda di un oggetto. ``step``: da ``name`` a ``then``; con ``name`` vuoto, l'attivita' con cui comincia."""
+    """Che cosa si guarda di un oggetto. ``performer``: se ci ha lavorato una persona, un bot o un'AI. ``step``: da ``name`` a ``then``; con ``name`` vuoto, l'attivita' con cui comincia."""
 
     kind: SignKind
     name: str = ""
@@ -69,7 +72,7 @@ class Sign:
     @property
     def counted(self) -> bool:
         """Se il segno e' una quota di oggetti; altrimenti e' una misura (secondi, o oggetti collegati)."""
-        return self.kind in ("activity", "repeat", "step")
+        return self.kind in ("activity", "repeat", "step", "performer")
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,28 +124,31 @@ class Changes:
 @dataclass(frozen=True, slots=True)
 class PeriodComparison:
     object_type: str
-    first: Stretch | None
-    second: Stretch | None
+    first: Stretch
+    second: Stretch
     #: Oggetti iniziati al giorno.
-    first_rate: float | None
-    second_rate: float | None
+    first_rate: float
+    second_rate: float
     recent: int
     watched: float
     differences: tuple[Difference, ...]
     more: int
 
 
-class TooFewObjects(ValueError):
+class TooFewObjects(UnknownChoice):
     """In uno dei due periodi gli oggetti non bastano per un confronto."""
 
 
-def changes(prepared: Prepared, *, object_type: str | None = None, closed_by: Sequence[str] = (), endings: Endings | None = None) -> Changes:
+def changes(
+    prepared: Prepared, *, object_type: str | None = None, closed_by: Sequence[str] = (), endings: Endings | None = None,
+    performers: Performers = NOT_SAID,
+) -> Changes:
     """I cambiamenti del processo visti da un tipo di oggetto; senza, dal caso del log.
 
     Raises:
         UnknownObjectType: il log non ha oggetti di quel tipo.
     """
-    seen = _observe(prepared, object_type, closed_by, endings)
+    seen = _observe(prepared, object_type, closed_by, endings, performers)
     key = ("changes", *seen.key)
     if key not in prepared.answers:
         prepared.answers[key] = Changes(
@@ -182,26 +188,33 @@ class _Seen:
         return Stretch(self.moment(since).date(), self.moment(until - 1).date(), until - since)
 
 
-def _observe(prepared: Prepared, object_type: str | None, closed_by: Sequence[str], endings: Endings | None) -> _Seen:
+def _observe(prepared: Prepared, object_type: str | None, closed_by: Sequence[str], endings: Endings | None, performers: Performers) -> _Seen:
     _, mapping, _ = prepared.mapped()
+    performers = on_log(prepared, performers)
     name = object_type or mapping.case_type()
     chosen = tuple(sorted((kind, tuple(steps)) for kind, steps in (endings or {}).items()))
-    key = ("observed", name, tuple(closed_by), chosen)
+    key = ("observed", name, tuple(closed_by), chosen, performers.key)
     if key not in prepared.answers:
         views = Views(prepared, closed_by, endings or {})
         view = views.of(name)
         if view is None:
             raise UnknownObjectType(f"Il log non contiene oggetti di tipo «{name}».")
         others = {kind: other for kind in object_names(prepared) if kind != name and (other := views.of(kind)) is not None}
-        prepared.answers[key] = _signs(key, name, view, others, ZoneInfo(mapping.timestamps.timezone))
+        worked = _workers(prepared, view, performers) if performers.kinds else {}
+        prepared.answers[key] = _signs(key, name, view, others, worked, ZoneInfo(mapping.timestamps.timezone))
     return prepared.answers[key]
+
+
+def _workers(prepared: Prepared, view: Checker, performers: Performers) -> dict[int, Who]:
+    reader = Reader(prepared, performers)
+    return {event.source_row: reader.who(reader.values(event)) for event in view.log_events if event.source_row is not None}
 
 
 def _begin(event: CanonicalEvent) -> float:
     return (event.start or event.end).timestamp()
 
 
-def _signs(key: tuple, name: str, view: Checker, others: dict[str, Checker], zone: ZoneInfo) -> _Seen:
+def _signs(key: tuple, name: str, view: Checker, others: dict[str, Checker], worked: dict[int, Who], zone: ZoneInfo) -> _Seen:
     period = usual_period(view.log_events)
     first, last = period or (min(event.start or event.end for event in view.log_events), max(event.end for event in view.log_events))
     begins, ends = {}, {}
@@ -222,7 +235,7 @@ def _signs(key: tuple, name: str, view: Checker, others: dict[str, Checker], zon
     found: list[dict[Sign, float]] = []
     for one in kept:
         until = begins[one] + watched
-        found.append(_one(view.cases[one], begins[one], until, ends.get(one), linked, others))
+        found.append(_one(view.cases[one], begins[one], until, ends.get(one), linked, others, worked))
     signs, values = _table(found)
     starts = np.array([begins[one] for one in kept], dtype=np.float64)
     level = _level(signs, values, starts, zone)
@@ -266,6 +279,7 @@ def _linked_rows(others: dict[str, Checker]) -> dict[int, list[tuple[str, str]]]
 
 def _one(
     events: Sequence[CanonicalEvent], begin: float, until: float, end: float | None, linked: dict[int, list[tuple[str, str]]], others: dict[str, Checker],
+    worked: dict[int, Who],
 ) -> dict[Sign, float]:
     """I segni di un oggetto, su cio' che gli e' successo nel tempo di osservazione."""
     signs: dict[Sign, float] = {}
@@ -283,6 +297,8 @@ def _one(
         previous, ready = event.activity, done if ready is None else max(ready, done)
         for kind, code in linked.get(event.source_row or 0, ()):
             around[kind].add(code)
+        if (who := worked.get(event.source_row or 0)) in ("person", "bot", "ai"):
+            signs[Sign("performer", who)] = 1.0
     for activity, times in seen.items():
         signs[Sign("activity", activity)] = 1.0
         if times > 1:
@@ -592,7 +608,7 @@ def _examples(seen: _Seen, sign: Sign, values: np.ndarray, before: np.ndarray, a
 
 def compare_periods(
     prepared: Prepared, *, first: tuple[date | None, date | None], second: tuple[date | None, date | None], object_type: str | None = None,
-    closed_by: Sequence[str] = (), endings: Endings | None = None,
+    closed_by: Sequence[str] = (), endings: Endings | None = None, performers: Performers = NOT_SAID,
 ) -> PeriodComparison:
     """Gli oggetti iniziati in un periodo contro quelli iniziati in un altro. I giorni sono compresi.
 
@@ -600,7 +616,7 @@ def compare_periods(
         UnknownObjectType: il log non ha oggetti di quel tipo.
         TooFewObjects: in uno dei due periodi ce ne sono meno di ``MIN_OBJECTS``.
     """
-    seen = _observe(prepared, object_type, closed_by, endings)
+    seen = _observe(prepared, object_type, closed_by, endings, performers)
     key = ("periods", *seen.key, first, second)
     if key not in prepared.answers:
         prepared.answers[key] = _compare(seen, first, second)

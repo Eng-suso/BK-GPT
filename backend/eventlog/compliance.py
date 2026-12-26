@@ -76,13 +76,15 @@ def save_rules(process_id: str, request: SaveComplianceRulesRequest) -> Complian
             closed_by = before.get("closed_by", []) if request.closed_by is None else request.closed_by
             endings = before.get("endings", {}) if request.endings is None else request.endings
             hours = before.get("hours") if request.hours is None else request.hours.model_dump() if request.hours.days else None
-            row.rules_json = json.dumps({"closed_by": closed_by, "endings": endings, "hours": hours, "rules": [rule.model_dump() for rule in rules]})
+            performers = before.get("performers", {}) if request.performers is None else request.performers.model_dump()
+            saved = {"closed_by": closed_by, "endings": endings, "hours": hours, "performers": performers, "rules": [rule.model_dump() for rule in rules]}
+            row.rules_json = json.dumps(saved)
             row.revision = request.revision + 1
             row.updated_at = now_iso()
     except IntegrityError as exc:
         # Due primi salvataggi insieme: ha vinto l'altro.
         raise RulesChanged from exc
-    return ComplianceRulesResponse(revision=request.revision + 1, closed_by=closed_by, endings=endings, hours=hours, rules=rules)
+    return ComplianceRulesResponse(revision=request.revision + 1, **saved)
 
 
 def check(event_log_id: str) -> ComplianceResponse:
