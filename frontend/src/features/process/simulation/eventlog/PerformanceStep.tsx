@@ -197,6 +197,7 @@ function Volumes({ result }: { result: Performance }): React.JSX.Element {
         <StatTile label={t(`${KEY}.concludedPer.${result.step}`)} value={perPeriod(total("concluded"))} />
         <StatTile label={t(`${KEY}.openAtEnd`)} value={formatCount(flow.periods.at(-1)?.open ?? 0, lang)} />
       </div>
+      {flow.outside > 0 && <p className="sim-eventlog-hint">{t(`${KEY}.outside`, { count: flow.outside, value: formatCount(flow.outside, lang) })}</p>}
       <details className="sim-eventlog-advanced">
         <summary>{t(`${KEY}.byPeriod.${result.step}`)}</summary>
         <div className="sim-comparison-scroll" role="group" tabIndex={0} aria-label={t(`${KEY}.volumes`)}>

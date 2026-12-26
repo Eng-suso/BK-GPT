@@ -14,6 +14,7 @@ ocpa (MIT) e' il programma degli autori di OPerA: gira in un ambiente a parte e 
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import sqlite3
 import sys
@@ -58,9 +59,8 @@ GROUP BY p.id, p.activity, p.type HAVING late > 0
 """
 #: Le ore di ognuno, unendo i lavori che si sovrappongono.
 BUSY = """
-WITH work AS (SELECT DISTINCT id FROM story),
-seen AS (SELECT person, start, end, MAX(end) OVER (PARTITION BY person ORDER BY start, end ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS until
-         FROM event WHERE id IN work AND start IS NOT NULL AND person <> '')
+WITH seen AS (SELECT person, start, end, MAX(end) OVER (PARTITION BY person ORDER BY start, end ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS until
+         FROM event WHERE start IS NOT NULL AND person <> '')
 SELECT person, SUM(MAX(0, end - MAX(start, COALESCE(until, start)))), SUM(end - start) FROM seen GROUP BY person
 """
 PERIODS = """
@@ -75,7 +75,7 @@ FLOORS = {
 }
 LATE_OBJECTS = """
 SELECT object FROM touch t JOIN event e ON e.id=t.event WHERE t.type=:type GROUP BY object
-HAVING CASE WHEN SUM(e.activity IN (SELECT value FROM json_each(:steps))) > 0 THEN MAX(e.end) ELSE (SELECT MAX(end) FROM event) END
+HAVING CASE WHEN SUM(e.activity IN (SELECT value FROM json_each(:steps))) > 0 THEN MAX(e.end) ELSE (SELECT MAX(end) FROM story) END
        - MIN(COALESCE(e.start, e.end)) > :limit
 """
 DELAYS = """
@@ -104,7 +104,13 @@ def _grouped(rows: Any) -> dict[str, list[float] | None]:
     return {name: spread(values) for name, values in found.items()}
 
 
-def second_version(base: sqlite3.Connection, types: Sequence[str], closing: Mapping[str, Sequence[str]], step: str) -> dict[str, Any]:
+def _inside(found: Mapping[str, list[int]], first: str, last: str) -> dict[str, list[int]]:
+    """La serie nel periodo del log, e quanti oggetti iniziano fuori."""
+    kept = {since: counts for since, counts in found.items() if first <= since <= last}
+    return kept | {"fuori": [sum(started for since, (started, _) in found.items() if since not in kept)]}
+
+
+def second_version(base: sqlite3.Connection, types: Sequence[str], closing: Mapping[str, Sequence[str]], step: str, window: tuple[str, str]) -> dict[str, Any]:
     base.executescript(STORY.replace(":types", "'" + json.dumps(list(types)).replace("'", "''") + "'"))
     answers = {"types": json.dumps(list(types)), "closing": json.dumps({name: list(steps) for name, steps in closing.items()})}
     lives: dict[str, dict[str, list[float]]] = {name: {"duration": [], "waiting": [], "processing": [], "others": []} for name in types}
@@ -125,7 +131,7 @@ def second_version(base: sqlite3.Connection, types: Sequence[str], closing: Mapp
         "pooling": _grouped(base.execute(POOLING)),
         "late": _grouped(base.execute(LATE)),
         "busy": {name: [busy, total - busy] for name, busy, total in base.execute(BUSY)},
-        "flow": {name: dict(found) for name, found in flow.items()},
+        "flow": {name: _inside(found, *window) for name, found in flow.items()},
         "work": [events, touches - events],
     }
 
@@ -156,10 +162,16 @@ def as_read(one: Any) -> list[float] | None:
     return None if one is None else [one.cases, one.typical, one.average, one.p90]
 
 
+def window(found: Any) -> tuple[str, str]:
+    """Il primo e l'ultimo periodo della serie, uguali per tutti i tipi."""
+    periods = next(iter(found.flow.values())).periods
+    return periods[0].since.isoformat(), periods[-1].since.isoformat()
+
+
 def first_version(found: Any) -> dict[str, Any]:
     flow = {
-        name: {period.since.isoformat(): [period.started, period.concluded] for period in periods if period.started or period.concluded}
-        for name, periods in found.flow.items()
+        name: {period.since.isoformat(): [period.started, period.concluded] for period in one.periods if period.started or period.concluded} | {"fuori": [one.outside]}
+        for name, one in found.flow.items()
     }
     return {
         "types": {
@@ -204,7 +216,7 @@ def check(only: Sequence[str], write: bool) -> int:
     from backend.eventlog.rules import Rule
     from backend.eventlog.workbench import Prepared
     from scripts.fetch_datasets import dataset_path, load_manifest
-    from scripts.object_rules_reference import database, derive_links, read_ocel
+    from scripts.object_rules_reference import database, derive_links, read_ocel, read_xes
 
     config = json.loads(RESULT.read_text(encoding="utf-8"))
     wrong = 0
@@ -212,21 +224,24 @@ def check(only: Sequence[str], write: bool) -> int:
         if only and item["name"] not in only:
             continue
         path = dataset_path(load_manifest()[item["dataset"]]) / item["file"]
-        log = read_ocel(path)
+        case = item["mapping"]["case_id"][0]
+        log = read_xes(path, case, item["objects"], item["mapping"]["resource"]) if ".xes" in path.name else read_ocel(path)
         # Il file scrive solo la fine; e la persona, se e' un oggetto, e' il primo dei suoi codici.
         log.events = [
             (name, None, end, person or "", touched)  # type: ignore[misc]
             for name, _, end, person, touched in log.events if any(kind in item["types"] for kind, _ in touched)
         ]
         base = database(log)
-        table = read_table(path.name, path.read_bytes())
+        content = path.read_bytes()
+        table = read_table(path.name.removesuffix(".gz"), gzip.decompress(content) if path.suffix == ".gz" else content)
+        del content
         mapping = ColumnMapping.model_validate(item["mapping"])
         prepared = Prepared(table, mapping, *apply_mapping(table, mapping))
         began = time.monotonic()
         found = performance(prepared, types=item["types"])
         seconds = time.monotonic() - began
         closing = {one.name: one.closed_by for one in found.types}
-        mine, theirs = first_version(found), second_version(base, item["types"], closing, found.step)
+        mine, theirs = first_version(found), second_version(base, item["types"], closing, found.step, window(found))
         for one in item["delays"]:
             name = f"{one['object_type']} «{one['first']}» → {one['linked_type']} «{one['then']}»"
             answer = delays(prepared, **one)

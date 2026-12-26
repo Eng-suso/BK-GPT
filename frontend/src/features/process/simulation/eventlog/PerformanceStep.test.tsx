@@ -33,7 +33,7 @@ let saved: { revision: number; hours: typeof OFFICE | null; rules: { id: string;
 let timed = true;
 const performance = (names: string[]) => ({
   types: names.map((name) => type(name, name === "Ordine")), always: ["Cliente"], choices: [...NAMES, "Cliente"], step: "week",
-  flow: names.map((name) => ({ name, periods: [{ since: "2026-04-06T00:00:00Z", started: 3, concluded: 1, open: 2 }, { since: "2026-04-13T00:00:00Z", started: 2, concluded: 3, open: 1 }] })),
+  flow: names.map((name) => ({ name, periods: [{ since: "2026-04-06T00:00:00Z", started: 3, concluded: 1, open: 2 }, { since: "2026-04-13T00:00:00Z", started: 2, concluded: 3, open: 1 }], outside: name === "Ordine" ? 3 : 0 })),
   meetings: [
     { activity: "Spedisci", events: 4, synchronization: spread(5), arrivals: [
       { object_type: "Ordine", pooling: null, last: 0, delay: null }, { object_type: "Articolo", pooling: spread(2), last: 3, delay: spread(4) }] },
@@ -90,6 +90,7 @@ describe("PerformanceStep", () => {
     expect(screen.getByText(/1 oggetto iniziato prima del periodo del log: durata rilevata solo in parte\./)).toBeVisible();
     expect(screen.getByText(/gli eventi condivisi vi compaiono più volte \(6 ripetizioni\)/)).toBeVisible();
     expect(screen.getByText(/attivi per tutto il periodo: «Cliente»\./)).toBeVisible();
+    expect(screen.getByText("3 oggetti con data di avvio fuori dal periodo del log: esclusi dagli avviati.")).toBeVisible();
     // «Ordina» non fa attendere nessuno: non si elenca.
     const shared = screen.getByRole("group", { name: "Attese tra oggetti" });
     expect(within(shared).getByRole("row", { name: /^Spedisci/ })).toHaveTextContent(/Articolo75% degli eventi, ritardo mediano 4/);

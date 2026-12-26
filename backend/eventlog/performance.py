@@ -58,6 +58,13 @@ class Period:
 
 
 @dataclass(frozen=True, slots=True)
+class Flow:
+    periods: tuple[Period, ...]
+    #: Iniziati fuori dal periodo solito del log (una data sbagliata, un documento vecchio di anni): non hanno un posto nella serie.
+    outside: int
+
+
+@dataclass(frozen=True, slots=True)
 class TypeTimes:
     name: str
     is_case: bool
@@ -141,7 +148,7 @@ class Performance:
     choices: tuple[str, ...]
     step: Step
     #: Per tipo di oggetto.
-    flow: dict[str, tuple[Period, ...]]
+    flow: dict[str, Flow]
     meetings: tuple[Meeting, ...]
     work: Work
     resources: tuple[Resource, ...]
@@ -331,8 +338,8 @@ def _step(period: tuple[datetime, datetime]) -> Step:
     return "day" if days <= _DAYS else "week" if days <= _WEEKS else "month"
 
 
-def _flow(view: Checker, period: tuple[datetime, datetime], step: Step, zone: ZoneInfo) -> tuple[Period, ...]:
-    """Gli oggetti fuori dal periodo solito contano fra gli aperti ma non hanno un posto nella serie."""
+def _flow(view: Checker, period: tuple[datetime, datetime], step: Step, zone: ZoneInfo) -> Flow:
+    """Chi e' iniziato prima del periodo solito conta fra gli aperti; quanti ne restano fuori si dice."""
     first, last = (_floor(moment.astimezone(zone).date(), step) for moment in period)
     started: dict[date, int] = defaultdict(int)
     concluded: dict[date, int] = defaultdict(int)
@@ -347,7 +354,7 @@ def _flow(view: Checker, period: tuple[datetime, datetime], step: Step, zone: Zo
         still += started[day] - concluded[day]
         found.append(Period(day, started[day], concluded[day], still))
         day = _next(day, step)
-    return tuple(found)
+    return Flow(tuple(found), sum(count for since, count in started.items() if not first <= since <= last))
 
 
 def _floor(day: date, step: Step) -> date:

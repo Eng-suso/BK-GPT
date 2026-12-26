@@ -23,7 +23,7 @@ const performanceSchema = z.object({
   always: z.array(z.string()),
   choices: z.array(z.string()),
   step: z.enum(["day", "week", "month"]),
-  flow: z.array(z.object({ name: z.string(), periods: z.array(z.object({ since: z.string(), started: z.number(), concluded: z.number(), open: z.number() })) })),
+  flow: z.array(z.object({ name: z.string(), periods: z.array(z.object({ since: z.string(), started: z.number(), concluded: z.number(), open: z.number() })), outside: z.number() })),
   meetings: z.array(z.object({
     activity: z.string(), events: z.number(), synchronization: spreadSchema,
     arrivals: z.array(z.object({ object_type: z.string(), pooling: spreadSchema.nullable(), last: z.number(), delay: spreadSchema.nullable() })),

@@ -50,6 +50,8 @@ class FlowPeriodResponse(_Read):
 class ObjectFlowResponse(BaseModel):
     name: str
     periods: list[FlowPeriodResponse]
+    # Iniziati fuori dal periodo solito del log: non stanno in nessun periodo.
+    outside: int
 
 
 class ArrivalResponse(_Read):

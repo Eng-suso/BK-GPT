@@ -2625,7 +2625,9 @@
           "closes": "Fine",
           "remove": "Rimuovi orario",
           "save": "Salva orario"
-        }
+        },
+        "outside_one": "{{value}} oggetto con data di avvio fuori dal periodo del log: escluso dagli avviati.",
+        "outside_other": "{{value}} oggetti con data di avvio fuori dal periodo del log: esclusi dagli avviati."
       },
       "drawing": {
         "intro": "Modello di processo ricavato dal log. La segmentazione genera un modello e un event log distinti per ogni gruppo di casi. Il processo aperto non viene modificato.",

@@ -2623,7 +2623,9 @@
           "closes": "End",
           "remove": "Remove working hours",
           "save": "Save working hours"
-        }
+        },
+        "outside_one": "{{value}} object with a start date outside the log period: excluded from the started count.",
+        "outside_other": "{{value}} objects with a start date outside the log period: excluded from the started count."
       },
       "drawing": {
         "intro": "Process model derived from the log. Segmentation creates a separate model and event log for each group of cases. The open process is not changed.",

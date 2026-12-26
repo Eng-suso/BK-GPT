@@ -329,9 +329,9 @@ test("process conformance: verdict, skipped steps and overlay on the design", as
   await toggleCanvas.click();
   await expect(stage).toBeHidden();
 
-  // Le undici sezioni ci sono tutte, in quattro gruppi.
+  // Le dodici sezioni ci sono tutte, in quattro gruppi.
   const sections = dock(page).getByRole("navigation", { name: "Sezioni dell’event log" });
-  for (const [group, count] of [["Preparazione dati", 4], ["Analisi del processo", 3], ["Conformità", 3], ["Validazione", 1]] as const)
+  for (const [group, count] of [["Preparazione dati", 4], ["Analisi del processo", 4], ["Conformità", 3], ["Validazione", 1]] as const)
     if (await sections.getByRole("combobox", { name: "Sezione del registro" }).isVisible())
       await expect(sections.locator(`optgroup[label="${group}"] option`)).toHaveCount(count);
     else await expect(sections.getByRole("list", { name: group, exact: true }).getByRole("button")).toHaveCount(count);

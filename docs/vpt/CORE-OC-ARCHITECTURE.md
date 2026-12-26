@@ -145,3 +145,23 @@ interviste, documenti ─► modello a oggetti ─► declared.py ─► regole 
 
 **Alternativa scartata**: gli allineamenti fra log e rete a oggetti ([2305.05113](https://arxiv.org/abs/2305.05113)). Dicono quanto un'esecuzione si
 allontana da un disegno, con tempi che gli autori segnalano alti; non dicono quale regola del cliente è violata né da quale evento.
+
+## 8. I tempi a oggetti (OC-M7, prima parte)
+
+```
+log ─► object_rules.Views: il log aperto da ogni tipo ─► performance.py ─► tempi per tipo, volumi, attese fra oggetti, lavoro, risorse
+                                                     └─► linked_objects.py ─► delays: tempi fra oggetti collegati
+regole del processo (conclusioni, orario, SLA «completed_within») ─► gli stessi conti, uguali per tutti i consulenti
+```
+
+- **Le definizioni sono quelle di OPerA** ([2204.10662](https://arxiv.org/abs/2204.10662)): un oggetto è pronto quando finisce il suo evento precedente; la
+  sincronizzazione va dal primo oggetto pronto all'ultimo; la raccolta è lo stesso fra oggetti di un tipo. In più, per ogni tipo, quanto arriva dopo tutti
+  gli altri.
+- **Un evento è un lavoro solo.** Le ore si sommano per evento, mai per oggetto. Il report dice quante ripetizioni avrebbe aggiunto un conto per oggetto.
+- **Ogni tempo ha una base**: misurato, dedotto o non misurabile. Senza gli inizi, attesa e lavorazione non si separano e non diventano zero.
+- **Le ore di una persona** si contano su tutto il log e non dipendono dagli oggetti scelti. L'utilizzo chiede un orario dichiarato, che si salva sul processo.
+- **Lo SLA di un tipo è una regola**: forma `completed_within`, stesso motore, stessa prova, stessa schermata dei casi. Un oggetto aperto già oltre il limite
+  è in ritardo; uno aperto entro il limite è «non determinabile».
+- **Chi accompagna il processo non lo attraversa**: clienti, materiali e persone presenti per almeno metà del periodo, con attività ripetute, restano fuori dalla
+  selezione iniziale. Il consulente può aggiungerli.
+- **Con un oggetto solo** i numeri sono quelli di `kpi.py` e `comparisons.py`.

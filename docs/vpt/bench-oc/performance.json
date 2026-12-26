@@ -99,6 +99,117 @@
      "material": 468
     }
    }
+  },
+  {
+   "name": "camunda-modeler",
+   "dataset": "bpic2027-modeler",
+   "file": "modeler/release/full/modeler.ocel.sqlite",
+   "mapping": {
+    "case_id": [
+     "pull_request"
+    ],
+    "activity": [
+     "ocel:activity"
+    ],
+    "timestamp": "ocel:timestamp",
+    "resource": null,
+    "timestamps": {
+     "timezone": "UTC"
+    }
+   },
+   "types": [
+    "pull_request",
+    "issue",
+    "commit",
+    "release"
+   ],
+   "limits": {
+    "pull_request": 7,
+    "issue": 30
+   },
+   "delays": [
+    {
+     "object_type": "issue",
+     "first": "created",
+     "linked_type": "pull_request",
+     "then": "merged"
+    }
+   ]
+  },
+  {
+   "name": "bpic2017",
+   "dataset": "bpic2017-full",
+   "file": "BPI Challenge 2017.xes.gz",
+   "objects": {
+    "Offerta": "OfferID"
+   },
+   "mapping": {
+    "case_id": [
+     "case:concept:name"
+    ],
+    "activity": [
+     "concept:name"
+    ],
+    "end": "time:timestamp",
+    "resource": "org:resource",
+    "timestamps": {
+     "timezone": "UTC"
+    },
+    "objects": [
+     {
+      "column": "OfferID",
+      "name": "Offerta"
+     }
+    ]
+   },
+   "types": [
+    "case:concept:name",
+    "Offerta"
+   ],
+   "limits": {
+    "case:concept:name": 30,
+    "Offerta": 30
+   },
+   "delays": []
+  },
+  {
+   "name": "bpic2019",
+   "dataset": "bpic2019",
+   "file": "BPI_Challenge_2019.xes",
+   "objects": {
+    "Ordine": "case:Purchasing Document"
+   },
+   "mapping": {
+    "case_id": [
+     "case:concept:name"
+    ],
+    "activity": [
+     "concept:name"
+    ],
+    "end": "time:timestamp",
+    "resource": "org:resource",
+    "timestamps": {
+     "timezone": "UTC"
+    },
+    "objects": [
+     {
+      "column": "case:Purchasing Document",
+      "name": "Ordine"
+     }
+    ],
+    "nobody": [
+     "NONE"
+    ]
+   },
+   "types": [
+    "case:concept:name",
+    "Ordine"
+   ],
+   "limits": {
+    "case:concept:name": 90,
+    "Ordine": 90
+   },
+   "delays": []
   }
  ]
 }

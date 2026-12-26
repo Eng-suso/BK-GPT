@@ -17,7 +17,7 @@ from backend.eventlog.readers import read_table
 from backend.eventlog.rules import Rule
 from backend.eventlog.workbench import Prepared
 from scripts.object_rules_reference import Log, database, derive_links
-from scripts.performance_reference import as_read, delays_again, differences, first_version, late_objects, second_version
+from scripts.performance_reference import as_read, delays_again, differences, first_version, late_objects, second_version, window
 
 START = datetime(2026, 1, 5, tzinfo=UTC)  # lunedi'
 KIND = {"o": "ordine", "a": "articolo", "c": "cliente"}
@@ -98,7 +98,7 @@ def test_one_order_counted_by_hand():
     assert (found.work.events, found.work.repeated, found.work.seconds, found.work.repeated_seconds) == (5, 6, 8 * HOUR, 8 * HOUR)
     assert {one.name: one.busy for one in found.resources} == {"Anna": 2 * HOUR, "Bruno": 4 * HOUR, "Carla": 2 * HOUR}
     assert found.step == "day"
-    assert [(one.since, one.started, one.concluded, one.open) for one in found.flow["articolo"]] == [(date(2026, 1, 5), 2, 2, 0)]
+    assert [(one.since, one.started, one.concluded, one.open) for one in found.flow["articolo"].periods] == [(date(2026, 1, 5), 2, 2, 0)]
 
 
 def test_without_starts_waiting_and_work_are_not_measured():
@@ -143,6 +143,14 @@ def test_an_object_that_lives_through_the_whole_log_does_not_make_the_others_wai
     assert [one.name for one in chosen.types] == ["ordine", "cliente"] and chosen.always == () and chosen.meetings
     with pytest.raises(UnknownObjectType):
         questions.performance(_prepared(events), types=["fattura"])
+
+
+def test_an_object_with_a_date_far_from_the_log_is_said_and_not_drawn():
+    """Un documento del 1993 non allunga la serie di trent'anni e non sparisce in silenzio."""
+    events = [("Ordina", number * 24, number * 24 + 1, "", [f"o{number}"]) for number in range(300)]
+    found = questions.performance(_prepared([("Ordina", -33 * 365 * 24, -33 * 365 * 24 + 1, "", ["o999"]), *events]))
+    flow = found.flow["ordine"]
+    assert flow.outside == 1 and sum(one.started for one in flow.periods) == 300 and flow.periods[0].since.year >= 2025
 
 
 def test_delays_between_linked_objects():
@@ -223,7 +231,7 @@ def test_random_logs_agree_with_the_sql_version(block):
         log = _anything(seed, ("all", "some", "none")[seed % 3])
         prepared, second = _prepared(*log), _again(*log)
         found = questions.performance(prepared, closed_by=["Chiudi"], endings=ENDINGS, types=["ordine", "articolo"])
-        mine, theirs = first_version(found), second_version(second, ["ordine", "articolo"], {one.name: one.closed_by for one in found.types}, found.step)
+        mine, theirs = first_version(found), second_version(second, ["ordine", "articolo"], {one.name: one.closed_by for one in found.types}, found.step, window(found))
         # Le ore di chi ha un lavoro senza inizio in DeliR mancano: in SQL sono solo una parte.
         theirs["busy"] = {name: hours for name, hours in theirs["busy"].items() if name in mine["busy"]}
         assert differences(mine, theirs) == [], seed

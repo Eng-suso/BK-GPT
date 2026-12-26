@@ -42,7 +42,7 @@ def performance(event_log_id: str, *, types: Sequence[str] = ()) -> EventLogPerf
         always=list(found.always),
         choices=list(found.choices),
         step=found.step,
-        flow=[ObjectFlowResponse(name=name, periods=[FlowPeriodResponse.model_validate(one) for one in periods]) for name, periods in found.flow.items()],
+        flow=[ObjectFlowResponse(name=name, periods=[FlowPeriodResponse.model_validate(one) for one in flow.periods], outside=flow.outside) for name, flow in found.flow.items()],
         meetings=[MeetingResponse.model_validate(one) for one in found.meetings],
         work=WorkResponse.model_validate(found.work),
         resources=[ResourceTimesResponse.model_validate(one) for one in found.resources],
