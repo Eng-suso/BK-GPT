@@ -18,6 +18,46 @@ Modello:
 
 ---
 
+## 2026-12-26 — OC-M7 tempi a oggetti, prima parte (criteri 1–10) — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Sezione nuova «Tempi e prestazioni»: durata, attesa, lavorazione e volumi di ogni tipo di oggetto; attese fra
+  oggetti; tempi fra oggetti collegati; SLA per tipo; ore e utilizzo delle risorse. Di ogni tempo si dice se è misurato, dedotto o non misurabile.
+- Meta → misura (`scripts/performance_reference.py`, `CORE-OC-BENCHMARK.md` § 11): stessi numeri di una seconda versione in SQL → 2.464 numeri su cinque log
+  pubblici, nessuna differenza; almeno 200 log casuali → 300, nessuna differenza; sincronizzazione come ocpa → 21 attività su 21; parità con i KPI →
+  uguali; 150.283 eventi entro 60 s → 20 s dal server appena avviato; 10 motori con le stesse risposte su BPI 2017, BPI 2019 intero e l'estratto.
+- Decisioni: definizioni di OPerA; lo SLA di un tipo è una regola del processo (`completed_within`), con le stesse prove; clienti, materiali e persone presenti per
+  tutto il log restano fuori dalla selezione iniziale (`CORE-OC-ARCHITECTURE.md` § 8).
+- Iterazioni: 1) la fine del log di un tipo raro faceva sembrare in tempo oggetti già in ritardo → vale quella di tutto il log; 2) BPI 2019 ha ordini con date
+  dal 1948, tolti in silenzio dai volumi → la schermata li conta.
+- Prove di chiusura:
+  1. unità: `test_performance.py`, conti a mano, log casuali, parità; frontend 1.282;
+  2. integrazione con Postgres: suite del backend, 7.235 prove; `test_performance_api.py`;
+  3. sicurezza: rotte nuove con il log di un'altra azienda, orari impossibili rifiutati;
+  4. end-to-end: 36 prove full-stack su 36, con `object-performance` nuova;
+  5. frontend e backend: le stesse prove usano le rotte vere;
+  6. persistenza: tempi, orario, conclusioni, SLA e ritardi identici dopo il riavvio del server;
+  7. più consulenti: due salvano insieme, ne passa uno e l'altro lo sa; dieci letture intanto riescono; un collega cambia l'orario nella prova dal browser.
+- Review: `code-review`, 4 rilievi, corretti: le ore di una persona cambiavano con gli oggetti scelti; tre testi della schermata non dicevano ciò che il conto fa
+  (oggetti iniziati prima del log, inizi mancanti, periodo dell'utilizzo). Qualità e sicurezza riviste a mano, regole ast-grep pulite.
+- Resta aperto: un orario solo per tutte le persone; la durata massima si compone con le scelte, non ancora dal testo libero (OpenAI fermo).
+- Gate UX: `ux/OC-M7/`, desktop e mobile, aperte e lette.
+- Skill: react-ui-patterns, ui-ux-designer, frontend-dev-guidelines, accessibility-compliance-accessibility-audit, ui-visual-validator, code-review.
+- Prossimo: OC-M7, seconda parte: concept drift, confronti fra periodi, lavoro di persone, bot e AI (7.a–7.c).
+
+## 2026-12-26 — Onboarding del pilota: ONB-1…8 — fatto
+
+- Branch / PR: `claude/upbeat-brown-drsckp`, #321. Meta: chiudere ciò che la prova di onboarding aveva trovato mancante → otto punti su otto.
+- Misure col modello vero, file inventati: 3.810 celle lette tutte (prima 1.476) in 143 secondi, 1.270 righe su 1.270. Prima versione delle istruzioni:
+  tutta la frase sotto «Ordine»; dopo tre correzioni, colonne giuste 5 volte su 5 e nessuna frase accorciata.
+- Prove: unitarie, API su PostgreSQL, contratto fra frontend e backend, isolamento fra due account su ogni rotta, input ostile, end-to-end con dati finti
+  (desktop e mobile, con axe) e contro backend e database veri. Schermate aperte e lette in `ux/ONB/`.
+- Revisione prima dell'unione, undici difetti corretti. I più seri: una scelta scartava anche un'altra affermazione della stessa cella; una data con giorno
+  e mese invertiti passava per buona; un riordino lungo fermava la lettura dei file di tutti; oltre 65.535 celle il download falliva.
+- Corretto lungo la strada: due prime richieste insieme di un account nuovo potevano dare errore 500; i CSV con il punto e virgola si leggevano senza colonne.
+- Skill: `react-ui-patterns`, `ui-ux-designer`, `ui-visual-validator`, `web-design-guidelines`, `accessibility-compliance-accessibility-audit`,
+  `code-review`, `simplify`, `security-review` (nessun difetto di sicurezza).
+- Prossimo passo: provare con i file veri del pilota, resi anonimi, compresi Word e PDF.
+
 ## 2026-12-26 — KD-M3, baseline congelate, e KD-M4 riletta — fatto
 
 - Branch `claude/pensive-noether-ofn1bn`, PR #322. Il motore del prodotto non cambia.

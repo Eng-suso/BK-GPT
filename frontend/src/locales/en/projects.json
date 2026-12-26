@@ -238,11 +238,12 @@
         "none": "The document says nothing about how the work is done.",
         "verified": "quote verified",
         "unverified": "quote to check",
-        "loadFailed": "Claims could not be loaded: try again."
+        "loadFailed": "Claims could not be loaded: try again.",
+        "superseded": "superseded by another file"
       },
       "relations": {
         "heading": "Comparison with other files",
-        "pending": "DeliR is comparing these claims with the other files of the process…",
+        "pending": "DeliR is comparing these statements with the other files in the project…",
         "failed": "Comparison failed: the claims stay, without comparison.",
         "loading": "Loading the comparison…",
         "loadFailed": "The comparison could not be loaded: try again.",
@@ -259,6 +260,27 @@
           "scope_difference": "Different scopes",
           "knowledge_gap": "One side does not know",
           "complementary": "Complementary"
+        },
+        "process": "Process: {{name}}",
+        "decision": {
+          "title": "Valid version",
+          "add": "Set the valid version",
+          "edit": "Edit",
+          "choice": "Version",
+          "description": "The original files do not change. Agents and simulation use the version you set.",
+          "chosen": {
+            "claim": "This file",
+            "other": "{{source}}",
+            "both": "Both, in different cases"
+          },
+          "bothHint": "Both versions stay in use; the divergence is no longer reported as open.",
+          "note": "Note",
+          "notePlaceholder": "E.g. Confirmed by the purchasing manager",
+          "required": "Select a version.",
+          "remove": "Clear the choice",
+          "saved": "Valid version saved.",
+          "removed": "Choice cleared: the divergence is open again.",
+          "saveFailed": "Could not save. Try again."
         }
       },
       "clientWide": "Whole client",
@@ -598,7 +620,42 @@
     "reject": "Reject",
     "restore": "Restore",
     "rejected": "Rejected link: {{from}} → {{to}}.",
-    "savedFailed": "Unable to read the confirmed links"
+    "savedFailed": "Unable to read the confirmed links",
+    "content": {
+      "title": "Handoff content",
+      "add": "Describe the handoff",
+      "edit": "Edit",
+      "remove": "Remove description",
+      "what": "Information transferred",
+      "whatHint": "Data, documents or materials the target process needs to start.",
+      "whatPlaceholder": "E.g. Order confirmation with quantities and delivery date",
+      "channel": "Channel",
+      "channelPlaceholder": "E.g. Email, ERP, shared sheet",
+      "wait": "Typical wait",
+      "waitHint": "From sending to being picked up.",
+      "waitUnit": "Unit of the wait",
+      "noWait": "No wait",
+      "unit": {
+        "minutes": "minutes",
+        "hours": "hours",
+        "days": "days"
+      },
+      "incomplete": "Incomplete handoffs (%)",
+      "incompleteHint": "How many out of 100 come back because data is missing.",
+      "incompleteValue": "{{value}}%",
+      "note": "Notes",
+      "notePlaceholder": "E.g. Data most often missing",
+      "saved": "Handoff content saved",
+      "removed": "Description removed",
+      "saveFailed": "The handoff content was not saved",
+      "readFailed": "Unable to read the handoff contents",
+      "problem": {
+        "whatRequired": "Enter the information transferred.",
+        "waitInvalid": "The wait must be a number, for example 4 or 1.5.",
+        "waitTooLong": "The wait cannot exceed one year.",
+        "incompleteInvalid": "Incomplete handoffs must be a whole number from 0 to 100."
+      }
+    }
   },
   "objectModel": {
     "tab": "Object model",
@@ -717,6 +774,104 @@
       "name": "Name",
       "nameHint": "With the name of an existing object, the two objects are merged.",
       "save": "Save"
+    }
+  },
+  "tidy": {
+    "heading": "Tidy table",
+    "intro": "For files used as a diary: every entry in a single table, each one linked to its source cell.",
+    "start": "Tidy into a table",
+    "again": "Tidy again",
+    "open": "Open table",
+    "download": "Download Excel",
+    "loading": "Loading the table…",
+    "loadFailed": "Could not load the table. Try again.",
+    "pending": "Tidying in progress. Long files can take a few minutes.",
+    "paused": "Tidying on hold: daily usage limit reached. It resumes automatically.",
+    "failed": "Tidying failed",
+    "requestFailed": "Could not start tidying. Try again.",
+    "downloadFailed": "Download failed. Try again.",
+    "saveFailed": "Could not save. Try again.",
+    "rows_one": "{{count}} row",
+    "rows_other": "{{count}} rows",
+    "cells_one": "{{count}} cell",
+    "cells_other": "{{count}} cells",
+    "toCheck_one": "{{count}} to check",
+    "toCheck_other": "{{count}} to check",
+    "unplaced_one": "{{count}} cell not carried over",
+    "unplaced_other": "{{count}} cells not carried over",
+    "request": {
+      "title": "Tidy into a table",
+      "description": "The whole file is read and carried into an editable table. The original file does not change.",
+      "submit": "Tidy",
+      "columns": "Columns",
+      "columnsHint": "Optional. If left empty, DeliR proposes the columns from the content.",
+      "columnPlaceholder": "E.g. Hours lost",
+      "addColumn": "Add column",
+      "removeColumn": "Remove column",
+      "proposed": "Columns proposed by DeliR",
+      "replaces": "Your corrections will be replaced",
+      "replacesDetail_one": "The new table replaces the current one, including {{count}} corrected or removed row.",
+      "replacesDetail_other": "The new table replaces the current one, including {{count}} corrected or removed rows."
+    },
+    "view": {
+      "label": "Rows shown",
+      "kept": "All rows",
+      "to_check": "To check",
+      "removed": "Removed",
+      "unplaced": "Cells not carried over"
+    },
+    "empty": {
+      "kept": "No rows in the table.",
+      "to_check": "No values to check.",
+      "removed": "No removed rows.",
+      "unplaced": "Every cell of the file is in the table."
+    },
+    "number": "No.",
+    "cell": "Cell",
+    "text": "Text",
+    "addRow": "Add row",
+    "removeRow": "Remove row",
+    "restore": "Restore",
+    "restored": "Row restored.",
+    "rowSaved": "Row saved.",
+    "rowAdded": "Row added at the end of the table.",
+    "rowRemoved": "Row removed. You can restore it from “Removed”.",
+    "row": {
+      "title": "Row {{number}}",
+      "description": "Saving marks the values as checked.",
+      "newDescription": "The row is added at the end of the table, without a source cell."
+    },
+    "columns": "Columns",
+    "columnsDescription": "Titles appear in the table and in the downloaded file.",
+    "columnLabel": "Column {{number}} · {{kind}}",
+    "columnsSaved": "Columns saved.",
+    "kind": {
+      "text": "Text",
+      "date": "Date",
+      "number": "Number"
+    },
+    "confirmHeading": "Values to check by reason",
+    "confirmAll": "Confirm all",
+    "confirmed": "Values confirmed.",
+    "leftOut_one": "{{count}} cell not read",
+    "leftOut_other": "{{count}} cells not read",
+    "leftOutDetail": "The file exceeds the maximum size. Split it into several files to tidy all of it.",
+    "doubt": {
+      "reworded": "Text differs from the cell",
+      "number_missing": "Number not found in the cell",
+      "not_a_number": "Not a number",
+      "date_missing": "Day not found in the cell",
+      "date_completed": "Month or year inferred",
+      "weekday_mismatch": "Day of the week does not match",
+      "not_a_date": "Incomplete date"
+    },
+    "problem": {
+      "tooMany": "Set at most {{max}} columns.",
+      "titleTooLong": "Titles can have at most {{max}} characters.",
+      "titleRequired": "Every column needs a title.",
+      "sameTitle": "Two columns have the same title.",
+      "number": "{{column}}: enter a number.",
+      "emptyRow": "Fill in at least one column."
     }
   }
 }

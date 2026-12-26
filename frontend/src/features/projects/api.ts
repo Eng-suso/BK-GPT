@@ -27,6 +27,7 @@ import {
   apiClaimRelationsSchema,
   toClaimRelations,
   type ClaimRelation,
+  type RelationDecision,
   toSourceClaims,
   apiUploadedSourceSchema,
   apiProjectDecisionsSchema,
@@ -641,6 +642,22 @@ export function useSourceRelationsQuery(
       const raw = await http<unknown>(`/v1/workspace/sources/${sourceId}/relations`);
       return toClaimRelations(apiClaimRelationsSchema.parse(raw));
     },
+  });
+}
+
+/**
+ * Quale delle due versioni vale; `null` annulla la scelta.
+ *
+ * Cambia cio' che si legge altrove (l'altra fonte, le affermazioni, i parametri della
+ * simulazione): si rilegge tutto il progetto, non solo questo confronto.
+ */
+export function useDecideRelation(relation: ClaimRelation) {
+  const client = useQueryClient();
+  const path = `/v1/workspace/sources/${encodeURIComponent(relation.claim.sourceId)}/relations/${relation.id}/decision`;
+  return useMutation({
+    mutationFn: (decision: RelationDecision | null) =>
+      http<unknown>(path, decision ? { method: "PUT", body: decision } : { method: "DELETE" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: projectKeys.all }),
   });
 }
 

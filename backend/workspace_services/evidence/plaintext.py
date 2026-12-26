@@ -147,13 +147,19 @@ def _refuse_binary(controls: int, size: int) -> None:
         raise SourceUnreadable(NOT_TEXT)
 
 
+def _delimiter(text: str) -> str:
+    """Il separatore della prima riga scritta: Excel in italiano salva i CSV con il punto e virgola."""
+    first = next((line for line in text.splitlines() if line.strip()), "")
+    return max(",;\t", key=first.count)
+
+
 def read_text_source(payload: bytes, extension: str) -> tuple[str, CanonicalSource]:
     """Un TXT, MD o CSV: il testo e le sue porzioni ancorate."""
     text = decode_plain_text(payload)
     if extension != ".csv":
         return text, paragraphs(text.replace("\x00", ""), format=extension.lstrip("."))
     try:
-        rows = list(csv.reader(io.StringIO(text)))
+        rows = list(csv.reader(io.StringIO(text), delimiter=_delimiter(text)))
     except csv.Error as exc:
         # Virgolette non chiuse o un campo oltre il limite del lettore: e' il file a
         # non essere un CSV valido, non il server a rompersi.
@@ -201,8 +207,15 @@ def csv_rows(rows: list[list[str]]) -> CanonicalSource:
     ]
     if not numbered:
         return CanonicalSource(format="csv", parser="plaintext", segments=(), structure={"rows": 0})
-    (_, header), *data = numbered
-    segments: list[EvidenceSegment] = []
+    (first, header), *data = numbered
+    # Di solito e' l'intestazione, ma un diario comincia subito con una nota: la prima
+    # riga si puo' citare come le altre.
+    segments = [
+        EvidenceSegment(
+            anchor=Anchor(kind="row", ref=f"R{first}", locator={"row": first}),
+            text="; ".join(cell for cell in header if cell), value_type="header",
+        )
+    ]
     for number, row in data:
         cells = {
             (header[index] if index < len(header) and header[index] else f"colonna {index + 1}"): value

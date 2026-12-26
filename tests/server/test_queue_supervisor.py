@@ -7,6 +7,7 @@ sul path reale sono gated sul canonical.
 from __future__ import annotations
 
 import asyncio
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -53,24 +54,26 @@ def test_the_source_reader_runs_alone_when_the_other_workers_are_off(monkeypatch
     fonti no, e senza di lui un PDF caricato resta "In lettura" per sempre."""
     from backend.workers import source_worker
 
-    calls = {"n": 0}
+    calls: list[str] = []
 
-    def drain() -> int:
-        calls["n"] += 1
-        return 0
+    def drain(name: str):
+        # Un riordino che dura non ferma chi legge i file appena caricati.
+        return lambda: calls.append(name) or (time.sleep(0.15) if name == "drain_tidy_once" else None) or 0
 
-    monkeypatch.setattr(source_worker, "drain_once", drain)
+    queues = ("drain_reads_once", "drain_analysis_once", "drain_tidy_once")
+    for name in queues:
+        monkeypatch.setattr(source_worker, name, drain(name))
     monkeypatch.setattr(source_worker, "queue_stats", lambda: {"pending": 0})
 
     async def run() -> None:
-        task = asyncio.create_task(supervisor._run_source_worker_alone())
+        task = asyncio.create_task(supervisor._until_cancelled(supervisor._source_tasks()))
         await asyncio.sleep(0.2)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
 
     asyncio.run(run())
-    assert calls["n"] >= 1
+    assert set(calls) == set(queues)
     assert settings.source_worker_in_process is True
 
 
@@ -80,14 +83,15 @@ def test_with_the_workers_off_only_the_source_reader_starts_and_only_if_on(monke
 
     started = {"source": 0}
 
-    async def fake_source_alone() -> None:
+    def fake_tasks() -> list:
         started["source"] += 1
+        return [asyncio.create_task(asyncio.sleep(0))]
 
     # run_queue_workers non parte sotto pytest: qui serve che parta.
     monkeypatch.delitem(sys.modules, "pytest")
     monkeypatch.setattr(settings, "workers_in_process", False)
     monkeypatch.setattr(settings, "source_worker_in_process", source_on)
-    monkeypatch.setattr(supervisor, "_run_source_worker_alone", fake_source_alone)
+    monkeypatch.setattr(supervisor, "_source_tasks", fake_tasks)
 
     asyncio.run(asyncio.wait_for(supervisor.run_queue_workers(), timeout=2))
 

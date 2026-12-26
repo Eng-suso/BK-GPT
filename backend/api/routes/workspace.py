@@ -1,8 +1,11 @@
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 
 from backend.api.route_limits import limited
 from backend.rate_limits import AI_ACTION, AI_ACTION_SLOTS, FILE_SLOTS, UPLOAD
+from backend.schemas.claim_decisions import DecideRelationRequest, RowId
 from backend.schemas.consulting_plan import ConsultingPlan, ConsultingRecord
 from backend.schemas.impact_review import CreateImpactReviewAction, ImpactReviewAction, ImpactReviewState
 from backend.schemas.owner_dashboard import OwnerDashboard, OwnerLinkCreated, OwnerLinkStatus
@@ -100,6 +103,9 @@ from backend.workspace_database import (
     list_client_processes,
     list_project_decisions,
     list_project_processes,
+    RelationNotFound,
+    decide_relation,
+    forget_relation_decision,
     list_project_sources,
     list_projects,
     process_impact,
@@ -971,6 +977,30 @@ def get_workspace_source_relations(source_id: str) -> list[ClaimRelationResponse
     if get_project_source_record(source_id) is None:
         raise HTTPException(status_code=404, detail=f"Fonte non trovata: {source_id}")
     return [ClaimRelationResponse(**relation) for relation in list_claim_relations(source_id)]
+
+
+@router.put("/sources/{source_id}/relations/{relation_id}/decision", status_code=204)
+def decide_workspace_source_relation(source_id: str, relation_id: RowId, request: DecideRelationRequest) -> Response:
+    """Dice quale delle due versioni vale. Ripeterla con un'altra scelta la cambia."""
+    with _known_relation():
+        decide_relation(source_id, relation_id, holds=request.holds, note=request.note)
+    return Response(status_code=204)
+
+
+@router.delete("/sources/{source_id}/relations/{relation_id}/decision", status_code=204)
+def forget_workspace_source_relation_decision(source_id: str, relation_id: RowId) -> Response:
+    """Annulla la scelta: la divergenza torna da decidere."""
+    with _known_relation():
+        forget_relation_decision(source_id, relation_id)
+    return Response(status_code=204)
+
+
+@contextmanager
+def _known_relation() -> Iterator[None]:
+    try:
+        yield
+    except RelationNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/sources/{source_id}/claims")

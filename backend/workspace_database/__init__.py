@@ -14,6 +14,8 @@ Dentro, un modulo per aggregato:
 - `conformance`: decisioni per elemento e confronto con le fonti, con la coda;
 - `sources`: fonti di progetto e cliente, acquisizione, verifica e scarto;
 - `evidence`: affermazioni, riconciliazione, divergenze e proiezione nel grafo;
+- `claim_decisions`: quale versione vale fra due file che si contraddicono;
+- `source_tidy`: la tabella ordinata di un foglio e la coda che la prepara;
 - `plans`: estrazioni del piano, audit delle fonti e coda di ricostruzione;
 - `decisions`: le decisioni registrate su un incarico;
 - `lifecycle`: impatto, archivio, ripristino, cancellazione, azzeramento.
@@ -37,6 +39,11 @@ from backend.workspace_database._common import (
     tenant_id,
     tenant_row,
 )
+from backend.workspace_database.claim_decisions import (
+    RelationNotFound,
+    decide_relation,
+    forget_relation_decision,
+)
 from backend.workspace_database.macro_processes import (
     MacroProcessConflict,
     MacroProcessNotFound,
@@ -48,8 +55,11 @@ from backend.workspace_database.macro_processes import (
 from backend.workspace_database.process_handoffs import (
     HandoffNotFound,
     SplitHandoff,
+    clear_handoff_content,
     decide_process_handoff,
+    describe_handoff,
     forget_handoff_decision,
+    list_handoff_contents,
     list_process_handoffs,
     rejected_handoffs,
 )
@@ -61,6 +71,7 @@ from backend.workspace_database.process_splits import (
     get_process_split,
     save_process_split,
 )
+from backend.workspace_database.process_structure import StructureProblem, set_up_process_structure
 from backend.workspace_database.registry import (
     DEFAULT_LIST_LIMIT,
     MAX_LIST_LIMIT,
@@ -132,6 +143,23 @@ from backend.workspace_database.conformance import (
     record_element_decision,
     release_conformance_check,
     request_conformance_check,
+)
+from backend.workspace_database.source_tidy import MAX_ROWS as MAX_TIDY_ROWS
+from backend.workspace_database.source_tidy import (
+    TidyNotFound,
+    TidyRefused,
+    add_tidy_row,
+    change_tidy_row,
+    complete_source_tidy,
+    confirm_tidy_doubts,
+    due_source_tidies,
+    fail_source_tidy,
+    remove_tidy_row,
+    rename_tidy_columns,
+    request_source_tidy,
+    source_tidy,
+    tidy_rows,
+    tidy_unplaced,
 )
 from backend.workspace_database.sources import (
     ACQUISITION_BACKOFF_SECONDS,
@@ -237,6 +265,29 @@ from backend.workspace_storage import (
 )
 
 __all__ = [
+    "RelationNotFound",
+    "MAX_TIDY_ROWS",
+    "TidyNotFound",
+    "TidyRefused",
+    "add_tidy_row",
+    "change_tidy_row",
+    "complete_source_tidy",
+    "confirm_tidy_doubts",
+    "due_source_tidies",
+    "fail_source_tidy",
+    "remove_tidy_row",
+    "rename_tidy_columns",
+    "request_source_tidy",
+    "source_tidy",
+    "tidy_rows",
+    "tidy_unplaced",
+    "StructureProblem",
+    "decide_relation",
+    "forget_relation_decision",
+    "set_up_process_structure",
+    "clear_handoff_content",
+    "describe_handoff",
+    "list_handoff_contents",
     "ACQUISITION_BACKOFF_SECONDS",
     "ACQUISITION_LEASE_SECONDS",
     "ACQUISITION_MAX_ATTEMPTS",

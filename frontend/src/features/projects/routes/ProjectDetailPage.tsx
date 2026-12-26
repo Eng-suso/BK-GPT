@@ -253,6 +253,15 @@ export function ProjectDetailPage(): React.JSX.Element {
               >
                 <MessageSquare aria-hidden /><span className="hidden sm:inline">{t("detail.actions.openChat")}</span>
               </Button>}
+              {/* Sempre qui, in ogni scheda: chi ne crea sei di fila non deve cercarlo ogni volta. */}
+              <Button
+                size="sm"
+                variant={project.processItems.length ? "outline" : "default"}
+                aria-label={t("process.actions.new")}
+                onClick={() => openProcessForm(null)}
+              >
+                <Plus aria-hidden /><span className={project.processItems.length ? "hidden sm:inline" : undefined}>{t("process.actions.new")}</span>
+              </Button>
               {project.processItems.length > 1 ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -270,11 +279,7 @@ export function ProjectDetailPage(): React.JSX.Element {
                 <Button size="sm" onClick={() => openProcess(onlyProcess)}>
                   <ArrowRight /> {t("detail.actions.openProcess")}
                 </Button>
-              ) : tab !== "processes" && (
-                <Button size="sm" onClick={() => openProcessForm(null)}>
-                  <Plus /> {t("process.actions.new")}
-                </Button>
-              )}
+              ) : null}
             </>
           }
         />
@@ -317,7 +322,6 @@ export function ProjectDetailPage(): React.JSX.Element {
             <ProcessesTab
               processes={project.processItems}
               onOpenProcess={openProcess}
-              onCreate={() => openProcessForm(null)}
               onEdit={openProcessForm}
               onLifecycle={openProcessLifecycle}
               tCommon={tCommon}
@@ -539,14 +543,12 @@ function ProjectChatTab({
 function ProcessesTab({
   processes,
   onOpenProcess,
-  onCreate,
   onEdit,
   onLifecycle,
   tCommon,
 }: {
   processes: ProjectProcess[];
   onOpenProcess: (p: ProjectProcess) => void;
-  onCreate: () => void;
   onEdit: (p: ProjectProcess) => void;
   onLifecycle: (picked: ProjectProcess[], action: LifecycleAction) => void;
   tCommon: TFunction;
@@ -569,19 +571,12 @@ function ProcessesTab({
     setChecked(next);
   };
 
-  const newProcessButton = (
-    <Button size="sm" variant="outline" onClick={onCreate}>
-      <Plus /> {t("process.actions.new")}
-    </Button>
-  );
-
   if (processes.length === 0) {
     return (
       <EmptyState
         variant="inline"
         title={t("detail.processes.empty")}
         description={t("process.empty.description")}
-        action={newProcessButton}
       />
     );
   }
@@ -687,7 +682,6 @@ function ProcessesTab({
           </li>
         ))}
       </ul>
-      <div>{newProcessButton}</div>
     </div>
   );
 }
