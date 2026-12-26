@@ -142,17 +142,17 @@ function Work({ result }: { result: Performers }): React.JSX.Element {
             <tr>
               <th scope="col">{t(`${KEY}.column.kind`)}</th><th scope="col">{t(`${KEY}.column.performers`)}</th>
               {(["waiting", "processing"] as const).map((name) => <th key={name} scope="col">{t(`${KEY}.column.${name}`)}<small>{t("simulation.eventLog.comparison.median")}</small></th>)}
-              <th scope="col">{t(`${KEY}.column.activities`)}</th>
             </tr>
           </thead>
           <tbody>
             {result.kinds.map((one) => (
               <tr key={one.who}>
-                <th scope="row">{t(`${KEY}.who.${one.who}`)}</th>
+                <th scope="row">{t(`${KEY}.who.${one.who}`)}
+                  {one.activities.length > 0 && <small>{t(`${KEY}.mainActivities`, { names: one.activities.slice(0, 3).map(({ activity, events }) => `${activity} (${formatCount(events, lang)})`).join(", ") })}</small>}
+                </th>
                 <td>{one.who === "nobody" ? "–" : formatCount(one.performers, lang)}</td>
                 <td><Time spread={one.waiting} /></td>
                 <td><Time spread={one.processing} /></td>
-                <td>{one.activities.slice(0, 3).map(({ activity, events }) => <div key={activity}>{activity}<small>{t(`${KEY}.eventsOf`, { count: events, value: formatCount(events, lang) })}</small></div>)}</td>
               </tr>
             ))}
           </tbody>
@@ -216,6 +216,7 @@ function Trend({ result }: { result: Performers }): React.JSX.Element {
           </tbody>
         </table>
       </div>
+      {result.outside > 0 && <p className="sim-eventlog-hint">{t(`${KEY}.outside`, { count: result.outside, value: formatCount(result.outside, lang) })}</p>}
     </div>
   );
 }

@@ -78,6 +78,7 @@ def performers(event_log_id: str, *, column: str | None = None) -> EventLogPerfo
         handovers=[HandoverResponse.model_validate(one) for one in found.handovers],
         step=found.step,
         periods=[PerformerPeriodResponse.model_validate(one) for one in found.periods],
+        outside=found.outside,
     )
 
 

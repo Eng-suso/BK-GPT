@@ -2989,7 +2989,6 @@
           "kind": "Type",
           "waiting": "Waiting",
           "processing": "Processing",
-          "activities": "Main activities",
           "handover": "Handover",
           "times": "Count"
         },
@@ -3000,7 +2999,10 @@
           "day": "Daily trend",
           "week": "Weekly trend",
           "month": "Monthly trend"
-        }
+        },
+        "mainActivities": "Main activities: {{names}}",
+        "outside_one": "{{value}} event dated far from the log period: excluded from the trend.",
+        "outside_other": "{{value}} events dated far from the log period: excluded from the trend."
       }
     },
     "queue": {

@@ -138,6 +138,13 @@ def test_the_consultant_says_who_is_who():
     assert sum(sum(one.events.values()) for one in report.periods) == 8
 
 
+def test_events_dated_far_from_the_log_are_counted_apart():
+    """Una data sbagliata di anni non allunga l'andamento, e nessun evento sparisce."""
+    rows = [(f"c{number}", "Apri", number, "Anna", "") for number in range(300)] + [("c900", "Apri", -24 * 365 * 40, "Anna", "")]
+    report = performers(_prepared(rows), chosen=Performers())
+    assert report.events == 301 and report.outside == 1 and sum(sum(one.events.values()) for one in report.periods) == 300
+
+
 def test_people_of_the_same_kind_also_hand_over():
     chosen = Performers(None, {"Anna": "person", "Bruno": "person", "svc-01": "bot"})
     rows = [("A", "Apri", 0, "Anna", ""), ("A", "Verifica", 1, "Bruno", ""), ("A", "Firma", 2, "Bruno", "")]

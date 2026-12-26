@@ -52,6 +52,8 @@ const performersSchema = z.object({
   handovers: z.array(z.object({ before: whoSchema, after: whoSchema, times: z.number(), waiting: spreadSchema.nullable() })),
   step: z.enum(["day", "week", "month"]),
   periods: z.array(z.object({ since: z.string(), events: z.partialRecord(whoSchema, z.number()) })),
+  /** Eventi con date lontane dal periodo del log. */
+  outside: z.number(),
 });
 export type Performers = z.infer<typeof performersSchema>;
 

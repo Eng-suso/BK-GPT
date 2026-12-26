@@ -42,7 +42,7 @@ const performers = () => ({
     ? [{ who: "person", events: 7, performers: 1, activities: [{ activity: "Apri", events: 5 }], waiting: spread(3), processing: null }, { who: "bot", events: 3, performers: 1, activities: [], waiting: null, processing: null }]
     : [{ who: "unknown", events: 10, performers: 2, activities: [], waiting: spread(3), processing: null }],
   handovers: [{ before: "person", after: "bot", times: 3, waiting: spread(1) }], step: "month",
-  periods: [{ since: "2026-01-01", events: { person: 7, bot: 3 } }, { since: "2026-02-01", events: {} }],
+  periods: [{ since: "2026-01-01", events: { person: 7, bot: 3 } }, { since: "2026-02-01", events: {} }], outside: 2,
 });
 const asked = (name: string) => http.mock.calls.map(([path]) => new URL(path as string, "http://x")).filter((url) => url.pathname.endsWith(name)).map((url) => Object.fromEntries(url.searchParams));
 
@@ -132,11 +132,12 @@ describe("PerformersStep", () => {
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Tipo di esecutore: Anna" }), "Persona");
     await userEvent.click(screen.getByRole("button", { name: "Salva i tipi di esecutore" }));
     const work = await screen.findByRole("group", { name: "Lavoro per tipo di esecutore" });
-    await waitFor(() => expect(within(work).getByRole("row", { name: /^Persona/ })).toHaveTextContent(/Persona13h.*Non misurabileApri5 eventi/));
+    await waitFor(() => expect(within(work).getByRole("row", { name: /^Persona/ })).toHaveTextContent(/PersonaAttività principali: Apri \(5\)13h.*Non misurabile/));
     const [, options] = http.mock.calls.find(([, one]) => one) as [string, { body: Record<string, unknown> }];
     expect(options.body).toMatchObject({ revision: 3, closed_by: null, hours: null, performers: { column: null, kinds: { Gino: "person", Anna: "person", "renovate[bot]": "bot" } } });
     expect(screen.getByRole("group", { name: "Passaggi di consegna" })).toHaveTextContent("Persona → Bot3");
     expect(screen.getByRole("group", { name: "Andamento mensile" })).toHaveTextContent(/gen 20261070%730%3feb 20260––/);
+    expect(screen.getByText("2 eventi con date lontane dal periodo del log: esclusi dall'andamento.")).toBeVisible();
   });
 
   it("tells when a colleague changed the choices in the meantime", async () => {

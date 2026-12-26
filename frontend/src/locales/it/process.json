@@ -2991,7 +2991,6 @@
           "kind": "Tipo",
           "waiting": "Attesa",
           "processing": "Lavorazione",
-          "activities": "Attività principali",
           "handover": "Passaggio",
           "times": "Numero"
         },
@@ -3002,7 +3001,10 @@
           "day": "Andamento giornaliero",
           "week": "Andamento settimanale",
           "month": "Andamento mensile"
-        }
+        },
+        "mainActivities": "Attività principali: {{names}}",
+        "outside_one": "{{value}} evento con data lontana dal periodo del log: escluso dall'andamento.",
+        "outside_other": "{{value}} eventi con date lontane dal periodo del log: esclusi dall'andamento."
       }
     },
     "queue": {

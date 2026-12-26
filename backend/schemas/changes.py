@@ -121,3 +121,5 @@ class EventLogPerformersResponse(BaseModel):
     handovers: list[HandoverResponse]
     step: Literal["day", "week", "month"]
     periods: list[PerformerPeriodResponse]
+    # Eventi con date lontane dal periodo del log: non stanno nella serie.
+    outside: int

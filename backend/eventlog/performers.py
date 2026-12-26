@@ -106,6 +106,8 @@ class PerformersReport:
     handovers: tuple[Handover, ...]
     step: Step
     periods: tuple[PerformerPeriod, ...]
+    #: Eventi con date lontane dal periodo del log: contano sopra, non nella serie.
+    outside: int
 
 
 def proposed(value: str) -> Performer | None:
@@ -205,6 +207,7 @@ def _report(prepared: Prepared, reader: Reader, chosen: Performers) -> Performer
         by_kind[kind].append(row)
     period = usual_period(rows.values()) or (min(event.end for event in rows.values()), max(event.end for event in rows.values()))
     step = step_of(period)
+    periods = _periods(rows, who, (period[0].astimezone(zone).date(), period[1].astimezone(zone).date()), step, zone)
     return PerformersReport(
         column=reader.column,
         columns=_columns(prepared, rows.values()),
@@ -217,7 +220,8 @@ def _report(prepared: Prepared, reader: Reader, chosen: Performers) -> Performer
             key=lambda one: (-one.times, one.before, one.after),
         )),
         step=step,
-        periods=_periods(rows, who, (period[0].astimezone(zone).date(), period[1].astimezone(zone).date()), step, zone),
+        periods=periods,
+        outside=len(rows) - sum(sum(one.events.values()) for one in periods),
     )
 
 
