@@ -18,6 +18,7 @@ test.describe('Workspace', () => {
     await page.goto('/clients');
 
     await expect(page.getByRole('heading', { name: 'Clienti', level: 1 })).toBeVisible();
+    await page.getByPlaceholder('Cerca clienti').fill(CLIENTE);
     // Il nome compare due volte: nella tabella e nella scheda di sintesi.
     await expect(page.getByText(CLIENTE).first()).toBeVisible();
     await expect(page.getByText('Medicale').first()).toBeVisible();
@@ -27,6 +28,8 @@ test.describe('Workspace', () => {
     await page.goto('/projects');
 
     await expect(page.getByRole('heading', { name: 'Progetti', level: 1 })).toBeVisible();
+    // Le altre prove creano progetti veri e l'elenco va a pagine: si cerca, come fa chi ne ha tanti.
+    await page.getByPlaceholder('Cerca progetti').fill(INCARICO);
     await page.getByText(INCARICO).first().click();
 
     // La scheda dell'incarico: da qui si entra nel processo, ed e' il passaggio
