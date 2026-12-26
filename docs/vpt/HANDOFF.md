@@ -19,6 +19,9 @@
 
 - **Falsi positivi** (il modello impara da metà dei casi, si giudica l'altra): percorsi frequenti segnalati a torto 0,0% sul 2017 e 2,8% sul 2019. Casi
   guastati apposta e visti: 77-99% sul 2017, 78-98% sul 2019. Un caso con un passo ripetuto o scambiato sfugge una volta su cinque sul 2019.
+- **Il costo**: il modello che giudica è più permissivo del disegno di prima. Precision: demo 0,999 → 0,818, BPIC 2017 0,835 → 0,728, BPIC 2019 1,000 → 0,713.
+  Ammette passaggi che nessun caso fa (sul 2019, cominciare da «Cancel Invoice Receipt»): un caso così non si segnala. È il primo punto da migliorare.
+- **Riquadri ripetuti**: se ogni caso fa un'attività due volte, il disegno ha due riquadri con quel nome e lo scenario di simulazione due righe da impostare.
 - **Oggetti**: regole e tempi fra oggetti uguali alla seconda versione in SQL, nessuna differenza. Relazioni 1:1, 1:n, n:1, n:m dalle API: 100 / 99,8 / 100 / 100 con il
   documento, 100 / 95,9 / 100 / 96,2 senza. Cicli di vita: `CORE-OC-BENCHMARK.md`.
 - **Motore PDC congelato** (`PROTOCOL.md` § 14.1). 2023 non aperto, 2024 sigillato.
