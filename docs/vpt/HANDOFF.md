@@ -23,7 +23,7 @@ Branch `claude/pensive-noether-ofn1bn`, PR #325 e la successiva. Ricostruire l'A
 - **KD-M4 fatta**: giri letti come giri e singole azioni (`steps[].actions`) tenute: attività 0,66 → 0,73 su A e 0,55 → 0,65 su B, provate su 27 coppie di 42.
 - **KD-M5 chiusa** ([`M5-MINER.md`](../knowledge-discovery/M5-MINER.md)): `backend/eventlog/told.py` estende il miner dei log ai racconti e non nega nessuna relazione
   detta; la sua struttura entra nel disegno in KD-M9. Le strade che nessuno spiega diventano domande (`backend/agents/plan_branchings.py`). Scelta fra candidati: scartata.
-  Domande e risposte le legge il modello (`branching_judge.py`): **da misurare con un modello vero** appena c'è credito.
+  Domande e risposte le legge il modello (`branching_judge.py`): 13 punti su 16 li risolvono le fonti. Manca la risposta «prima una, poi l'altra».
 - **Da qui si riparte**: KD-M6, riconciliazione e conflitti fra fonti. Serve un insieme con più fonti per processo: in PMo ogni processo ne ha una.
 - **Il miner dei log sui racconti non aiuta l'ordine**: alla pari su A, 174 contro 270 su B. Conti e idee scartate in `M4-EVIDENZE.md`.
 - **Come si misura una modifica**: `benchmark_kdb baselines --engine oggi` ridisegna i piani congelati con questo checkout, `compare` la confronta con B0, ProMoAI e KD-M4. Se cambia

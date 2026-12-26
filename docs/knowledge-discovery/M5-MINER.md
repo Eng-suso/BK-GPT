@@ -92,8 +92,17 @@ Valgono tutte e cinque:
   21 su quello da dieci interviste e 176 passaggi. Un modello già disegnato altrove non viene interrogato. Schermate: `docs/vpt/ux/kd-m5/`.
 - **Chi fa che cosa** (`branching_judge.py`): l'algoritmo trova il punto e scrive la risposta nel disegno. Il modello rilegge le fonti: se una lo dice, il disegno
   si divide senza chiedere, ma solo se la frase citata c'è davvero. Altrimenti scrive la domanda con le parole di quel lavoro, e capisce anche una risposta
-  scritta liberamente. Una chiamata per piano, solo se ci sono punti aperti. Senza modello restano le parole fisse. **Non ancora misurato con un modello vero**:
-  il credito è finito.
+  scritta liberamente. Una chiamata per piano, solo se ci sono punti aperti. Senza modello restano le parole fisse.
+- **Provato con il modello vero** (`gpt-6-luna`, 26/12, circa 92.000 token): 16 punti aperti in 8 piani, 5 di interviste e 3 del gruppo di sviluppo A.
+
+  | | Detti dalle fonti | Citazione non trovata | Da chiedere |
+  | --- | --- | --- | --- |
+  | Prime istruzioni | 1 | 2 | 13 |
+  | Istruzioni riscritte | 13 | 0 | 3 |
+
+  Le istruzioni sono state riscritte guardando questi stessi 16 punti: non è una prova indipendente. Riletti a mano, dei 13 nessuno contraddice la fonte e 2 sono
+  discutibili. Risposte libere: 8 su 10 lette come atteso; le altre 2 non cambiano il disegno. Se la risposta giusta è «prima una, poi l'altra» resta scritta e
+  basta: il disegno non ha ancora modo di riceverla.
 - **Limite noto**: se le frecce non coprono tutto il piano, il disegno segue i percorsi. Lì non si chiede degli eventi, e 1 risposta su 32 dei piani normali perde
   ancora una strada nel disegno. Sul piano da 176 passaggi il conto non è affidabile: il disegno è spezzato in fasi.
 
