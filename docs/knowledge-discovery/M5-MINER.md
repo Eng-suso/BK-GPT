@@ -1,6 +1,6 @@
 # KD-M5: il miner dei log, esteso ai racconti
 
-Stato al 2026-12-26: **prima versione scritta e misurata; non è nel prodotto**. Il disegno di oggi non cambia.
+Stato al 2026-12-26: **chiusa**. Le domande sulle diramazioni sono nel prodotto; la struttura decisa dal miner no: il disegno passa di lì in KD-M9.
 
 ## In breve
 
@@ -67,7 +67,8 @@ indipendente. Quella è C, ancora sigillata.
 - **IMr** (Norouzifar, Dees, van der Aalst, arXiv 2408.17326): parte da un log e scarta i tagli che violano una regola dichiarata. È lo stesso principio di qui:
   un taglio non può negare ciò che è detto. Noi però non abbiamo un log da cui proporre i tagli: li propongono le relazioni stesse.
 - **IMr guidato da un LLM** (arXiv 2510.07161, 2408.17316): il modello linguistico estrae le regole dal testo di un esperto; il log resta necessario.
-- **Rule-guided Process Discovery** (doi 10.1016/j.datak.2025.102508): **non letto**, il sito dell'editore e il deposito RWTH non sono raggiungibili da qui.
+- **Rule-guided Process Discovery** (doi 10.1016/j.datak.2025.102508): **non letto**. Crossref dà solo la scheda, senza riassunto; il testo sta sul sito dell'editore, non raggiungibile, e il
+  deposito RWTH chiede una verifica anti-robot. È degli stessi autori di IMr, che abbiamo letto.
 
 ## Regola per chiudere
 
@@ -79,11 +80,44 @@ Scritta il 2026-12-26, dopo la prima misura e prima delle prossime:
 4. le diramazioni senza prova arrivano al consulente come domande, in parole sue;
 5. i disegni dai log restano identici.
 
-Valgono già 1, 2 e 5. Mancano:
+Valgono tutte e cinque:
 
-- **3**: 4 disegni su 42 non sono solidi. Quello di A ha un'eccezione che interrompe un ramo parallelo e lascia l'incontro ad aspettare; di B non si guarda la causa.
-- **4**: le domande ci sono nei dati, non ancora nel prodotto.
-- La **scelta fra più disegni candidati** con i sei criteri della roadmap: oggi se ne produce uno solo.
+- **1, 2 e 5**: tabella qui sopra e `results/diagnosi.json`; `discovery.py` non è cambiato.
+- **3**: i 4 disegni non solidi hanno la stessa causa. La fonte nomina un'eccezione e non dice come si gestisce: il lavoro si ferma lì, e l'incontro dei rami
+  aspetta. Tolte quelle eccezioni, i disegni solidi sono 42 su 42 (31 + 11). Che cosa succede dopo lo può dire solo una persona: non si inventa.
+- **4**: `backend/agents/plan_branchings.py`. Da un passaggio partono più strade e nessuna decisione le spiega: il consulente legge «Emettere l'ordine»: che cosa
+  succede dopo?, con le alternative *una sola*, *tutte nello stesso periodo*, *una o più*, oppure *si passa sempre a …* quando una strada porta all'altra.
+  La risposta diventa una decisione del piano, cambia il disegno e resta anche quando il piano si rifà dalle fonti. Correggerla dà lo stesso disegno che darla
+  subito (3.555 risposte su piani a caso). Chi parte insieme si aspetta dove le strade si ritrovano. Da 0 a 3 domande su otto piani normali,
+  21 su quello da dieci interviste e 176 passaggi. Un modello già disegnato altrove non viene interrogato. Schermate: `docs/vpt/ux/kd-m5/`.
+- **Chi fa che cosa** (`branching_judge.py`): l'algoritmo trova il punto e scrive la risposta nel disegno. Il modello rilegge le fonti: se una lo dice, il disegno
+  si divide senza chiedere, ma solo se la frase citata c'è davvero. Altrimenti scrive la domanda con le parole di quel lavoro, e capisce anche una risposta
+  scritta liberamente. Una chiamata per piano, solo se ci sono punti aperti. Senza modello restano le parole fisse.
+- **Provato con il modello vero** (`gpt-6-luna`, 26/12, circa 92.000 token): 16 punti aperti in 8 piani, 5 di interviste e 3 del gruppo di sviluppo A.
+
+  | | Detti dalle fonti | Citazione non trovata | Da chiedere |
+  | --- | --- | --- | --- |
+  | Prime istruzioni | 1 | 2 | 13 |
+  | Istruzioni riscritte | 13 | 0 | 3 |
+
+  Le istruzioni sono state riscritte guardando questi stessi 16 punti: non è una prova indipendente. Riletti a mano, dei 13 nessuno contraddice la fonte e 2 sono
+  discutibili. Risposte libere: 8 su 10 lette come atteso; le altre 2 non cambiano il disegno. Se la risposta giusta è «prima una, poi l'altra» resta scritta e
+  basta: il disegno non ha ancora modo di riceverla.
+- **Limite noto**: se le frecce non coprono tutto il piano, il disegno segue i percorsi. Lì non si chiede degli eventi, e 1 risposta su 32 dei piani normali perde
+  ancora una strada nel disegno. Sul piano da 176 passaggi il conto non è affidabile: il disegno è spezzato in fasi.
+
+## La scelta fra più candidati: provata, non tenuta
+
+Tre candidati per processo (`vincoli+percorsi`, `vincoli`, `casi`), scelti in ordine per relazioni confermate negate, relazioni negate o perse, relazioni
+rispettate, ordini che nessuno ha detto, complessità. Differenze rispetto a `vincoli+percorsi`:
+
+| | Ordine | Tipo di gateway | Giri | Solidi |
+| --- | --- | --- | --- | --- |
+| A | −0,00 | −0,00 | −0,04 | 28 invece di 30 |
+| B | +0,00 | +0,00 | 0,00 | 9 invece di 8 |
+
+Nessuna differenza è provata. In 34 processi su 42 vince comunque `vincoli+percorsi`. Scegliere fra varianti dello stesso racconto non aggiunge conoscenza, quindi
+non c'è codice nuovo da mantenere. Si riapre se KD-M6 porta letture davvero diverse dello stesso processo.
 
 ## Come si rifà
 

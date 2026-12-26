@@ -9,6 +9,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.agents.branching_judge import llm_branching_judge
 from backend.agents.chat_mode import assert_write_allowed
 from backend.process_understanding import (
     ProcessUnderstanding,
@@ -221,7 +222,7 @@ def _write_answers_into_plan(session: Session, review: WorkspaceBpmnReview) -> N
         return
     answered = answered_unknowns(review)
     carry_answered_questions(process, answered)
-    if apply_link_answers(process) is not None:
+    if apply_link_answers(process, llm_branching_judge()) is not None:
         model = tenant_row(session, WorkspaceBpmnModel, review.bpmn_model_id)
         if model is None:
             raise ValueError(f"Modello BPMN non trovato: {review.bpmn_model_id}")
@@ -272,8 +273,8 @@ def answer_bpmn_review_question(
             exists for the specified BPMN model.
     
     La risposta entra nel piano come decisione presa. Quando dice dove si innesta
-    una parte che le fonti non collegavano, il disegno si ricostruisce subito;
-    una risposta a parole libere resta scritta e non si interpreta qui.
+    una parte che le fonti non collegavano, o come si dividono le strade, il
+    disegno si ricostruisce subito; una risposta che non sceglie resta scritta.
     """
     assert_write_allowed("answer_bpmn_review_question")
     clean_question = " ".join(str(question or "").split())

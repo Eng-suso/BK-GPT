@@ -400,6 +400,8 @@ class ProcessUnknownOption(BaseModel):
         default="",
         description="What changes in the process model if this answer is the right one.",
     )
+    # Che cosa significa per il disegno: lo scrive il runtime (`plan_branchings`).
+    meaning: SkipJsonSchema[str] = Field(default="", exclude_if=_unsaid)
 
 
 class ProcessUnknown(BaseModel):
@@ -431,6 +433,8 @@ class ProcessUnknown(BaseModel):
     )
     # La risposta del consulente: la scrive il runtime, il modello non la vede.
     answer: SkipJsonSchema[str | None] = None
+    # Il passaggio di cui si chiedono le strade, e le strade. Per nome: un piano rifatto dalle fonti cambia gli id.
+    about: SkipJsonSchema[list[str]] = Field(default_factory=list, exclude_if=_unsaid)
 
     @property
     def question_id(self) -> str:
@@ -624,6 +628,13 @@ class ProcessStructure(BaseModel):
     detail: Literal["phases", "steps"] = "phases"
 
 
+class ToldWays(BaseModel):
+    """Le strade da un passaggio com'erano raccontate, prima che il consulente dicesse come si dividono."""
+
+    edges: list[ProcessFlowEdge] = Field(default_factory=list)
+    events: list[ProcessEvent] = Field(default_factory=list)
+
+
 class ProcessUnderstanding(BaseModel):
     schema_version: str = "process_understanding.v1"
     language: Literal["it", "en"] = "it"
@@ -670,6 +681,8 @@ class ProcessUnderstanding(BaseModel):
     # Il piano ricopia un modello BPMN gia' disegnato (`bpmn/plan_import`): si
     # ridisegna identico, senza dividerlo.
     drawn_elsewhere: SkipJsonSchema[bool] = False
+    # Per passaggio, scritte dal runtime quando il consulente risponde (`plan_branchings`).
+    told_ways: SkipJsonSchema[dict[str, ToldWays]] = Field(default_factory=dict, exclude_if=_unsaid)
     # I rilievi del revisore gia' portati nel piano, per id di fonte. Una nuova
     # ricostruzione li ritrova: senza, integrare un punto farebbe cadere quelli
     # integrati prima.
