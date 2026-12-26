@@ -176,7 +176,8 @@ test('un file qualsiasi diventa modello, regole, abbinamenti, diagnosi e scenari
       await page.goto(`${drawn}/simulation/scenario`);
       await page.getByRole('combobox', { name: 'Sezioni dello scenario' }).click();
       await page.getByRole('option', { name: 'Attività', exact: true }).click();
-      const row = page.locator('li.sim-task-row').filter({ has: page.getByText('Salda nota', { exact: true }) });
+      // Ogni pratica salda due note: il disegno ha due riquadri con quel nome, uno per volta. Qui si imposta il primo.
+      const row = page.locator('li.sim-task-row').filter({ has: page.getByText('Salda nota', { exact: true }) }).first();
       const details = row.locator('.sim-task-advanced');
       if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) await details.locator('summary').first().click();
       return row.locator('[data-task-batch]');
