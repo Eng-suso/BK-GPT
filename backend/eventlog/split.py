@@ -22,7 +22,7 @@ from backend.eventlog.compact import Compact, compacted
 from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.balance import only
 from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownChoice, case_columns, combined
-from backend.eventlog.discovery import Block
+from backend.eventlog.discovery import Block, Trace
 from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.ocel import Ocel
@@ -36,6 +36,8 @@ Detail = Literal["essential", "balanced", "detailed"]
 #: Il modello di riferimento e' uno, il disegno che distingue meglio i casi veri da quelli alterati (``adaptive``): «detailed»
 #: lo mostra com'e', gli altri livelli ne sono viste semplificate (``views``). Un passo ci entra se compare almeno in questa quota di casi.
 _STEP_SHARE = 0.01
+#: Un caso piu' lungo e' un oggetto che vive quanto il log. Cercare la forma costa il quadrato dei passi: 4 casi su 981 costavano 7 minuti.
+_LONGEST = 10_000
 
 #: Gli ultimi disegni calcolati, per impronta dei casi: chi guarda i gruppi poi ne crea i processi.
 #: L'impronta, non i casi, che possono occupare molta memoria.
@@ -233,6 +235,11 @@ def _regular(variants: Counter[tuple[str, ...]], steps: set[str]) -> bool:
     return sum(times for _, times in pairs.most_common(_PAIRS_EACH * len(steps))) >= _MOST * pairs.total()
 
 
+def _of_usual_length(variants: Counter[Trace]) -> Counter[Trace]:
+    """I casi da cui si cerca la forma: tutti, se sono tutti lunghissimi."""
+    return Counter({trace: times for trace, times in variants.items() if len(trace) <= _LONGEST}) or variants
+
+
 def _drawn(variants: Counter[tuple[str, ...]], detail: Detail) -> Block:
     mark = sha256(detail.encode())
     for item in sorted(variants.items()):
@@ -240,7 +247,7 @@ def _drawn(variants: Counter[tuple[str, ...]], detail: Detail) -> Block:
     key = mark.digest()
     block = _DRAWN.get(key)
     if block is None:
-        block = discover_adaptive(variants) if detail == "detailed" else view_of(_drawn(variants, "detailed"), variants, detail)
+        block = discover_adaptive(_of_usual_length(variants)) if detail == "detailed" else view_of(_drawn(variants, "detailed"), variants, detail)
         _DRAWN[key] = block
         while len(_DRAWN) > _MAX_DRAWN:
             _DRAWN.pop(next(iter(_DRAWN)), None)

@@ -19,7 +19,7 @@ from backend.eventlog.alignment import CaseCorrections
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.compact import Content, ContentTooLarge, compacted, whole
-from backend.eventlog.conformance import ConformanceModelError
+from backend.eventlog.conformance import ConformanceModelError, ConformanceResult
 from backend.eventlog.drawing import Drawing
 from backend.eventlog.export import Exported
 from backend.eventlog.habits import Habits
@@ -565,6 +565,8 @@ def _depends_on(log: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_
 BPMN_SOURCE = "event_log"
 #: Ricavare il modello dura secondi, minuti con i log piu' grandi: dallo stesso log viene sempre lo stesso.
 _models: Recent[Drawing] = Recent(32)
+#: I confronti gia' fatti, con il disegno e con il modello di cui e' una vista.
+_replayed: Recent[ConformanceResult] = Recent(32)
 #: Impararle rilegge un secondo file.
 _learned: Recent[Habits] = Recent(8)
 #: Le correzioni di tutti i casi: l'elenco si legge una pagina alla volta.
@@ -673,12 +675,11 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
     """
     replay = _replayable(event_log_id)
     log, analysis = replay.log, replay.analysis
-    result = drawn = _compared(replay.file, replay.mapping, replay.bpmn_xml, _matches(analysis), questions.replay)
+    result = drawn = _replay(replay, replay.bpmn_xml, _matches(analysis))
     reference = _reference(log.process_id, _source_of_drawing(log.process_id), replay.bpmn_xml)
     not_drawn: frozenset[str] = frozenset()
     if reference is not None:
-        result, not_drawn = reference.on_drawing(_compared(
-            replay.file, replay.mapping, reference.model.xml, reference.matches(_matches(analysis)), questions.replay))
+        result, not_drawn = reference.on_drawing(_replay(replay, reference.model.xml, reference.matches(_matches(analysis))))
 
     # Un BPMN cambiato dopo l'abbinamento si legge dalle due versioni nella risposta.
     names = {m.element_id: m.name for m in analysis.activities.unobserved_elements}
@@ -746,6 +747,13 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
         excluded_variants=result.excluded_variants,
         excluded_cases=result.excluded_cases,
         warnings=[ConformanceWarningResponse(code=w.code, params=dict(w.params)) for w in result.warnings],
+    )
+
+
+def _replay(replay: _Replayable, bpmn_xml: str, matches: dict[str, str | None]) -> ConformanceResult:
+    return _replayed.get(
+        _depends_on(replay.log, replay.analysis, bpmn_xml),
+        lambda: _compared(replay.file, replay.mapping, bpmn_xml, matches, questions.replay),
     )
 
 
