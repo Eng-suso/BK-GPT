@@ -18,6 +18,33 @@ Modello:
 
 ---
 
+## 2026-12-26 — OC-M7 cambiamenti nel tempo, seconda parte (criteri 11–16, 7.a–7.c) — fatto
+
+- Branch: `claude/blissful-ptolemy-pnwde4`. Due sezioni nuove del registro. «Cambiamenti nel tempo»: quando il processo è cambiato, che cosa, due periodi a confronto,
+  fino agli oggetti che lo mostrano. «Persone, bot e AI»: volumi, attività, tempi, passaggi di consegna e andamento per tipo di esecutore.
+- Meta → misura (`scripts/change_reference.py`, `CORE-OC-BENCHMARK.md` § 12): F-score ≥ 0,90 su 72 log con cambiamenti noti → 0,923; falsi allarmi ≤ 5% → 1,4% su 216
+  log generati, 0 su 90 log veri rimescolati; la prima differenza è quella vera ≥ 95% → 240 su 240; due periodi uguali ≤ 5% → 4% su 200; numeri uguali a SQL → 3.279
+  sui periodi e 585 sugli esecutori, nessuna differenza; 150.283 eventi entro 60 s → 25 s dal server appena avviato.
+- Decisioni: ogni oggetto si guarda per lo stesso tempo dall'inizio; il tipo di esecutore si salva sul processo e il nome lo propone soltanto
+  (`CORE-OC-ARCHITECTURE.md` § 9).
+- Iterazioni: 1) i log tagliati per data davano il 9,7% di falsi allarmi → il tratto iniziale insolito non si confronta, 1,4%; 2) un'attività tolta era nominata 25
+  volte su 40 → riconosciuti i passaggi che la scavalcano, 40 su 40; 3) un evento di un bot e di una persona cambiava tipo secondo l'oggetto da cui lo si guardava →
+  si leggono tutti gli esecutori della riga.
+- Prove di chiusura:
+  1. unità: `test_changes.py`, sei specie di cambiamento, volumi che crescono, casi aperti, esecutori contati a mano; frontend 1.359;
+  2. integrazione con Postgres: suite del backend, 7.487 prove; `test_changes_api.py`;
+  3. sicurezza: rotte nuove con il log di un'altra azienda, tipi e date impossibili rifiutati;
+  4. end-to-end: 41 prove full-stack su 41, con `changes-over-time` nuova; 13 su 13 del registro con il server finto;
+  5. frontend e backend: le stesse prove usano le rotte vere;
+  6. persistenza: cambiamenti, periodi ed esecutori identici dopo il riavvio del server;
+  7. più consulenti: due salvano insieme, ne passa uno e l'altro lo sa; sei letture intanto riescono; nella prova dal browser un collega dichiara i tipi per primo.
+- Review: `code-review`, 5 rilievi, corretti: durata oltre l'osservazione mostrata come misura, eventi fuori periodo persi nell'andamento, tipi di altri log
+  cancellati al salvataggio, periodi sovrapposti confrontati, fuoco della tastiera perso. Qualità e sicurezza riviste a mano, regole ast-grep pulite.
+- Resta aperto: con 250 casi fra un cambiamento e l'altro se ne trova una parte sola; una sola colonna dell'esecutore per processo.
+- Gate UX: `ux/OC-M7/`, desktop e mobile, aperte e lette.
+- Skill: react-ui-patterns, ui-ux-designer, frontend-dev-guidelines, accessibility-compliance-accessibility-audit, ui-visual-validator, code-review.
+- Prossimo: OC-M8, anomalie e cause possibili.
+
 ## 2026-12-26 — OC-M7 tempi a oggetti, prima parte (criteri 1–10) — fatto
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Sezione nuova «Tempi e prestazioni»: durata, attesa, lavorazione e volumi di ogni tipo di oggetto; attese fra
