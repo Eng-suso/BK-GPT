@@ -155,6 +155,34 @@ def test_paths_loops_and_objects_are_read_as_told():
     }
 
 
+def test_an_arrow_back_to_a_step_already_done_opens_a_round_and_is_not_an_order():
+    plan = _plan()
+    back = plan.flow_edges[0].model_copy(update={"id": "f3", "source_id": "ordinare", "target_id": "controllare", "condition": "manca un preventivo"})
+    decided = plan.flow_edges[0].model_copy(update={"id": "f4", "source_id": "preparare", "target_id": "basta"})
+    found = _read(plan.model_copy(update={"flow_edges": [*plan.flow_edges, decided, back]}))
+    assert {(one.source, one.target) for one in found.relations if one.returns} == {("ordinare", "controllare")}
+    assert not found.contradicted
+
+
+def test_an_outcome_that_goes_back_opens_a_round():
+    plan = _plan()
+    decided = plan.flow_edges[0].model_copy(update={"id": "f4", "source_id": "preparare", "target_id": "basta"})
+    [choice] = plan.decisions
+    again = choice.outcome_details[1].model_copy(update={"target_ref": "controllare"})
+    choice = choice.model_copy(update={"outcome_details": [choice.outcome_details[0], again]})
+    found = _read(plan.model_copy(update={"flow_edges": [*plan.flow_edges, decided], "decisions": [choice]}))
+    assert _one(found, "basta", "controllare").returns
+    assert not _one(found, "basta", "ordinare").returns
+
+
+def test_two_opposite_accounts_are_a_contradiction_and_not_a_round():
+    plan = _plan()
+    opposite = plan.flow_edges[0].model_copy(update={"id": "f3", "source_id": "controllare", "target_id": "ricevere"})
+    found = _read(plan.model_copy(update={"flow_edges": [*plan.flow_edges, opposite]}))
+    assert not any(one.returns for one in found.relations)
+    assert {(one.source, one.target) for one in found.contradicted} == {("ricevere", "controllare"), ("controllare", "ricevere")}
+
+
 def test_undoing_a_step_comes_after_that_step():
     plan = _plan(steps=[
         {"id": "pagare", "label": "Pagare"}, {"id": "stornare", "label": "Stornare", "compensates_step_id": "pagare"}

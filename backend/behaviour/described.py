@@ -4,13 +4,15 @@ Il piano resta la sola conoscenza. Qui si legge e basta, senza modelli: stesso p
 
 Una freccia del piano dice «dopo», quasi mai «subito dopo»: diventa ``precedes``. E' **dichiarata** solo se il passaggio
 che cita parla di tutti e due gli elementi. Se ne nomina uno, l'ordine viene da come e' stato raccontato: e' dedotto.
+
+Una freccia che torna su un passo gia' fatto non dice «dopo»: apre un giro (``returns``).
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
-from itertools import combinations
+from itertools import combinations, pairwise
 
 from backend.agents.plan_coherence import reachable
 from backend.agents.plan_provenance import ConsultantDecision, ElementProvenance, ProvenanceReport
@@ -83,6 +85,13 @@ class _Reader:
         self._following: defaultdict[str, set[str]] = defaultdict(set)
         for edge in plan.flow_edges:
             self._following[edge.source_id].add(edge.target_id)
+        #: Le frecce del piano piu' quelle che stanno solo negli esiti delle decisioni.
+        self._onward = {one: set(targets) for one, targets in self._following.items()}
+        for decision in plan.decisions:
+            for outcome in decision.outcome_details:
+                if outcome.target_ref and outcome.target_ref != decision.id:
+                    self._onward.setdefault(decision.id, set()).add(outcome.target_ref)
+        self._returns = self._going_back()
 
     def _found(self, quotes: Iterable[str]) -> tuple[Passage, ...]:
         """Dove stanno le citazioni nelle fonti. Una che non si trova non e' una prova."""
@@ -91,6 +100,42 @@ class _Reader:
             for quote in dict.fromkeys(quotes)
             for source, text in self._texts.items()
             if (span := text.locate(quote)) is not None
+        )
+
+    def _going_back(self) -> set[tuple[str, str]]:
+        """Le frecce che tornano su un elemento da cui si e' passati per arrivare li'.
+
+        Si cammina dall'inizio seguendo per primo il percorso principale. Due frecce opposte fra gli stessi due elementi,
+        senza condizione e fuori da un ciclo dichiarato, non sono un giro: sono due racconti che non vanno d'accordo.
+        """
+        usual = set(pairwise(self.plan.main_success_path))
+        onward = {one: iter(sorted(targets, key=lambda target: ((one, target) not in usual, target))) for one, targets in self._onward.items()}
+        entered = {target for targets in self._onward.values() for target in targets}
+        starts = (event.id for event in self.plan.events if event.type == "start")
+        found: set[tuple[str, str]] = set()
+        seen: set[str] = set()
+        for start in (*starts, *self.plan.main_success_path[:1], *(one for one in self._onward if one not in entered), *self._onward):
+            walk = [] if start in seen else [start]
+            seen.add(start)
+            while walk:
+                here = walk[-1]
+                target = next(onward.get(here, iter(())), None)
+                if target is None:
+                    walk.pop()
+                elif target in walk:
+                    if not self._told_both_ways(here, target):
+                        found.add((here, target))
+                elif target not in seen:
+                    seen.add(target)
+                    walk.append(target)
+        return found
+
+    def _told_both_ways(self, one: str, other: str) -> bool:
+        if one not in self._onward.get(other, ()) or {one, other} & {decision.id for decision in self.plan.decisions}:
+            return False
+        pair = {one, other}
+        return not any(pair <= set(loop.repeated_steps) for loop in self.plan.loops) and not any(
+            edge.condition for edge in self.plan.flow_edges if {edge.source_id, edge.target_id} == pair
         )
 
     def activities(self) -> Iterator[Activity]:
@@ -168,7 +213,8 @@ class _Reader:
             one for one in passages if all(any(one.touches(mine) for mine in self._passages.get(ref, ())) for ref in (source, target))
         )
         standing = _CHOSEN[chosen] if chosen else _said_by(about_both)
-        return Relation(source, target, kind, "described", standing, condition, UNKNOWN, passages)
+        returns = kind == "precedes" and (source, target) in self._returns
+        return Relation(source, target, kind, "described", standing, condition, UNKNOWN, passages, returns)
 
     def traces(self) -> Iterator[Trace]:
         """I percorsi raccontati. Quello principale e' intero solo se va da un inizio a una fine del processo."""

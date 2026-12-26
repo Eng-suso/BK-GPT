@@ -75,6 +75,8 @@ class Relation:
     condition: str | None = None
     frequency: ProcessFrequency = UNKNOWN
     passages: tuple[Passage, ...] = ()
+    #: Si torna indietro a ``target``: e' un giro che ricomincia, non un ordine fra i due.
+    returns: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,7 +166,7 @@ def weighed(relations: Iterable[Relation], loops: Iterable[Loop] = ()) -> tuple[
 
 
 def _clash(one: Relation, other: Relation, *, looped: bool) -> bool:
-    if one.condition != other.condition and one.condition and other.condition:
+    if one.returns or other.returns or (one.condition != other.condition and one.condition and other.condition):
         return False
     if {one.kind, other.kind} <= _ORDERED:
         # Un ritorno sotto condizione e' un ciclo che nessuno ha chiamato cosi'.
