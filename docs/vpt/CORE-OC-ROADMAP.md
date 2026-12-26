@@ -210,6 +210,24 @@ poi i cambiamenti nel tempo (7.a–7.c, sopra).
 9. **Schermata**: il consulente sceglie oggetti, attività conclusive, limiti e orario; da ogni numero in ritardo apre gli oggetti e i loro eventi.
 10. **Tempo**: tutto il report sul log più grande che si carica (150.283 eventi) entro 60 s a file chiuso.
 
+### Seconda parte: cambiamenti nel tempo
+
+Scritti prima di costruire il modulo, dopo una prova di fattibilità fuori dal prodotto. Log con cambiamento noto: i 72 di Maaradji e altri
+([4TU](https://doi.org/10.4121/uuid:aa01a720-4616-43e9-af67-370942019f48), nove cambiamenti ciascuno, usati nell'articolo
+[2005.04016](https://arxiv.org/abs/2005.04016)) e log generati con un cambiamento solo.
+
+11. **Quando è cambiato (7.a)**: F-score medio di almeno 0,90 sui 72 log. Un cambiamento è trovato se cade entro il 2,5% dei casi del log da quello vero,
+    un quarto della distanza fra due cambiamenti.
+12. **Falsi allarmi (7.a)**: al massimo il 5% di almeno 200 log che non cambiano, compresi quelli con giorni pieni e giorni vuoti, volumi che
+    crescono e casi ancora aperti alla fine. Lo stesso sui log veri con i casi rimessi in ordine casuale.
+13. **Che cosa è cambiato (7.a)**: su log con un cambiamento solo e noto (attività, passaggio, tempo, oggetti collegati), la prima differenza elencata è
+    quella in almeno il 95% dei casi in cui il cambiamento è trovato.
+14. **Due periodi (7.b)**: scelti dal consulente, o prima e dopo un cambiamento trovato. Ogni differenza ha il suo margine ed è detta sostenuta dai dati
+    oppure compatibile con il caso. Fra due periodi uguali, al massimo il 5% dei confronti ne dichiara una sostenuta. Stessi numeri di un'altra versione.
+15. **Chi esegue (7.c)**: persona, bot, AI o non determinato. Il tipo viene da una colonna del file o dal consulente; un nome che lo suggerisce è una
+    proposta da confermare. Ogni evento sta in un tipo solo e i totali tornano con quelli del log; volumi, tempi e passaggi di mano uguali a un conto in SQL.
+16. **Schermata e tempo**: dal cambiamento agli oggetti che lo mostrano. Tutto il report su 150.283 eventi entro 60 s a file chiuso.
+
 ## Riferimenti
 
 | Tema | Lavoro | A che cosa serve |
