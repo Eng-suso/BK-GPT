@@ -90,6 +90,10 @@ Valgono tutte e cinque:
   La risposta diventa una decisione del piano, cambia il disegno e resta anche quando il piano si rifà dalle fonti. Correggerla dà lo stesso disegno che darla
   subito (3.555 risposte su piani a caso). Chi parte insieme si aspetta dove le strade si ritrovano. Da 0 a 3 domande su otto piani normali,
   21 su quello da dieci interviste e 176 passaggi. Un modello già disegnato altrove non viene interrogato. Schermate: `docs/vpt/ux/kd-m5/`.
+- **Chi fa che cosa** (`branching_judge.py`): l'algoritmo trova il punto e scrive la risposta nel disegno. Il modello rilegge le fonti: se una lo dice, il disegno
+  si divide senza chiedere, ma solo se la frase citata c'è davvero. Altrimenti scrive la domanda con le parole di quel lavoro, e capisce anche una risposta
+  scritta liberamente. Una chiamata per piano, solo se ci sono punti aperti. Senza modello restano le parole fisse. **Non ancora misurato con un modello vero**:
+  il credito è finito.
 - **Limite noto**: se le frecce non coprono tutto il piano, il disegno segue i percorsi. Lì non si chiede degli eventi, e 1 risposta su 32 dei piani normali perde
   ancora una strada nel disegno. Sul piano da 176 passaggi il conto non è affidabile: il disegno è spezzato in fasi.
 

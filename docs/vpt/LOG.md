@@ -26,6 +26,7 @@ Modello:
 - Code review: 14 rilievi, tutti corretti: giri fra strade, risposte corrette dopo, incontro dei rami paralleli, omonimi, domande superate.
 - Skill: `code-review`, `simplify` e `security-review` letti a mano sul diff (nessuna rotta né permesso toccato).
 - Iterazioni: 1) domande prese dal miner coppia per coppia: 352 sul processo grande, inutilizzabili; 2) una per punto, lette sul piano: tenute.
+- Su richiesta di Sohayb la lingua passa al modello: rilegge le fonti, scrive la domanda, capisce la risposta libera. Provato con un modello finto; corsa vera da fare.
 - Scelta fra candidati con i sei criteri: provata, nessun guadagno provato, non tenuta.
 - Prove: `test_plan_branchings.py` (unità, disegno), `test_review_answers_change_the_plan.py` (database, risposta che resta dopo una rilettura).
 - Gate UX: `ux/kd-m5/`, desktop e mobile, aperte e lette. La vetrina dei componenti ora carica le traduzioni.
