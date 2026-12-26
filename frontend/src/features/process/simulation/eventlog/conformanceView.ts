@@ -41,6 +41,7 @@ export type DeviationRow = {
   outOfOrder: number;
   /** Casi finiti con il disegno ancora in attesa di questo passo. */
   skipped: number;
+  onDrawing: boolean;
   /** Quota dei casi analizzati toccati da almeno una delle due deviazioni. */
   share: number;
 };
@@ -61,6 +62,7 @@ export function deviationRows(result: Conformance): DeviationRow[] {
     name: item.name,
     outOfOrder: item.executed_out_of_order,
     skipped: item.left_waiting,
+    onDrawing: item.on_drawing,
     share: result.cases ? item.cases_affected / result.cases : 0,
   }));
 }

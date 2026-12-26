@@ -73,6 +73,34 @@ describe("ConformanceStep", () => {
     expect(screen.queryByText("Sblocca pagamento · 1859 casi")).toBeNull();
   });
 
+  it("tells unusual behaviour from rule violations when the model comes from the log", async () => {
+    await i18n.changeLanguage("it");
+    http.mockResolvedValueOnce({
+      ...CONFORMANCE,
+      reference: { activities: 6, shown: 4, hidden: [
+        { activity: "Controlla scorte", cases: 240, after: "Richiesta", before: "Emissione ordine" },
+        { activity: "Archivia", cases: 12, after: "Emissione ordine", before: null },
+      ] },
+      deviations: [...CONFORMANCE.deviations, { element_id: "model:Passo_9", name: "Controlla scorte", executed_out_of_order: 2, left_waiting: 0, cases_affected: 2, on_drawing: false }],
+    });
+    const { onDecorations, onNext } = renderStep();
+
+    expect(await screen.findByText("Una parte dei casi si discosta dal comportamento abituale")).toBeInTheDocument();
+    expect(screen.getByText("7 casi su 10 seguono il comportamento abituale (70%).")).toBeInTheDocument();
+    expect(screen.queryByText(/seguono il disegno/)).toBeNull();
+    // Dove si fa cio' che il disegno non mostra.
+    const hidden = screen.getByRole("table", { name: "Attività non rappresentate nel disegno" });
+    expect(hidden).toHaveTextContent("Controlla scortetra «Richiesta» e «Emissione ordine»240");
+    expect(hidden).toHaveTextContent("Archiviadopo «Emissione ordine»12");
+    expect(screen.getByText("Non rappresentata nel disegno")).toBeInTheDocument();
+    // Sul canvas solo i riquadri che ci sono.
+    await userEvent.click(screen.getByRole("button", { name: "Mostra sul disegno" }));
+    const { items } = onDecorations.mock.lastCall![0] as { items: { elementId: string }[] };
+    expect(items.map((item) => item.elementId)).toEqual(["T2", "T3"]);
+    await userEvent.click(screen.getByRole("button", { name: "Verifica le regole" }));
+    expect(onNext).toHaveBeenCalled();
+  });
+
   it("explains why conformance is unavailable instead of failing", async () => {
     await i18n.changeLanguage("it");
     http.mockRejectedValueOnce(new HttpError(409, "conflict", { ok: false, error: { code: "no_model", message: "server text" } }));

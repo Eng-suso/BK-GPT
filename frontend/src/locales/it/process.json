@@ -1896,7 +1896,10 @@
         "verdict": {
           "close": "I casi seguono il processo disegnato",
           "calibrate": "Una parte dei casi esce dal processo disegnato",
-          "far": "Il processo reale è diverso da quello disegnato"
+          "far": "Il processo reale è diverso da quello disegnato",
+          "close_observed": "I casi seguono il comportamento abituale",
+          "calibrate_observed": "Una parte dei casi si discosta dal comportamento abituale",
+          "far_observed": "Molti casi si discostano dal comportamento abituale"
         },
         "fitting_one": "{{fitting}} caso su {{total}} segue il disegno ({{share}}).",
         "fitting_other": "{{fitting}} casi su {{total}} seguono il disegno ({{share}}).",
@@ -1924,7 +1927,9 @@
           "on_one": "su {{value}} caso",
           "on_other": "su {{value}} casi",
           "caution": "È un legame, non la prova che il passo causi la differenza.",
-          "others": "Altri passi fuori dal disegno: i casi conclusi con il passo, o senza, sono troppo pochi per un confronto"
+          "others": "Altri passi fuori dal disegno: i casi conclusi con il passo, o senza, sono troppo pochi per un confronto",
+          "title_observed": "Effetto delle attività rare sulla durata",
+          "others_observed": "Altre attività rare: casi conclusi insufficienti per un confronto"
         },
         "unobserved": "Passi del disegno che nessun caso ha eseguito: {{steps}}.",
         "details": "Dettagli per specialisti",
@@ -1971,6 +1976,31 @@
           "name": "Precision",
           "method": "Metodo della precision",
           "methodValue": "Escaping edges (ETC) sulla stessa rete"
+        },
+        "intro_observed": "Casi confrontati con il modello ricavato dal log, che comprende anche le attività non rappresentate nel disegno.",
+        "notViolations": "Scostamenti dal comportamento abituale, non violazioni",
+        "notViolationsHint": "Uno scostamento segnala un caso insolito rispetto agli altri. Le violazioni delle regole aziendali si verificano nella sezione «Regole».",
+        "openRules": "Verifica le regole",
+        "notDrawn": "Non rappresentata nel disegno",
+        "fitting_observed_one": "{{fitting}} caso su {{total}} segue il comportamento abituale ({{share}}).",
+        "fitting_observed_other": "{{fitting}} casi su {{total}} seguono il comportamento abituale ({{share}}).",
+        "onlyUnmodeled_observed_one": "Un altro caso ({{share}}) si discosta solo per attività rare, assenti dal modello.",
+        "onlyUnmodeled_observed_other": "Altri {{value}} casi ({{share}}) si discostano solo per attività rare, assenti dal modello.",
+        "fitnessScope_observed": "La fitness valuta solo le attività del modello: {{value}} eventi su {{total}} ({{share}}) sono di attività rare che ne restano fuori. I casi che le contengono risultano scostamenti.",
+        "where_observed": "Dove si concentrano gli scostamenti",
+        "noDeviations_observed": "Nessuna attività saltata o eseguita fuori ordine.",
+        "paths_observed": "Percorsi insoliti",
+        "pathUnmodeled_observed": "Attività rare: {{steps}}",
+        "unmodeled_observed": "Attività rare, assenti dal modello",
+        "hidden": {
+          "title": "Attività non rappresentate nel disegno",
+          "hint": "Il disegno mostra {{shown}} attività su {{activities}} del modello. Le altre sono comunque considerate nel confronto: eseguirle non è uno scostamento.",
+          "activity": "Attività",
+          "position": "Posizione abituale",
+          "cases": "Casi",
+          "between": "tra «{{after}}» e «{{before}}»",
+          "atStart": "prima di «{{before}}»",
+          "atEnd": "dopo «{{after}}»"
         }
       },
       "times": {
@@ -2643,9 +2673,9 @@
           "balanced": "Equilibrato (consigliato)",
           "detailed": "Completo",
           "hint": {
-            "essential": "Attività presenti in almeno il 10% dei casi e percorsi principali. Modello compatto, copertura ridotta.",
-            "balanced": "Attività e percorsi selezionati sui dati: miglior compromesso tra copertura dei casi (fitness) e precisione del modello (precision).",
-            "detailed": "Attività presenti in almeno l'1% dei casi, percorsi rari inclusi. Copertura maggiore, modello più complesso."
+            "essential": "Attività presenti in almeno il 10% dei casi e percorsi principali. Lettura immediata.",
+            "balanced": "Attività e percorsi selezionati sui dati: il disegno più semplice tra quelli che descrivono meglio i casi.",
+            "detailed": "Tutte le attività e i percorsi del modello, compresi quelli rari."
           }
         },
         "table": "Gruppi e modelli",
@@ -2654,13 +2684,13 @@
         "steps": "Attività nel modello",
         "process": "Processo",
         "all": "Tutti i casi",
-        "leftOut_one": "{{count}} esclusa",
-        "leftOut_other": "{{count}} escluse",
+        "leftOut_one": "{{count}} non rappresentata",
+        "leftOut_other": "{{count}} non rappresentate",
         "stepList": "Attività per gruppo",
         "inside": "Incluse",
-        "outside": "Escluse per bassa frequenza",
+        "outside": "Non rappresentate",
         "outsideStep": "{{activity}} ({{cases}})",
-        "outsideNote": "Un modello contiene al massimo 60 attività, fino a 100 con il livello «Completo» se il processo è regolare. Le attività escluse restano nel log e risultano fuori modello nell'analisi di conformità.",
+        "outsideNote": "I livelli semplificano la lettura dello stesso modello: le attività non rappresentate restano nel log e nell'analisi di conformità. Il modello comprende le attività presenti in almeno l'1% dei casi, al massimo 60 (100 se il processo è regolare).",
         "create": "Crea il processo",
         "createLabel": "Crea il processo per {{group}}",
         "createAll": "Crea tutti ({{count}})",
