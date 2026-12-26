@@ -64,6 +64,7 @@ from backend.agents.plan_coherence import (
     waits_are_not_branches,
 )
 from backend.agents.plan_provenance import content_stems
+from backend.agents.process_plan import merge_actions
 from backend.process_understanding import (
     ProcessPhase,
     ProcessUnderstanding,
@@ -543,6 +544,8 @@ def _fuse(survivor: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
                         or (item.get("target_ref") and (_folded(item.get("label")), item["target_ref"]) not in told)
                     ),
                 ]
+            elif key == "actions":
+                fused[key] = merge_actions(current, value)
             else:
                 fused[key] = _dedupe([*current, *value])
         elif current in (None, "", []) and value not in (None, "", []):

@@ -186,6 +186,21 @@ def _merge_scalar(base: Any, incoming: Any) -> Any:
     return base if _is_empty(incoming) else incoming
 
 
+def merge_actions(base: list, incoming: list) -> list:
+    """Le azioni di un'attivita' raccontate due volte: la stessa resta una, una nuova va accanto a chi le sta vicino nel suo racconto."""
+    merged = _merge_keyed_list(base, incoming, _by_label)[0]
+    actions, new = merged[: len(base)], merged[len(base) :]
+    told = [_by_label(action) for action in incoming]
+    for action in new:
+        known = [_by_label(one) for one in actions]
+        place = told.index(_by_label(action))
+        if place and told[place - 1] in known:
+            actions.insert(known.index(told[place - 1]) + 1, action)
+        else:
+            actions.insert(next((known.index(later) for later in told[place + 1 :] if later in known), len(actions)), action)
+    return actions
+
+
 def _merge_entry(base: dict, incoming: dict) -> dict:
     """Due versioni della stessa voce: cio' che la nuova dichiara vince.
 
@@ -197,7 +212,9 @@ def _merge_entry(base: dict, incoming: dict) -> dict:
     for key, value in incoming.items():
         if _is_empty(value):
             continue
-        if isinstance(value, list) and isinstance(base.get(key), list):
+        if key == "actions":
+            merged[key] = merge_actions(base.get(key) or [], value)
+        elif isinstance(value, list) and isinstance(base.get(key), list):
             merged[key] = _merge_string_list(base[key], value)
         else:
             merged[key] = value

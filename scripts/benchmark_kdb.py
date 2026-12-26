@@ -22,13 +22,15 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from backend.agents.plan_provenance import verify_plan_provenance
+from backend.behaviour.described import described
 from backend.process_understanding import ProcessUnderstanding
 from tests.evals.bef4llm import Model
 from tests.evals.graph_metrics import compare, load_golden_cases, parse_bpmn
 from tests.evals.kdb import corpus
 from tests.evals.kdb.baselines import BASES, ENGINES, FROZEN, MILESTONES, compare_engines, headline, operations, outcome, scored
-from tests.evals.kdb.diagnosis import lost_activities, order_kept, proven_after, recognised, told_after
-from tests.evals.kdb.engines import MINERS, draw, use_miner
+from tests.evals.kdb.diagnosis import evidence_kept, lost_activities, order_kept, proven_after, recognised, told_after
+from tests.evals.kdb.engines import EXPERIMENTS, MINERS, Told, draw, mined, use_miner
 from tests.evals.kdb.evaluate import Outcome, aggregate, score, told_order
 from tests.evals.kdb.published import rescore
 from tests.evals.kdb.quality import bpmn_quality
@@ -266,6 +268,7 @@ def diagnose(_: argparse.Namespace) -> None:
     """Dove si perde il processo, sui piani congelati di PMo. Solo totali per split."""
     lost: dict[str, Counter[str]] = defaultdict(Counter)
     order: dict[str, dict[str, Counter[str]]] = defaultdict(lambda: defaultdict(Counter))
+    evidence: dict[str, dict[str, Counter[str]]] = defaultdict(lambda: defaultdict(Counter))
     for instance in corpus.load("pmo"):
         found = outcome(instance.id, "B0")
         if found is None or found.plan is None:
@@ -276,7 +279,10 @@ def diagnose(_: argparse.Namespace) -> None:
         lost[instance.split] += lost_activities(plan, reference, matched, [one["content"] for one in sources])
         for name, said in (("evidence", proven_after(plan, sources)), ("told", told_after(plan))):
             order[instance.split][name] += order_kept(said, reference, matched)
-    _write("diagnosi.json", {"commit": _commit(corpus.ROOT), "activities": lost, "order": order})
+        behaviour = described(plan, sources, verify_plan_provenance(plan, sources))
+        for engine in EXPERIMENTS:
+            evidence[instance.split][engine] += evidence_kept(mined(Told(plan), engine), behaviour)
+    _write("diagnosi.json", {"commit": _commit(corpus.ROOT), "activities": lost, "order": order, "evidence": evidence})
 
 
 COMMANDS = {
