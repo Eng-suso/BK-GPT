@@ -77,7 +77,7 @@ export function TidyRowDialog({ sourceId, columns, row, onClose }: {
             <Field label={column.title}>
               {props => {
                 const shared = { ...props, "aria-invalid": wrong === column.key || undefined, value: draft[column.key] ?? "" };
-                if (column.kind === "text") return <Textarea {...shared} maxLength={TIDY_LIMITS.cell} onChange={event => set(column.key, event.target.value)} />;
+                if (column.kind === "text") return <Textarea {...shared} className="min-h-10" maxLength={TIDY_LIMITS.cell} onChange={event => set(column.key, event.target.value)} />;
                 return <Input {...shared} type={column.kind === "date" ? "date" : "text"} inputMode={column.kind === "number" ? "decimal" : undefined}
                   max={column.kind === "date" ? "9999-12-31" : undefined} maxLength={24} className="w-full sm:w-48" onChange={event => set(column.key, event.target.value)} />;
               }}

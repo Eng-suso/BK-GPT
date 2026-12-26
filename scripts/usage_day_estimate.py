@@ -252,8 +252,12 @@ def build_day(
     lines: list[Line] = []
     add = lines.append
 
-    # Fonti: affermazioni e confronto con gli altri file, una volta per fonte.
-    add(Line("source_claims", sources, m["claims_prompt"] + int(mean_source), 3_000, "medium"))
+    # Fonti: affermazioni e confronto con gli altri file. Un file lungo si legge a
+    # tratti (ONB-5), una chiamata per tratto: con le lunghezze di qui e' uno per fonte.
+    from backend.workspace_services.evidence.claims import MAX_INPUT_CHARS
+
+    stretches = max(1, -(-int(mean_source) // tokens(MAX_INPUT_CHARS)))
+    add(Line("source_claims", sources * stretches, m["claims_prompt"] + int(mean_source / stretches), 3_000, "medium"))
     add(Line("source_reconcile", sources, m["reconcile_prompt"] + 4_000, 1_500, "medium"))
     # Piano: estrazione da tutte le fonti del processo, qualita', unificazione fra fonti.
     add(Line("plan_extraction", d["plan_syntheses"], m["plan_prompt"] + int(per_process), 6_000, "medium"))

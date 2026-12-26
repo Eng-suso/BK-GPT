@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
 const api = "http://127.0.0.1:8000";
@@ -83,6 +84,11 @@ async function open(page: Page, info: TestInfo) {
   return { card: page.getByRole("dialog", { name: /diario-produzione/ }), calls };
 }
 
+async function accessible(page: Page) {
+  const found = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(found.violations.map(one => `${one.id}: ${one.nodes.map(node => node.html).join(" | ")}`)).toEqual([]);
+}
+
 test("a diary becomes a table that is checked, corrected and downloaded", async ({ page }, info) => {
   const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled" });
   const { card, calls } = await open(page, info);
@@ -101,6 +107,7 @@ test("a diary becomes a table that is checked, corrected and downloaded", async 
   const table = page.getByRole("dialog", { name: "Tabella ordinata" });
   await expect(table.getByText("07/09/2026")).toBeVisible();
   await expect(table.getByText("sfondo rosso")).toBeAttached();
+  await accessible(page);
   await shot("riordina-tabella");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await table.getByRole("button", { name: "2", exact: true }).click();
@@ -117,6 +124,7 @@ test("a diary becomes a table that is checked, corrected and downloaded", async 
   const row = page.getByRole("dialog", { name: "Riga 3" });
   await row.getByLabel("Ore perse").fill("1,5");
   await row.getByLabel("Ore perse").scrollIntoViewIfNeeded();
+  await accessible(page);
   await shot("riordina-riga");
   await row.getByRole("button", { name: "Salva modifiche" }).click();
   await expect(table.getByText("Nessun valore da verificare.")).toBeVisible();
