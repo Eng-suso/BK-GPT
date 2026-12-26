@@ -17,6 +17,21 @@ modello linguistico. Roadmap di Sohayb del 2026-12-25, da KD-M0 a KD-M10.
 | KD-M9 | integrazione e regressioni | da fare |
 | KD-M10 | prova con il consulente | da fare |
 
+## Un solo miner, esteso (Sohayb, 2026-12-26)
+
+Da KD-M4 in poi non si costruisce un secondo miner: si estende quello dei log. Una modifica che ne copia un pezzo non passa la revisione.
+
+| Pezzo | Dai log | Dai racconti |
+| --- | --- | --- |
+| Relazioni fra attività | contate sui casi (`Follows.of`) | dalle prove di KD-M4 (`backend/behaviour`), con chi le sostiene: **da costruire in KD-M5** |
+| Scelta, sequenza | `discovery.alternatives`, `in_order` | gli stessi: leggono solo il grafo |
+| Parallelo, ciclo | frequenze (`_evidence_of_order`) | relazioni dichiarate; se mancano, una domanda e non un'ipotesi muta |
+| Struttura e disegno | `Block`, `tidy`, `drawing.plan_of` | gli stessi |
+| Quote, casi tenuti da parte, abitudini | sì | no: un racconto non ha frequenze |
+
+Dare i racconti al miner come casi di log non basta: sull'ordine è alla pari su A e perde su B, 174 contro 270 (`M4-EVIDENZE.md`).
+Il ramo PDC lavora sulla colonna di mezzo; qui si aggiunge quella di destra. Un cambio a `discovery.py` si misura **anche** sui log, che devono dare lo stesso disegno.
+
 ## Regole aggiunte da Sohayb durante il lavoro (2026-12-25)
 
 - **Il termine di paragone è lo stato dell'arte**, non solo la versione precedente di DeliR: stessi dataset, stesse divisioni e
