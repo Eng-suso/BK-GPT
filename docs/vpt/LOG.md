@@ -18,6 +18,16 @@ Modello:
 
 ---
 
+## 2026-12-26 — Riordina Excel provato su due diari tenuti male — fatto
+
+- Branch: `claude/upbeat-brown-drsckp`, dopo #321 e #327. Meta: un diario confuso di sette fogli e un CSV, inventati (`tests/evidence/messy_diary.py`).
+- Col modello vero, annotazioni giuste (data, codice, persona, ore e parole): primo diario da 21-24 su 27 a 27 su 27 in tre prove, CSV 5 su 5 in tre prove.
+  Secondo diario, di un'altra azienda, sei prove: 99 su 102. Le istruzioni sono state corrette guardando anche quello: non è più un file mai visto.
+- Corretto: regole e cose da fare senza data restavano fuori; la frase finiva sotto «Trasloco» quando il titolo non diceva «codice» (ora ogni colonna
+  dichiara che cosa contiene); frasi monche; un pezzo di data o il nome di una colonna confermava una quantità.
+- Limite: se il modello riporta solo una parte di una frase, nessun controllo lo segnala. Le celle intere non riportate sono elencate.
+- Prossimo passo: la prova del prodotto fatta da Sohayb. Skill: nessuna, nessuna schermata cambiata.
+
 ## 2026-12-26 — OC-M7 cambiamenti nel tempo, seconda parte (criteri 11–16, 7.a–7.c) — fatto
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Due sezioni nuove del registro. «Cambiamenti nel tempo»: quando il processo è cambiato, che cosa, due periodi a confronto,
