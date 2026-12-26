@@ -71,6 +71,7 @@ export function SourceClaimsSection({ source }: { source: ProjectSource }): Reac
                   {t("detail.sources.claims.unverified")}
                 </span>
               )}
+              {claim.superseded ? <span className="font-medium">{t("detail.sources.claims.superseded")}</span> : null}
             </p>
           </li>
         ))}

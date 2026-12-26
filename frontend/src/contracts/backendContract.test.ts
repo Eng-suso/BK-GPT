@@ -5,6 +5,7 @@ import backendContract from "./backend-contract.generated.json";
 import {
   apiBpmnModelSchema,
   apiBpmnVersionSchema,
+  apiClaimRelationSchema,
   apiClientSchema,
   apiMacroProcessSchema,
   apiMilestoneSchema,
@@ -12,9 +13,16 @@ import {
   apiProjectDecisionSchema,
   apiProjectSchema,
   apiProjectSourceSchema,
+  apiRelationDecisionSchema,
+  apiRelationSideSchema,
+  apiSourceClaimSchema,
   apiUploadedSourceSchema,
   apiRestoreBpmnVersionSchema,
 } from "./workspace";
+import { handoffContentSchema } from "@/features/projects/handoffContents";
+import {
+  tidyColumnSchema, tidyOriginSchema, tidyRowSchema, tidyRowsSchema, tidySchema, tidyUnplacedSchema,
+} from "@/features/projects/sourceTidy";
 import { apiIdentitySchema } from "@/features/identity/api";
 import { apiAuthConfigSchema } from "@/lib/authConfig";
 
@@ -43,8 +51,19 @@ const SCHEMA_BY_COMPONENT: Record<string, ZodType> = {
   MilestoneModel: apiMilestoneSchema,
   ProjectProcessResponse: apiProcessSchema,
   MacroProcessResponse: apiMacroProcessSchema,
+  HandoffContentResponse: handoffContentSchema,
   ProjectSourceResponse: apiProjectSourceSchema,
   UploadedSourceResponse: apiUploadedSourceSchema,
+  ClaimRelationResponse: apiClaimRelationSchema,
+  ClaimRelationSide: apiRelationSideSchema,
+  RelationDecisionResponse: apiRelationDecisionSchema,
+  SourceClaimResponse: apiSourceClaimSchema,
+  TidyColumnResponse: tidyColumnSchema,
+  TidyOriginResponse: tidyOriginSchema,
+  TidyResponse: tidySchema,
+  TidyRowResponse: tidyRowSchema,
+  TidyRowsResponse: tidyRowsSchema,
+  TidyUnplacedResponse: tidyUnplacedSchema,
   ProjectDecisionResponse: apiProjectDecisionSchema,
   BpmnModelResponse: apiBpmnModelSchema,
   BpmnVersionResponse: apiBpmnVersionSchema,

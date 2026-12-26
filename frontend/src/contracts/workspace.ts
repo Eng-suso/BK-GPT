@@ -217,8 +217,10 @@ export type ProjectSource = {
   claimsError: string | null;
   /** In coda ma ferma: quota del giorno raggiunta, riparte da sola. */
   claimsPaused?: boolean;
-  /** Il confronto con gli altri file del processo: `null` finche' non parte. */
+  /** Il confronto con gli altri file del progetto: `null` finche' non parte. */
   reconcileStatus: SourceClaimsStatus | null;
+  /** Perche' non e' riuscito, o che cosa e' rimasto fuori. */
+  reconcileError?: string | null;
 };
 
 export type SourceClaimsStatus = "pending" | "done" | "failed";
@@ -232,20 +234,23 @@ export type SourceClaim = {
   quote: string;
   /** La citazione e' stata ritrovata parola per parola nella porzione. */
   quoteVerified: boolean;
+  /** Al suo posto vale la versione di un altro file, per scelta del consulente. */
+  superseded?: boolean;
 };
 
-export const apiSourceClaimsSchema = z.array(
-  z.object({
-    id: z.number(),
-    source_id: z.string(),
-    statement: z.string(),
-    segment_ordinal: z.number(),
-    anchor_ref: z.string(),
-    quote: z.string(),
-    quote_verified: z.boolean(),
-    extracted_at: z.string(),
-  }),
-);
+export const apiSourceClaimSchema = z.object({
+  id: z.number(),
+  source_id: z.string(),
+  statement: z.string(),
+  segment_ordinal: z.number(),
+  anchor_ref: z.string(),
+  quote: z.string(),
+  quote_verified: z.boolean(),
+  extracted_at: z.string(),
+  superseded: z.boolean().default(false),
+});
+
+export const apiSourceClaimsSchema = z.array(apiSourceClaimSchema);
 
 export function toSourceClaims(raw: z.infer<typeof apiSourceClaimsSchema>): SourceClaim[] {
   return raw.map((claim) => ({
@@ -254,6 +259,7 @@ export function toSourceClaims(raw: z.infer<typeof apiSourceClaimsSchema>): Sour
     anchorRef: claim.anchor_ref,
     quote: claim.quote,
     quoteVerified: claim.quote_verified,
+    superseded: claim.superseded,
   }));
 }
 
@@ -270,6 +276,8 @@ export type ClaimRelationSide = {
   claimId: number;
   sourceId: string;
   sourceName: string;
+  /** Il processo del file; vuoto quando vale per tutto il progetto o il cliente. */
+  processName: string | null;
   statement: string;
   anchorRef: string;
   quote: string;
@@ -289,7 +297,15 @@ export type ClaimRelation = {
   explanation: string;
   claim: ClaimRelationSide;
   other: ClaimRelationSide;
+  /** Quale versione vale, quando il consulente l'ha indicata. */
+  decision: RelationDecision | null;
 };
+
+/** `claim`: vale la fonte aperta. `other`: vale l'altra. `both`: entrambe, in casi diversi. */
+export type RelationHolds = "claim" | "other" | "both";
+export type RelationDecision = { holds: RelationHolds; note: string };
+/** Quanto accetta il backend nella nota di una decisione. */
+export const RELATION_NOTE_MAX = 1000;
 
 const divergenceTypeSchema = z.enum([
   "incompatible",
@@ -300,35 +316,44 @@ const divergenceTypeSchema = z.enum([
   "tension_to_explore",
 ]);
 
-const apiRelationSideSchema = z.object({
+export const apiRelationSideSchema = z.object({
   claim_id: z.number(),
   source_id: z.string(),
   source_name: z.string(),
+  process_name: z.string().nullable().default(null),
   statement: z.string(),
   anchor_ref: z.string(),
   quote: z.string(),
   quote_verified: z.boolean(),
 });
 
-export const apiClaimRelationsSchema = z.array(
-  z.object({
-    id: z.number(),
-    kind: z.enum(["corroboration", "divergence"]),
-    divergence_type: divergenceTypeSchema.nullable().default(null),
-    divergence_label: z.string().nullable().default(null),
-    declared_type: divergenceTypeSchema.nullable().default(null),
-    reasons: z.array(z.string()).default([]),
-    explanation: z.string().default(""),
-    claim: apiRelationSideSchema,
-    other: apiRelationSideSchema,
-  }),
-);
+export const apiRelationDecisionSchema = z.object({
+  holds: z.enum(["claim", "other", "both"]),
+  note: z.string(),
+  decided_at: z.string(),
+});
+
+export const apiClaimRelationSchema = z.object({
+  id: z.number(),
+  kind: z.enum(["corroboration", "divergence"]),
+  divergence_type: divergenceTypeSchema.nullable().default(null),
+  divergence_label: z.string().nullable().default(null),
+  declared_type: divergenceTypeSchema.nullable().default(null),
+  reasons: z.array(z.string()).default([]),
+  explanation: z.string().default(""),
+  claim: apiRelationSideSchema,
+  other: apiRelationSideSchema,
+  decision: apiRelationDecisionSchema.nullable().default(null),
+});
+
+export const apiClaimRelationsSchema = z.array(apiClaimRelationSchema);
 
 function toRelationSide(raw: z.infer<typeof apiRelationSideSchema>): ClaimRelationSide {
   return {
     claimId: raw.claim_id,
     sourceId: raw.source_id,
     sourceName: raw.source_name,
+    processName: raw.process_name,
     statement: raw.statement,
     anchorRef: raw.anchor_ref,
     quote: raw.quote,
@@ -345,6 +370,7 @@ export function toClaimRelations(raw: z.infer<typeof apiClaimRelationsSchema>): 
     explanation: relation.explanation,
     claim: toRelationSide(relation.claim),
     other: toRelationSide(relation.other),
+    decision: relation.decision && { holds: relation.decision.holds, note: relation.decision.note },
   }));
 }
 
@@ -549,6 +575,7 @@ export const apiProjectSourceSchema = z.object({
   acquisition_error: z.string().nullable().default(null),
   claims_status: z.enum(["pending", "done", "failed"]).nullable().default(null),
   claims_error: z.string().nullable().default(null),
+  reconcile_error: z.string().nullable().default(null),
   claims_paused: z.boolean().default(false),
   reconcile_status: z.enum(["pending", "done", "failed"]).nullable().default(null),
 });
@@ -838,6 +865,7 @@ export function toProjectSource(source: z.infer<typeof apiProjectSourceSchema>):
     acquisitionError: source.acquisition_error,
     claimsStatus: source.claims_status,
     claimsError: source.claims_error,
+    reconcileError: source.reconcile_error,
     claimsPaused: source.claims_paused,
     reconcileStatus: source.reconcile_status,
   };

@@ -4,8 +4,8 @@ Il parser e' openpyxl (MIT), il lettore di riferimento per il formato: qui
 non si interpreta niente, si traduce il workbook in evidenze ancorate. Ogni
 cella con un contenuto diventa un'evidenza `Foglio!B7` con il suo tipo, il
 valore salvato, la formula che lo produce, il formato numerico, l'unione in
-cui sta, la tabella e l'intestazione di colonna a cui appartiene, e se e'
-nascosta. I commenti di cella sono evidenze a parte.
+cui sta, la tabella e l'intestazione di colonna a cui appartiene, il colore di
+sfondo e del testo, e se e' nascosta. I commenti di cella sono evidenze a parte.
 
 Cosa openpyxl non legge (caselle di testo nei disegni) o legge solo come
 valore salvato (formule che puntano a file esterni) diventa un
@@ -35,8 +35,9 @@ from backend.workspace_services.evidence.canonical import (
     SourceUnreadable,
 )
 from backend.workspace_services.evidence.ooxml import check_ooxml_archive
+from backend.workspace_services.evidence.xlsx_colors import CellColors, color_words
 
-PARSER_ID = "openpyxl-structural/1"
+PARSER_ID = "openpyxl-structural/2"
 
 # Quante ne stanno nella memoria del lettore isolato (`confined.py`), con margine.
 MAX_CELLS = 150_000
@@ -88,6 +89,7 @@ def parse_xlsx(payload: bytes) -> CanonicalSource:
     sheets: list[dict[str, Any]] = []
     cell_count = 0
     truncated = False
+    colors = CellColors(formulas)
 
     for index, sheet in enumerate(formulas.worksheets):
         if truncated:
@@ -102,6 +104,15 @@ def parse_xlsx(payload: bytes) -> CanonicalSource:
             (item.min_row, item.min_col): str(item) for item in sheet.merged_cells.ranges
         }
         tables = _tables(sheet)
+        if len(sheet.conditional_formatting):
+            issues.append(
+                AcquisitionIssue(
+                    code="conditional_colors_not_read",
+                    severity="info",
+                    message="Nel foglio alcuni colori dipendono da regole di Excel: qui non compaiono.",
+                    ref=sheet.title,
+                )
+            )
         sheets.append(
             {
                 "name": sheet.title,
@@ -146,6 +157,7 @@ def parse_xlsx(payload: bytes) -> CanonicalSource:
             if segment is None:
                 continue
             attributes = segment.attributes
+            attributes.update(colors.of(cell))
             if hidden_sheet:
                 attributes["sheet_hidden"] = True
             if row in hidden_row_set or column in hidden_columns:
@@ -198,13 +210,15 @@ def render_text(source: CanonicalSource) -> str:
 
     Una riga per riga di foglio, ogni valore preceduto dalla sua colonna:
     `7: A=Ordine 42 | C=1200 (=SUM(C2:C6))`. Una colonna vuota non fa
-    scivolare le altre, perche' ogni valore porta la sua lettera.
+    scivolare le altre, perche' ogni valore porta la sua lettera. Il colore di una
+    riga intera sta davanti ai valori, `7 [sfondo rosso]: A=...`; altrimenti sta
+    accanto alla sua cella.
     """
     blocks: list[str] = []
     for sheet in source.structure.get("sheets", []):
         name = sheet["name"]
         header = f"[{name}]" + (" (foglio nascosto)" if sheet["state"] != "visible" else "")
-        rows: dict[int, list[str]] = {}
+        rows: dict[int, list[tuple[str, str]]] = {}
         comments: list[str] = []
         for segment in source.segments:
             locator = segment.anchor.locator
@@ -221,10 +235,18 @@ def render_text(source: CanonicalSource) -> str:
             formula = segment.attributes.get("formula")
             if formula:
                 text = f"{text} (={formula})" if text else f"(={formula})"
-            rows.setdefault(locator["row"], []).append(f"{letter}={text}")
-        lines = [f"{row}: " + " | ".join(cells) for row, cells in sorted(rows.items())]
+            rows.setdefault(locator["row"], []).append((f"{letter}={text}", color_words(segment.attributes)))
+        lines = [_row_line(row, cells) for row, cells in sorted(rows.items())]
         blocks.append("\n".join([header, *lines, *comments]))
     return "\n\n".join(blocks)
+
+
+def _row_line(row: int, cells: list[tuple[str, str]]) -> str:
+    shared = {color for _, color in cells}
+    if len(shared) == 1:
+        color = shared.pop()
+        return f"{row}{f' [{color}]' if color else ''}: " + " | ".join(text for text, _ in cells)
+    return f"{row}: " + " | ".join(f"{text} [{color}]" if color else text for text, color in cells)
 
 
 def _load(payload: bytes) -> tuple[Workbook, dict[tuple[str, int, int], Any]]:

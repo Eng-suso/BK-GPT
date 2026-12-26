@@ -101,14 +101,21 @@ def test_a_csv_row_carries_its_header():
     rows = {segment.anchor.ref: segment.text for segment in parsed.evidence.segments}
     # La riga vuota resta fuori, ma i numeri di riga sono quelli del file.
     assert rows == {
+        # Anche la prima si puo' citare: in un diario e' gia' una nota, non un'intestazione.
+        "R1": "ordine; importo; approvatore",
         "R2": "ordine: O-1; importo: 1200; approvatore: buyer",
         "R4": "ordine: O-2; importo: 45000; approvatore: CFO",
     }
 
 
+def test_a_csv_saved_by_an_italian_excel_keeps_its_columns():
+    parsed = parse_source_file("ordini.csv", "ordine;nota\nO-1;manca il disegno, urgente".encode(), None)
+    assert parsed.evidence.segments[1].text == "ordine: O-1; nota: manca il disegno, urgente"
+
+
 def test_a_csv_cell_without_header_keeps_the_same_name_in_text_and_value():
     parsed = parse_source_file("ordini.csv", b"ordine,importo\nO-1,1200,urgente", None)
-    [row] = parsed.evidence.segments
+    _, row = parsed.evidence.segments
     assert row.text == "ordine: O-1; importo: 1200; colonna 3: urgente"
     assert row.value == {"ordine": "O-1", "importo": "1200", "colonna 3": "urgente"}
 

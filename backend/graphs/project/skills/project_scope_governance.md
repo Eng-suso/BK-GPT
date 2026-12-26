@@ -9,6 +9,7 @@ description: Define boundaries between Project, Process, Canvas and Consulting s
 
 - Project discussion and retrieval.
 - The list of processes in scope: registering, creating or adding a process record to this project (`create_project_process`). The record is project furniture; what happens inside the process is not.
+- How those processes are organised: company areas, macro processes, and what one process hands to the next (`set_up_process_structure`). Record only what was stated; name what is missing instead of filling it in.
 - The project record and what is written into it: the engagement objective, phase, status, progress and next step (`update_workspace_project`). Owning the field means owning the write, not only the conversation about it.
 - Project-level sources, decisions, deliverables and open issues.
 - Project-scoped episodic evidence when the user provides real interview notes, call notes, workshop notes or project observations.

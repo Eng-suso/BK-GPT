@@ -16,8 +16,10 @@ import {
   LINKED_CASES_PER_PAGE, PASSAGE_TONES, useChooseLink, useLinkedCases,
   type LinkFinding, type Passage, type ProcessLink, type ProcessLog, type SetAside,
 } from "../processLinks";
+import type { HandoffContent } from "../handoffContents";
 import { useDecideHandoff } from "../savedHandoffs";
 import { AddPassage } from "./AddPassage";
+import { PassageContent } from "./PassageContent";
 
 /** Prima cio' che puo' costare di piu'; i casi regolari in fondo. */
 const FINDINGS: LinkFinding[] = ["before", "not_arrived", "no_origin", "during", "after"];
@@ -48,10 +50,12 @@ export function PassageLegend({ passages }: { passages: Passage[] }) {
 type PassageListProps = { clientId: string; passages: Passage[]; indirect: number; setAside: SetAside; rejected: SetAside; logs: Logs;
   /** Fra quali processi il consulente puo' aggiungere un collegamento, e quelli gia' disegnati. */
   processes: ProjectProcess[]; drawn: Passage[]; focusId?: string;
+  /** Che cosa passa fra i processi; manca finche' non si e' letto, e allora non si puo' scrivere. */
+  contents?: HandoffContent[];
 };
 
 /** Le frecce una per una, a parole: lo stato, quanti casi, quanto si aspetta, e la decisione del consulente. */
-export function PassageList({ clientId, passages, indirect, setAside, rejected, logs, processes, drawn, focusId }: PassageListProps) {
+export function PassageList({ clientId, passages, indirect, setAside, rejected, logs, processes, drawn, focusId, contents }: PassageListProps) {
   const { t } = useTranslation("projects");
   const title = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -77,6 +81,7 @@ export function PassageList({ clientId, passages, indirect, setAside, rejected, 
             </div>
             {passage.events.length > 0 && <p className="text-xs font-medium">{passage.events.join(" · ")}</p>}
             <PassageOrigin passage={passage} />
+            {contents && <PassageContent clientId={clientId} from={passage.from} to={passage.to} content={contents.find(one => one.from_process_id === passage.from.id && one.to_process_id === passage.to.id)} />}
             <PassageEvidence clientId={clientId} passage={passage} logs={logs} onRejected={toList} />
           </li>
         ))}

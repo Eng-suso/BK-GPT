@@ -110,7 +110,14 @@ def acquire_in_request(source_id: str, name: str, payload: bytes) -> dict | None
 
 
 def drain_once(limit: int = _BATCH, *, only_tenant_id: str | None = None) -> int:
-    """Una passata sulla coda.
+    """Una passata su tutte le code delle fonti, per chi le lavora da solo."""
+    done = drain_reads_once(limit, only_tenant_id=only_tenant_id)
+    done += drain_analysis_once(only_tenant_id=only_tenant_id)
+    return done + drain_tidy_once(1, only_tenant_id=only_tenant_id)
+
+
+def drain_reads_once(limit: int = _BATCH, *, only_tenant_id: str | None = None) -> int:
+    """Una passata sui file da leggere.
 
     Le fonti si prendono in carico una alla volta: una lettura puo' durare
     minuti, e un lotto preso tutto insieme farebbe scadere il lease del secondo
@@ -126,10 +133,12 @@ def drain_once(limit: int = _BATCH, *, only_tenant_id: str | None = None) -> int
             break
         _work_one(rows[0])
         processed += 1
-    # Prima si legge, poi si estrae, poi si confronta con gli altri file, poi si
-    # porta nel grafo: una fonte confermata in chat mentre era in lettura entra in
-    # coda proprio alla fine della lettura.
-    processed += drain_claims_once(1, only_tenant_id=only_tenant_id)
+    return processed
+
+
+def drain_analysis_once(*, only_tenant_id: str | None = None) -> int:
+    """Una passata su cio' che un file dice: si estrae, si confronta con gli altri, si porta nel grafo."""
+    processed = drain_claims_once(1, only_tenant_id=only_tenant_id)
     processed += drain_reconcile_once(1, only_tenant_id=only_tenant_id)
     return processed + drain_graph_once(1, only_tenant_id=only_tenant_id)
 
@@ -273,8 +282,9 @@ def _graph_one(row: dict) -> bool:
                         claim["segment_ordinal"],
                         claim["quote"],
                         claim["quote_verified"],
+                        claim["confirmed"],
                     )
-                    for claim in wd.list_source_claims(row["id"])
+                    for claim in wd.list_source_claims(row["id"]) if not claim["superseded"]
                 ],
                 divergences=[
                     canonical.SourceDivergence(
@@ -301,7 +311,7 @@ def _graph_one(row: dict) -> bool:
         wd.record_graph_ids(
             row["id"], claim_ids=written.claim_ids, contradiction_ids=written.contradiction_ids
         )
-        wd.complete_source_graph(row["id"])
+        wd.complete_source_graph(row["id"], row["lease"])
         return True
     finally:
         reset_current_tenant_id(token)
@@ -324,6 +334,47 @@ def drain_graph_once(limit: int = 1, *, only_tenant_id: str | None = None) -> in
         if not rows:
             break
         _graph_one(rows[0])
+        processed += 1
+    return processed
+
+
+def _tidy_one(row: dict) -> bool:
+    """Rimette in tabella un foglio, dentro il suo tenant e la sua operazione (ONB-8)."""
+    from backend.llm import OperationKind, operation
+    from backend.workspace_services.evidence.tidy import NothingToTidy, tidy_sheet
+
+    token = set_current_tenant_id(row["tenant_id"])
+    try:
+        try:
+            with operation(
+                OperationKind.SOURCE_TIDY,
+                tenant_id=row["tenant_id"],
+                project_id=row["project_id"],
+                process_id=row["process_id"],
+                user_id=row["requested_by"],
+            ):
+                result = tidy_sheet(wd.list_evidence_segments(row["id"]), source_name=row["name"], titles=row["titles"])
+            wd.complete_source_tidy(row["id"], result)
+        except NothingToTidy as exc:
+            wd.fail_source_tidy(row["id"], error=str(exc), permanent=True)
+            return False
+        except Exception:  # noqa: BLE001 - un foglio storto non ferma la coda
+            logger.exception("fonte %s: riordino fallito", row["id"])
+            wd.fail_source_tidy(row["id"], error="Riordino non riuscito. Riprova tra poco.", permanent=False)
+            return False
+        return True
+    finally:
+        reset_current_tenant_id(token)
+
+
+def drain_tidy_once(limit: int = 1, *, only_tenant_id: str | None = None) -> int:
+    """Una passata sulla coda dei fogli da riordinare. Returns: quanti ne ha lavorati."""
+    processed = 0
+    for _ in range(max(1, limit)):
+        rows = wd.due_source_tidies(1, only_tenant_id=only_tenant_id)
+        if not rows:
+            break
+        _tidy_one(rows[0])
         processed += 1
     return processed
 
