@@ -2706,7 +2706,7 @@
         "ungrouped_other": "{{value}} casi non assegnati: valore di «{{column}}» assente o non univoco.",
         "origin": "Dati ricavati da un altro file: casi con {{column}} = «{{value}}».",
         "originAll": "Dati ricavati dal file di un altro processo: tutti i casi.",
-        "method": "Metodo: Inductive Miner (IMf). Le percentuali sulle strade del disegno sono la quota di passaggi osservati.",
+        "method": "Metodo: Inductive Miner adattato al log. Le percentuali sulle strade del disegno sono la quota di passaggi osservati.",
         "open": "Apri il disegno",
         "openLabel": "Apri il disegno di {{name}}"
       },
