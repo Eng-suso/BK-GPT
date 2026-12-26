@@ -1,0 +1,16 @@
+{
+  "shuffled": {
+    "order-management": {
+      "logs": 30,
+      "with_alarm": 0
+    },
+    "procure-to-pay": {
+      "logs": 30,
+      "with_alarm": 0
+    },
+    "camunda-modeler": {
+      "logs": 30,
+      "with_alarm": 0
+    }
+  }
+}
