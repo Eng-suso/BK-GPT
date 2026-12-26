@@ -2,7 +2,9 @@
 
 `B0` e' il canvas che il prodotto ha salvato davvero. `B1`-`B3` ridisegnano lo
 stesso piano (vedi `engines.py`). `S1` e' ProMoAI, il metodo pubblicato, sullo
-stesso testo e con lo stesso modello: non ha un piano, solo un BPMN.
+stesso testo e con lo stesso modello: non ha un piano, solo un BPMN. `oggi` e'
+il prodotto di questo checkout sugli stessi piani; la sua tabella, chiusa una
+milestone, si congela col nome della milestone (`MILESTONES`).
 """
 
 from __future__ import annotations
@@ -14,14 +16,17 @@ from collections.abc import Iterable, Iterator, Mapping
 from backend.process_understanding import ProcessUnderstanding
 from tests.evals.kdb import corpus
 from tests.evals.kdb.corpus import Instance
-from tests.evals.kdb.engines import draw
+from tests.evals.kdb.engines import CURRENT, draw
 from tests.evals.kdb.evaluate import Outcome, Report, score
 from tests.evals.kdb.live import TITLE, file_name
 from tests.evals.kdb.scores import paired_difference, percentile
 
 FROZEN = corpus.ROOT / "tests" / "fixtures" / "kdb"
 PUBLISHED = "S1"
-ENGINES = ("B0", "B1", "B2", "B3", PUBLISHED)
+ENGINES = ("B0", "B1", "B2", "B3", PUBLISHED, CURRENT)
+MILESTONES = ("KD-M4",)
+# I termini di paragone: il prodotto di partenza, il metodo pubblicato, l'ultima milestone chiusa.
+BASES = ("B0", PUBLISHED, *MILESTONES[-1:])
 
 
 def _read(kind: str, instance_id: str) -> dict:
