@@ -7,6 +7,7 @@ from backend.agents.evidence_brief import (
     is_catch_all_question,
     question_is_grounded,
 )
+from backend.agents.plan_branchings import branching_questions, settle_branching
 from backend.agents.plan_coherence import link_answered_piece, link_question_ids
 from backend.bpmn import (
     BPMNSemanticModel,
@@ -218,13 +219,13 @@ def carry_answered_questions(
 
 
 def apply_link_answers(process: ProcessUnderstanding) -> ProcessUnderstanding | None:
-    """Il piano con i pezzi agganciati dove il consulente ha detto che vanno.
+    """Il piano con i pezzi agganciati, e le strade divise, dove e come ha detto il consulente.
 
     Vale anche dopo una ricostruzione dalle fonti: le fonti continuano a non dire
-    dove si innesta quel pezzo, e il consulente non deve ripeterlo.
+    dove si innesta quel pezzo o come si dividono quelle strade, e il consulente non deve ripeterlo.
 
     Returns:
-        Il piano nuovo, o ``None`` quando nessuna risposta sposta un pezzo.
+        Il piano nuovo, o ``None`` quando nessuna risposta cambia il flusso.
     """
     linked: ProcessUnderstanding | None = None
     waiting = [unknown for unknown in process.unknowns if unknown.answer]
@@ -233,7 +234,8 @@ def apply_link_answers(process: ProcessUnderstanding) -> ProcessUnderstanding | 
     while waiting:
         still: list[ProcessUnknown] = []
         for unknown in waiting:
-            changed = link_answered_piece(linked or process, unknown.question, unknown.answer or "")
+            current, answer = linked or process, unknown.answer or ""
+            changed = link_answered_piece(current, unknown.question, answer) or settle_branching(current, unknown.question, answer)
             if changed is None:
                 still.append(unknown)
             else:
@@ -285,6 +287,13 @@ def build_bpmn_review_draft(
     # una sua decisione, e scartarle la cancellerebbe (L9).
     decided = carry_answered_questions(process_model, answered_questions or [])
     kept_anyway = decided | link_question_ids(process_model)
+    branchings = {} if process_model.drawn_elsewhere else {item.question_id: item for item in branching_questions(process_model)}
+    kept_anyway |= set(branchings)
+    if not judged:
+        # Un pezzo, o un altro modo di mostrare il piano, tiene le domande che ha: non se ne aggiungono.
+        fresh = [item for question_id, item in branchings.items() if question_id not in decided]
+        process_model.unknowns = [item for item in process_model.unknowns if item.question_id not in branchings or item.question_id in decided]
+        process_model.unknowns += fresh
     process_model.unknowns, answered_unknowns = partition_answered_unknowns(process_model)
     kept_unknowns, ungrounded_unknowns = partition_grounded_unknowns(
         process_model, source_text

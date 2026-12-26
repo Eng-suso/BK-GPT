@@ -16,7 +16,11 @@ if not settings.workspace_database_url:
     pytest.skip("serve WORKSPACE_DATABASE_URL", allow_module_level=True)
 
 from backend import workspace_database as wd  # noqa: E402
+from backend.agents.plan_branchings import TOGETHER  # noqa: E402
 from backend.process_understanding import (  # noqa: E402
+    ProcessEvent,
+    ProcessFlowEdge,
+    ProcessStep,
     ProcessUnderstanding,
     ProcessUnknown,
     render_process_review,
@@ -158,3 +162,38 @@ def test_every_option_still_offered_after_an_answer_changes_the_drawing(review, 
         process_understanding=plan.model_dump(mode="json"),
     )
     assert expected in _arrows(rebuilt)
+
+
+def _two_ways_after_the_order(plan: ProcessUnderstanding) -> ProcessUnderstanding:
+    """Una fonte aggiunge una seconda strada dopo l'ordine, e non dice se e' un'alternativa."""
+    order = next(step for step in plan.steps if step.label == ORDER_TO_INVOICE[0])
+    told = plan.model_copy(deep=True)
+    told.steps.append(ProcessStep(id="avviso", label="Avvisare il reparto", actor_ids=order.actor_ids))
+    told.events.append(ProcessEvent(id="avvisato", label="Reparto avvisato", type="end"))
+    told.flow_edges += [
+        ProcessFlowEdge(id="verso_avviso", source_id=order.id, target_id="avviso", label=""),
+        ProcessFlowEdge(id="dopo_avviso", source_id="avviso", target_id="avvisato", label=""),
+    ]
+    return told
+
+
+def test_two_ways_nobody_explained_are_asked_and_the_answer_divides_them(review, plan):
+    told = _two_ways_after_the_order(plan)
+
+    def rebuilt() -> dict:
+        return wd.prepare_bpmn_review(
+            bpmn_model_id=review["bpmn_model_id"], process_description=review["source_text"],
+            process_understanding=told.model_dump(mode="json"),
+        )
+
+    asked = next(item for item in rebuilt()["open_questions"] if item["question"] == f"«{ORDER_TO_INVOICE[0]}»: che cosa succede dopo?")
+    assert "«Avvisare il reparto»" in asked["grounded_in"]
+
+    answered = wd.answer_bpmn_review_question(review["bpmn_model_id"], question=asked["question"], answer=TOGETHER)
+
+    # Vale anche quando il piano si rifa' dalle fonti, che continuano a non dirlo.
+    for drawn in (answered, rebuilt()):
+        nodes = {node["id"]: node for node in drawn["bpmn_semantic_model"]["flowNodes"]}
+        before = {nodes[flow["sourceRef"]]["type"] for flow in drawn["bpmn_semantic_model"]["sequenceFlows"] if nodes[flow["targetRef"]]["name"] == "Avvisare il reparto"}
+        assert before == {"parallelGateway"}
+        assert asked["question"] not in drawn["missing_information"]
