@@ -10,7 +10,7 @@ modello linguistico. Roadmap di Sohayb del 2026-12-25, da KD-M0 a KD-M10.
 | KD-M2 | benchmark KDB: metriche, comportamento, test dell'evaluator | fatto: [M2-KDB.md](./M2-KDB.md) |
 | KD-M3 | baseline congelate del prodotto e dello stato dell'arte | fatto: [M3-BASELINE.md](./M3-BASELINE.md) |
 | KD-M4 | evidenze comportamentali in `ProcessUnderstanding` | fatto (relazioni, giri, singole azioni): [M4-EVIDENZE.md](./M4-EVIDENZE.md) |
-| KD-M5 | miner sui vincoli dichiarati | prima versione misurata, non nel prodotto: [M5-MINER.md](./M5-MINER.md) |
+| KD-M5 | miner sui vincoli dichiarati | chiusa; domande nel prodotto, struttura del miner in KD-M9: [M5-MINER.md](./M5-MINER.md) |
 | KD-M6 | riconciliazione e conflitti | da fare |
 | KD-M7 | qualità strutturale del BPMN | da fare |
 | KD-M8 | generalizzazione su processi mai visti | da fare |

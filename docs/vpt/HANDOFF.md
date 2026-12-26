@@ -13,16 +13,17 @@ Branch `claude/upbeat-brown-drsckp`, PR #321. Piano, stato e prove col modello: 
 - **Prova senza finzioni**: `e2e-fullstack/onboarding.spec.ts`, con i file già letti scritti da `scripts/seed_e2e.py`.
 - **Prossimo passo**: un diario Excel, un Word e un PDF veri del pilota, resi anonimi.
 
-## Knowledge Discovery: KD-M4 chiusa, KD-M5 in corso (2026-12-26)
+## Knowledge Discovery: KD-M4 e KD-M5 chiuse, prossima KD-M6 (2026-12-26)
 
-Branch `claude/pensive-noether-ofn1bn`, PR #325 (KD-M4 e prima versione di KD-M5). Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.
+Branch `claude/pensive-noether-ofn1bn`, PR #325 e la successiva. Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.
 
 - **Leggere prima**: [`ROADMAP.md`](../knowledge-discovery/ROADMAP.md), [numeri da superare](../knowledge-discovery/M3-BASELINE.md),
   [prove di comportamento](../knowledge-discovery/M4-EVIDENZE.md), [protocollo](../knowledge-discovery/M1-PROTOCOLLO.md).
 - **Dove siamo**: ProMoAI 0,75 sulle attività e 0,43 sull'ordine; DeliR oggi 0,61 e 0,27. Delle 260 attività mancanti, 173 sono state lette: almeno 123 sono unite a un'altra.
 - **KD-M4 fatta**: giri letti come giri e singole azioni (`steps[].actions`) tenute: attività 0,66 → 0,73 su A e 0,55 → 0,65 su B, provate su 27 coppie di 42.
-- **KD-M5 in corso** ([`M5-MINER.md`](../knowledge-discovery/M5-MINER.md)): `backend/eventlog/told.py` estende il miner dei log ai racconti e non nega nessuna relazione
-  detta. Non è nel prodotto. Da qui si riparte: domande per le diramazioni senza prova, 4 disegni non solidi, scelta fra disegni candidati.
+- **KD-M5 chiusa** ([`M5-MINER.md`](../knowledge-discovery/M5-MINER.md)): `backend/eventlog/told.py` estende il miner dei log ai racconti e non nega nessuna relazione
+  detta; la sua struttura entra nel disegno in KD-M9. Le strade che nessuno spiega diventano domande (`backend/agents/plan_branchings.py`). Scelta fra candidati: scartata.
+- **Da qui si riparte**: KD-M6, riconciliazione e conflitti fra fonti. Serve un insieme con più fonti per processo: in PMo ogni processo ne ha una.
 - **Il miner dei log sui racconti non aiuta l'ordine**: alla pari su A, 174 contro 270 su B. Conti e idee scartate in `M4-EVIDENZE.md`.
 - **Come si misura una modifica**: `benchmark_kdb baselines --engine oggi` ridisegna i piani congelati con questo checkout, `compare` la confronta con B0, ProMoAI e KD-M4. Se cambia
   l'estrazione serve una corsa nuova (`live`, circa 140.000 token per processo).
