@@ -108,6 +108,17 @@ def test_the_outcomes_of_a_choice_exclude_each_other_unless_one_leads_to_the_oth
     assert "exclusive" not in {one.kind for one in _read(skipping).relations}
 
 
+def test_the_outcomes_exclude_each_other_also_after_an_event():
+    """«Se non paga, dopo tre giorni si annulla»: l'esito porta a un'attesa, la scelta riguarda cio' che viene dopo."""
+    plan = _plan(flow_edges=[{"id": "f", "source_id": "attesa", "target_id": "rifiutare", "label": ""}])
+    [choice] = plan.decisions
+    waits = choice.outcome_details[1].model_copy(update={"target_ref": "attesa"})
+    choice = choice.model_copy(update={"outcome_details": [choice.outcome_details[0], waits]})
+    waiting = plan.events[0].model_copy(update={"id": "attesa", "label": "Tre giorni", "type": "intermediate"})
+    found = _read(plan.model_copy(update={"events": [*plan.events, waiting], "decisions": [choice]}))
+    assert _one(found, "ordinare", "rifiutare").kind == "exclusive"
+
+
 def test_what_nobody_said_stays_unknown():
     found = _read(_plan())
     assert {one.presence for one in found.activities} == {None}

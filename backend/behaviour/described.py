@@ -213,10 +213,24 @@ class _Reader:
         if kind is None:
             return
         said = (*decision.source_evidence, *(quote for one in decision.outcome_details for quote in one.source_evidence))
-        targets = [ref for ref in dict.fromkeys(one.target_ref for one in decision.outcome_details) if ref in self._steps]
-        for one, other in combinations(targets, 2):
-            if other not in reachable(self._following, one) and one not in reachable(self._following, other):
-                yield self._relation(one, other, kind, self._found(said))
+        targets = [ref for ref in dict.fromkeys(one.target_ref for one in decision.outcome_details) if ref]
+        apart = {
+            (one, other): None
+            for left, right in combinations(targets, 2)
+            for one in self._first_steps(left)
+            for other in self._first_steps(right)
+            if other not in reachable(self._following, one) and one not in reachable(self._following, other)
+        }
+        for one, other in apart:
+            yield self._relation(one, other, kind, self._found(said))
+
+    def _first_steps(self, ref: str) -> list[str]:
+        """Le prime attivita' che si incontrano da un elemento, anche dopo un evento o un'altra decisione."""
+        through = {node: targets - self._steps for node, targets in self._following.items()}
+        met = {ref} if ref in self._steps else {
+            target for node in reachable(through, ref) for target in self._following.get(node, ()) if target in self._steps
+        }
+        return sorted(met)
 
     def _relation(
         self, source: str, target: str, kind: RelationKind, passages: tuple[Passage, ...], condition: str | None = None, *, chosen: ConsultantDecision | None = None
