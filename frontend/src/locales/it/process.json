@@ -3089,6 +3089,7 @@
           "examples": "Esempi",
           "examplesOf": "Esempi: {{name}}",
           "examplesLabel": "Oggetti con la caratteristica e con l'esito",
+            "examplesWithout": "Oggetti con la caratteristica e senza l'esito",
           "whole": "Mostra tutte ({{value}})",
             "same": "Coincide con: {{names}}",
           "role": {

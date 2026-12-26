@@ -3087,6 +3087,7 @@
           "examples": "Examples",
           "examplesOf": "Examples: {{name}}",
           "examplesLabel": "Objects with the characteristic and the outcome",
+            "examplesWithout": "Objects with the characteristic and without the outcome",
           "whole": "Show all ({{value}})",
             "same": "Coincides with: {{names}}",
           "role": {

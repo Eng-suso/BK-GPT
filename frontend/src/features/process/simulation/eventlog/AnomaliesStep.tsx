@@ -199,7 +199,7 @@ function Table({ log, type, name, rows }: { log: EventLog; type: string; name: "
                       {one.adjusted !== null && <small>{t(`${CAUSES}.adjusted`, { value: points(one.adjusted) })}</small>}
                     </td>
                   </tr>
-                  {opened === index && <tr id={`${id}-${index}`}><td colSpan={4} className="sim-change-proof"><LinkedProof log={log} type={type} label={t(`${CAUSES}.examplesLabel`)} codes={one.examples} proof={[]} open /></td></tr>}
+                  {opened === index && <tr id={`${id}-${index}`}><td colSpan={4} className="sim-change-proof"><LinkedProof log={log} type={type} label={t(`${CAUSES}.${one.difference > 0 ? "examplesLabel" : "examplesWithout"}`)} codes={one.examples} proof={[]} open /></td></tr>}
                 </React.Fragment>
               );
             })}
