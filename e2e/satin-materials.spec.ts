@@ -64,6 +64,8 @@ for (const width of [1440, 390]) {
       if (route.includes("view=canvas")) await expect(page.locator('[data-element-id="Task_satin"]').first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`surface-${index}-${width}.png`) });
+      // Leaving with requests in flight aborts them, and WebKit reports each one as a page error.
+      await page.waitForLoadState("networkidle");
     }
     expect(errors).toEqual([]);
   });
