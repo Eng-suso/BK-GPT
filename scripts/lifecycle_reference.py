@@ -57,7 +57,7 @@ Net = dict[str, Any]
 
 
 def export(dataset: str, file: str, target: Path) -> None:
-    from backend.eventlog.conformance import build_petri_net
+    from backend.eventlog.conformance import build_petri_net, step_names
     from backend.eventlog.lifecycles import draw_lifecycle, lifecycles, seen_from
     from backend.eventlog.linked import ACTIVITY, TIMESTAMP
     from backend.eventlog.mapping import ColumnMapping, apply_mapping
@@ -80,7 +80,8 @@ def export(dataset: str, file: str, target: Path) -> None:
         paths = [path for paths in log.paths().values() for path in paths]
         started = time.monotonic()
         drawn = draw_lifecycle(prepared, object_type=one.name, detail="balanced")
-        names = {element: step for step, element in drawn.drawing.elements.items()}
+        # Un'attivita' puo' avere piu' riquadri: il nome si legge da ognuno.
+        names = step_names(drawn.drawing.xml)
         net = build_petri_net(drawn.drawing.xml)
         types[one.name] = {
             "objects": one.objects, "events": one.events, "seconds": round(time.monotonic() - started, 1),

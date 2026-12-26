@@ -1,5 +1,6 @@
 """Quanti passi entrano in un disegno: anche un log con centinaia di attivita' resta leggibile."""
 
+from collections import Counter
 import random
 from datetime import UTC, datetime, timedelta
 
@@ -8,6 +9,7 @@ import pytest
 from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.readers import Table
+from backend.eventlog import split
 from backend.eventlog.split import MAX_STEPS, MAX_STEPS_WHEN_REGULAR, Detail, split_groups
 
 MAPPING = ColumnMapping.model_validate({
@@ -58,3 +60,11 @@ def test_a_few_invoices_paid_before_approval_do_not_make_the_two_steps_independe
     table = Table(header=("Caso", "Passo", "Quando"), rows=(), format="csv")
     block = split_groups(EventLog(origin="real", events=events), table, MAPPING, column=None, detail=detail).groups[0].sketch.block
     assert (block.kind, tuple(child.name for child in block.children)) == ("sequence", usual)
+
+
+def test_a_case_as_long_as_the_log_does_not_decide_the_shape():
+    usual = Counter({("a", "b", "c"): 200, ("a", "c"): 100})
+    endless = ("c", "b", "a") * 4_000
+
+    assert split._drawn(usual + Counter({endless: 1}), "detailed") == split._drawn(usual, "detailed")
+    assert split._drawn(Counter({("a",) * 12_000: 2}), "detailed").steps() == {"a"}

@@ -301,6 +301,19 @@ def list_bpmn_versions(bpmn_model_id: str) -> list[dict]:
         return [bpmn_version_to_dict(version) for version in versions]
 
 
+def first_bpmn_from(bpmn_model_id: str, source: str) -> str | None:
+    """Il primo disegno di quell'origine (``WorkspaceBpmnVersion.source``)."""
+    with workspace_connection() as session:
+        return session.execute(
+            select(WorkspaceBpmnVersion.xml)
+            .where(WorkspaceBpmnVersion.bpmn_model_id == bpmn_model_id)
+            .where(WorkspaceBpmnVersion.tenant_id == tenant_id())
+            .where(WorkspaceBpmnVersion.source == source)
+            .order_by(WorkspaceBpmnVersion.id)
+            .limit(1)
+        ).scalar()
+
+
 def restore_bpmn_version(bpmn_model_id: str, version_id: int) -> dict:
     """Restore a tenant-owned BPMN model to a prior version and record the restoration.
     

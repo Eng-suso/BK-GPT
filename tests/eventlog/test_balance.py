@@ -6,14 +6,19 @@ from collections import Counter
 import pytest
 
 from backend.eventlog import alignment
-from backend.eventlog.adaptive import adaptive_with
+from backend.eventlog.adaptive import adaptive_with, discover_adaptive
 from backend.eventlog.alignment import Corrections, _node
-from backend.eventlog.balance import _trial, balance, discover_balanced
+from backend.eventlog.balance import _trial, balance
 from backend.eventlog.discovery import Block, discover
 from backend.eventlog.paths import Paths
-from backend.eventlog.touch_up import recounted, touch_ups
+from backend.eventlog.touch_up import recounted, reshaped
+from backend.eventlog.views import view_of
 
 NOTHING = Block("nothing", 0)
+
+
+def _balanced(log):
+    return view_of(discover_adaptive(log), log, "balanced")
 
 
 def _step(name):
@@ -59,15 +64,15 @@ def test_precision_counts_the_ways_nobody_takes():
 
 def test_the_drawing_explains_the_cases_without_unused_ways():
     log = Counter({("a", "b", "c", "d"): 60, ("a", "c", "b", "d"): 55, ("a", "b", "c"): 30, ("d", "a", "b", "c"): 1})
-    drawing = discover_balanced(log)
+    drawing = _balanced(log)
 
     assert balance(drawing, log) > 0.97
-    assert drawing == discover_balanced(Counter(dict(reversed(log.items()))))
+    assert drawing == _balanced(Counter(dict(reversed(log.items()))))
 
 
 @pytest.mark.parametrize("log", [Counter({("a",): 3}), Counter({(): 3}), Counter({(): 2, ("a", "a"): 2})])
 def test_the_smallest_logs_have_a_drawing(log):
-    assert discover_balanced(log).steps() <= {"a"}
+    assert _balanced(log).steps() <= {"a"}
 
 
 def test_the_ways_carry_the_cases_that_took_them():
@@ -79,18 +84,11 @@ def test_the_ways_carry_the_cases_that_took_them():
     assert (way.times, skipped.times, work.times, again.times) == (7, 3, 13, 3)
 
 
-def test_a_touch_up_changes_one_piece():
-    row = _made("sequence", _step("a"), _step("b"))
-
-    assert _made("sequence", _step("b"), _step("a")) in list(touch_ups(row))
-    assert any(child.children and child.children[0].kind == "parallel" for child in touch_ups(row))
-
-
 def test_a_touch_up_never_cuts_the_only_way_to_an_activity() -> None:
     steps = tuple(Block("step", 1, name) for name in "abc")
     # a e b si raggiungono solo in fila; c ha due strade per arrivarci.
     links = ((None, 0, 1), (0, 1, 1), (1, 2, 1), (0, 2, 1), (2, None, 1))
-    cut = [found.links for found in touch_ups(Block("flow", 1, children=steps, links=links)) if found.kind == "flow" and found.children == steps]
+    cut = [found.links for found in reshaped(Block("flow", 1, children=steps, links=links))]
     assert cut == [tuple(link for link in links if link != (0, 2, 1))]
 
 
@@ -99,7 +97,7 @@ def test_a_repetition_that_half_of_the_cases_do_stays_in_the_drawing():
         return ("Apri", *checked, *("Emetti",) * notes, *("Salda",) * notes, "Chiudi")
 
     log = Counter({case(1, "Verifica"): 24, case(2, "Verifica"): 19, case(2): 4, case(1): 3})
-    corrections = Corrections(discover_balanced(log))
+    corrections = Corrections(_balanced(log))
 
     assert [corrections.of(case) for case in log] == [0, 0, 0, 0]
 
@@ -110,7 +108,7 @@ def test_the_drawing_starts_as_most_cases_do():
     cut = _made("sequence", _step("apri"), _step("scrivi"), _step("chiudi"))
     assert Paths(cut).precision(log) > 0
     assert _trial(cut, log) == 0.0
-    drawn = Paths(discover_balanced(log))
+    drawn = Paths(_balanced(log))
     assert drawn.can_start("scrivi") and drawn.can_start("apri")
 
 

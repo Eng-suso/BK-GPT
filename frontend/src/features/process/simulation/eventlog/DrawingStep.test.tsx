@@ -95,7 +95,7 @@ describe("DrawingStep", () => {
     await screen.findByRole("option", { name: "Tipo (2 gruppi)" });
     await user.selectOptions(screen.getByLabelText("Segmentazione"), "Tipo");
     expect(await screen.findByText(/2 casi non assegnati: valore di «Tipo»/)).toBeInTheDocument();
-    expect(within(screen.getByRole("row", { name: /Merci/ })).getByText("1 esclusa")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /Merci/ })).getByText("1 non rappresentata")).toBeInTheDocument();
     expect(screen.getAllByText(/Annulla \(2\)/)).toHaveLength(2);
   });
 

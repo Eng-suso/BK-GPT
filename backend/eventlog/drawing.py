@@ -11,6 +11,8 @@ from typing import Literal
 
 from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.bpmn.compiler import build_bpmn_semantic_model
+from backend.bpmn.models import BPMNSemanticModel
+from backend.bpmn.serializer import semantic_model_to_bpmn_xml
 from backend.eventlog.discovery import Block
 from backend.process_understanding import (
     ProcessDecision,
@@ -30,13 +32,24 @@ class Drawing:
 
 def draw(block: Block, *, name: str) -> Drawing:
     """Il BPMN dei blocchi, compilato e impaginato. Le strade di una scelta portano la loro quota di passaggi."""
+    model, elements = _compiled(block, name)
+    return Drawing(apply_enterprise_layout(model, process_name=name), elements)
+
+
+def outline(block: Block, *, name: str) -> Drawing:
+    """Lo stesso BPMN senza le posizioni: per chi lo confronta con i casi e non lo mostra. Impaginarlo costa molto di piu'."""
+    model, elements = _compiled(block, name)
+    return Drawing(semantic_model_to_bpmn_xml(model, include_di=False), elements)
+
+
+def _compiled(block: Block, name: str) -> tuple[BPMNSemanticModel, dict[str, str]]:
     plan = plan_of(block, title=name)
     model = build_bpmn_semantic_model(process_id="Process_1", process_name=name, process=plan)
     compiled = {ref: node.id for node in model.flowNodes for ref in node.sourceRefs}
     elements: dict[str, str] = {}
     for step in plan.steps:
         elements.setdefault(step.label, compiled[f"steps:{step.id}"])
-    return Drawing(apply_enterprise_layout(model, process_name=name), elements)
+    return model, elements
 
 
 def plan_of(block: Block, *, title: str) -> ProcessUnderstanding:

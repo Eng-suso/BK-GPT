@@ -44,6 +44,7 @@ from backend.eventlog.documents import DocumentKind
 from backend.eventlog.drawing import draw
 from backend.eventlog.mapping import ColumnMapping, apply_mapping
 from backend.eventlog.readers import stream_table
+from backend.eventlog.reference import Reference, one_name
 from backend.eventlog.rules import Rule
 from backend.eventlog.workbench import Prepared
 from backend.simulation.parameter_proposals import week_windows
@@ -114,18 +115,22 @@ def frozen(answer: Any, cases: Set[str] = frozenset()) -> Answer:
 
 
 def _drawn(prepared: Prepared, config: Config) -> dict[str, Any]:
-    """Il disegno di tutti i casi, e chi legge i casi reali su quel disegno."""
+    """Il disegno di tutti i casi, il modello di cui e' una vista, e i casi reali confrontati con quello."""
     part = questions.cut_out(prepared, column=None, value=None, detail=config.get("detail", "balanced"))
     drawing = draw(part.sketch.block, name="base")
     names = Counter(event.activity for event in prepared.mapped()[0].events)
     matched = questions.analyze(prepared, elements=[ModelElement(e, n) for e, n in _tasks(drawing.xml)]).matches.mapping()
     choices = {"bpmn_xml": drawing.xml, "matches": {name: matched.get(name) for name in names}}
+    model = questions.reference_model(prepared, matches=choices["matches"])
+    known = Reference(model, one_name(choices["matches"]), drawing.xml)
+    against = {"bpmn_xml": model.xml, "matches": known.matches(choices["matches"])}
     return {
         "steps": part.sketch.steps, "left_out": part.sketch.left_out, "block": part.sketch.block,
         "bpmn_sha256": hashlib.sha256(drawing.xml.encode()).hexdigest(),
-        "conformance": questions.replay(prepared, **choices),
+        "on_drawing": questions.replay(prepared, **choices),
+        "conformance": questions.replay(prepared, **against),
         "corrections": questions.count_corrections(
-            prepared, **choices, usual=questions.learn_habits(prepared, **choices),
+            prepared, **against, usual=questions.learn_habits(prepared, **against),
         ),
         "measured": questions.measure(prepared, **choices, roles={}, windows=week_windows(None)),
     }

@@ -405,6 +405,15 @@ def _processes(root: Element) -> list[_ProcessGraph]:
     return graphs
 
 
+def drawn_flow(bpmn_xml: str) -> tuple[frozenset[tuple[str, str]], Counter[tuple[str, str]]]:
+    """Il percorso di un disegno: i suoi elementi, e quale segue quale. Non i nomi, le posizioni, ne' che tipo di attivita' e'."""
+    graphs = _processes(ElementTree.fromstring(bpmn_xml.encode("utf-8")))
+    return (
+        frozenset((node, "" if (tag := _local(element.tag)) in ACTIVITY_TAGS else tag) for graph in graphs for node, element in graph.nodes.items()),
+        Counter((source, graph.flow_target[flow]) for graph in graphs for source, flows in graph.outgoing.items() for flow in flows),
+    )
+
+
 def _subsets(items: list[str]) -> list[tuple[str, ...]]:
     return [
         subset
@@ -415,8 +424,13 @@ def _subsets(items: list[str]) -> list[tuple[str, ...]]:
 
 def repeated_steps(bpmn_xml: str, matched: Collection[str]) -> dict[str, str]:
     """``same_steps`` sulle attivita' del disegno."""
+    return same_steps(step_names(bpmn_xml), matched)
+
+
+def step_names(bpmn_xml: str) -> dict[str, str]:
+    """Il nome di ogni attivita' del disegno; vuoto se non ne ha."""
     activities = (element for element in ElementTree.fromstring(bpmn_xml.encode("utf-8")).iter() if _local(element.tag) in ACTIVITY_TAGS)
-    return same_steps({element.attrib["id"]: element.attrib.get("name") or "" for element in activities}, matched)
+    return {element.attrib["id"]: element.attrib.get("name") or "" for element in activities}
 
 
 def build_petri_net(bpmn_xml: str, *, relevant_elements: Iterable[str] = ()) -> PetriNet:
