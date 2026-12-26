@@ -1,0 +1,4959 @@
+{
+ "engine": "B1",
+ "commit": "c09c3e8387cd0593b2ac0a838739c9a305365221",
+ "miner": null,
+ "missing": [],
+ "splits": [
+  "A",
+  "B"
+ ],
+ "summary": {
+  "instances": 42,
+  "failed": 0,
+  "dimensions": {
+   "activity": {
+    "micro": {
+     "p": 0.8203,
+     "r": 0.4902,
+     "f1": 0.6137,
+     "right": 251,
+     "produced": 306,
+     "expected": 512
+    },
+    "macro_f1": 0.6053,
+    "processes": 42
+   },
+   "control_flow": {
+    "micro": {
+     "p": 0.3274,
+     "r": 0.2166,
+     "f1": 0.2607,
+     "right": 183,
+     "produced": 559,
+     "expected": 845
+    },
+    "macro_f1": 0.2588,
+    "processes": 42
+   },
+   "decision": {
+    "micro": {
+     "p": 0.2764,
+     "r": 0.2519,
+     "f1": 0.2636,
+     "right": 34,
+     "produced": 123,
+     "expected": 135
+    },
+    "macro_f1": 0.2371,
+    "processes": 42
+   },
+   "gateway_role": {
+    "micro": {
+     "p": 0.3544,
+     "r": 0.2264,
+     "f1": 0.2763,
+     "right": 84,
+     "produced": 237,
+     "expected": 371
+    },
+    "macro_f1": 0.2445,
+    "processes": 42
+   },
+   "gateway_type": {
+    "micro": {
+     "p": 0.3122,
+     "r": 0.1995,
+     "f1": 0.2434,
+     "right": 74,
+     "produced": 237,
+     "expected": 371
+    },
+    "macro_f1": 0.2117,
+    "processes": 42
+   },
+   "lane": {
+    "micro": {
+     "p": 0.5333,
+     "r": 0.3636,
+     "f1": 0.4324,
+     "right": 8,
+     "produced": 15,
+     "expected": 22
+    },
+    "macro_f1": 0.3744,
+    "processes": 3
+   },
+   "loop": {
+    "micro": {
+     "p": 0.4091,
+     "r": 0.2903,
+     "f1": 0.3396,
+     "right": 36,
+     "produced": 88,
+     "expected": 124
+    },
+    "macro_f1": 0.2636,
+    "processes": 36
+   },
+   "message_flow": {
+    "micro": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 8
+    },
+    "macro_f1": 0.0,
+    "processes": 2
+   },
+   "participant": {
+    "micro": {
+     "p": 0.2667,
+     "r": 0.4444,
+     "f1": 0.3333,
+     "right": 4,
+     "produced": 15,
+     "expected": 9
+    },
+    "macro_f1": 0.2943,
+    "processes": 5
+   }
+  },
+  "behaviour": {
+   "strict": {
+    "tpr": 0.0349,
+    "tnr": 0.9968,
+    "f1": 0.04,
+    "balanced": 0.0403
+   },
+   "projected": {
+    "tpr": 0.2722,
+    "tnr": 0.8536,
+    "f1": 0.2614,
+    "balanced": 0.2962
+   }
+  },
+  "undecided": 0,
+  "similarity": 0.2741,
+  "quality": {
+   "omg_valid": 1.0,
+   "omg_issues": 0.0,
+   "sound": 0.6098,
+   "unreachable": 0.3333,
+   "dead_ends": 0.4286,
+   "deadlocks": 0.0,
+   "livelocks": 0.0,
+   "unsynchronized": 1.6429,
+   "gateways": 5.6667,
+   "gateways_1_1": 0.0714,
+   "gateways_redundant": 0.2619,
+   "isolated": 0.0476,
+   "duplicated_activities": 0.0238,
+   "nodes": 17.8095,
+   "subprocesses": 0.1429,
+   "cfc": 5.4286,
+   "q_syn": 0.9024,
+   "q_prag": 0.798
+  },
+  "knowledge": {
+   "assumptions": 4.5714,
+   "evidence_coverage": 0.9836,
+   "hallucinated_steps": 0.0,
+   "provenance_literal": 0.9448,
+   "provenance_supported": 0.9448,
+   "steps": 7.3095,
+   "steps_lost": 0.0476,
+   "told_edges": 3.0714,
+   "told_edges_kept": 3.0,
+   "unknowns": 4.5238,
+   "unsupported": 0.0502
+  }
+ },
+ "processes": [
+  {
+   "instance": "pmo:01",
+   "family": "pmo:01",
+   "domain": "kourani",
+   "seconds": 241.29999999999995,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 4,
+     "produced": 4,
+     "expected": 8
+    },
+    "control_flow": {
+     "p": 0.5714,
+     "r": 0.3077,
+     "f1": 0.4,
+     "right": 4,
+     "produced": 7,
+     "expected": 13
+    },
+    "gateway_role": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 3,
+     "produced": 3,
+     "expected": 6
+    },
+    "gateway_type": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 3,
+     "produced": 3,
+     "expected": 6
+    },
+    "decision": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 2,
+     "produced": 2,
+     "expected": 2
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 6,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 1.0,
+     "tnr": 1.0,
+     "f1": 1.0,
+     "balanced": 1.0,
+     "valid": 3,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3922,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 11,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.875,
+    "q_prag": 0.85
+   },
+   "knowledge": {
+    "evidence_coverage": 0.8947,
+    "provenance_literal": 0.8462,
+    "provenance_supported": 0.8462,
+    "unsupported": 0.1538,
+    "unknowns": 5,
+    "assumptions": 3,
+    "steps": 4,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:02",
+   "family": "pmo:02",
+   "domain": "kourani",
+   "seconds": 192.11000000000007,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 8,
+     "produced": 8,
+     "expected": 16
+    },
+    "control_flow": {
+     "p": 0.5455,
+     "r": 0.2609,
+     "f1": 0.3529,
+     "right": 6,
+     "produced": 11,
+     "expected": 23
+    },
+    "gateway_role": {
+     "p": 0.75,
+     "r": 0.3,
+     "f1": 0.4286,
+     "right": 3,
+     "produced": 4,
+     "expected": 10
+    },
+    "gateway_type": {
+     "p": 0.5,
+     "r": 0.2,
+     "f1": 0.2857,
+     "right": 2,
+     "produced": 4,
+     "expected": 10
+    },
+    "decision": {
+     "p": 0.5,
+     "r": 0.25,
+     "f1": 0.3333,
+     "right": 1,
+     "produced": 2,
+     "expected": 4
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 3
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0667,
+     "tnr": 1.0,
+     "f1": 0.125,
+     "balanced": 0.125,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3604,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 15,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.9583,
+    "q_prag": 0.7833
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9565,
+    "provenance_literal": 0.9744,
+    "provenance_supported": 0.9744,
+    "unsupported": 0.0256,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:04",
+   "family": "pmo:04",
+   "domain": "kourani",
+   "seconds": 169.73000000000002,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.7,
+     "f1": 0.8235,
+     "right": 7,
+     "produced": 7,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.75,
+     "r": 0.375,
+     "f1": 0.5,
+     "right": 6,
+     "produced": 8,
+     "expected": 16
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 8
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 8
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 1
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.1111,
+     "tnr": 1.0,
+     "f1": 0.2,
+     "balanced": 0.2,
+     "valid": 9,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.493,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 0,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 10,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 1.0,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9667,
+    "provenance_supported": 0.9667,
+    "unsupported": 0.0333,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:06",
+   "family": "pmo:06",
+   "domain": "kourani",
+   "seconds": 547.5,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 5,
+     "produced": 5,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.6667,
+     "r": 0.2857,
+     "f1": 0.4,
+     "right": 4,
+     "produced": 6,
+     "expected": 14
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 8
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 8
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 1
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.125,
+     "tnr": 1.0,
+     "f1": 0.2222,
+     "balanced": 0.2222,
+     "valid": 8,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.364,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 0,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 8,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 0.9583,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9615,
+    "provenance_supported": 0.9615,
+    "unsupported": 0.0385,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:07",
+   "family": "pmo:07",
+   "domain": "kourani",
+   "seconds": 590.9199999999998,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.3077,
+     "f1": 0.4706,
+     "right": 4,
+     "produced": 4,
+     "expected": 13
+    },
+    "control_flow": {
+     "p": 0.125,
+     "r": 0.0385,
+     "f1": 0.0588,
+     "right": 1,
+     "produced": 8,
+     "expected": 26
+    },
+    "gateway_role": {
+     "p": 0.25,
+     "r": 0.1,
+     "f1": 0.1429,
+     "right": 2,
+     "produced": 8,
+     "expected": 20
+    },
+    "gateway_type": {
+     "p": 0.25,
+     "r": 0.1,
+     "f1": 0.1429,
+     "right": 2,
+     "produced": 8,
+     "expected": 20
+    },
+    "decision": {
+     "p": 0.2,
+     "r": 0.1667,
+     "f1": 0.1818,
+     "right": 1,
+     "produced": 5,
+     "expected": 6
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 2
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0909,
+     "tnr": 0.9333,
+     "f1": 0.1538,
+     "balanced": 0.1657,
+     "valid": 22,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2467,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 8,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 16,
+    "subprocesses": 0,
+    "cfc": 10.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.75
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9375,
+    "provenance_literal": 0.96,
+    "provenance_supported": 0.96,
+    "unsupported": 0.04,
+    "unknowns": 0,
+    "assumptions": 4,
+    "steps": 4,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:08",
+   "family": "pmo:08",
+   "domain": "kourani",
+   "seconds": 158.97000000000003,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.4167,
+     "f1": 0.5882,
+     "right": 5,
+     "produced": 5,
+     "expected": 12
+    },
+    "control_flow": {
+     "p": 0.375,
+     "r": 0.1875,
+     "f1": 0.25,
+     "right": 3,
+     "produced": 8,
+     "expected": 16
+    },
+    "gateway_role": {
+     "p": 0.5,
+     "r": 0.25,
+     "f1": 0.3333,
+     "right": 1,
+     "produced": 2,
+     "expected": 4
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 4
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 1
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 6,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.5,
+     "tnr": 1.0,
+     "f1": 0.6667,
+     "balanced": 0.6667,
+     "valid": 2,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.264,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 10,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.8958,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9333,
+    "provenance_literal": 0.88,
+    "provenance_supported": 0.88,
+    "unsupported": 0.12,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:09",
+   "family": "pmo:09",
+   "domain": "kourani",
+   "seconds": 176.39,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.3846,
+     "f1": 0.5556,
+     "right": 5,
+     "produced": 5,
+     "expected": 13
+    },
+    "control_flow": {
+     "p": 0.2857,
+     "r": 0.0952,
+     "f1": 0.1429,
+     "right": 2,
+     "produced": 7,
+     "expected": 21
+    },
+    "gateway_role": {
+     "p": 1.0,
+     "r": 0.25,
+     "f1": 0.4,
+     "right": 2,
+     "produced": 2,
+     "expected": 8
+    },
+    "gateway_type": {
+     "p": 1.0,
+     "r": 0.25,
+     "f1": 0.4,
+     "right": 2,
+     "produced": 2,
+     "expected": 8
+    },
+    "decision": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 1,
+     "produced": 1,
+     "expected": 2
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 0.4,
+     "f1": 0.5714,
+     "right": 2,
+     "produced": 2,
+     "expected": 5
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 1.0,
+     "tnr": 1.0,
+     "f1": 1.0,
+     "balanced": 1.0,
+     "valid": 6,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2688,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 1,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 10,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.9375,
+    "q_prag": 0.9
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:10",
+   "family": "pmo:10",
+   "domain": "kourani",
+   "seconds": 123.87,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.7778,
+     "f1": 0.875,
+     "right": 7,
+     "produced": 7,
+     "expected": 9
+    },
+    "control_flow": {
+     "p": 0.6,
+     "r": 0.4,
+     "f1": 0.48,
+     "right": 6,
+     "produced": 10,
+     "expected": 15
+    },
+    "gateway_role": {
+     "p": 1.0,
+     "r": 0.25,
+     "f1": 0.4,
+     "right": 3,
+     "produced": 3,
+     "expected": 12
+    },
+    "gateway_type": {
+     "p": 1.0,
+     "r": 0.25,
+     "f1": 0.4,
+     "right": 3,
+     "produced": 3,
+     "expected": 12
+    },
+    "decision": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 2,
+     "produced": 2,
+     "expected": 4
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 1,
+     "produced": 1,
+     "expected": 1
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0435,
+     "tnr": 0.9667,
+     "f1": 0.08,
+     "balanced": 0.0832,
+     "valid": 23,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.528,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 8,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 13,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.875,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9697,
+    "provenance_supported": 0.9697,
+    "unsupported": 0.0303,
+    "unknowns": 6,
+    "assumptions": 4,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:11",
+   "family": "pmo:11",
+   "domain": "kourani",
+   "seconds": 468.51,
+   "counts": {
+    "activity": {
+     "p": 0.75,
+     "r": 0.5,
+     "f1": 0.6,
+     "right": 6,
+     "produced": 8,
+     "expected": 12
+    },
+    "control_flow": {
+     "p": 0.25,
+     "r": 0.1,
+     "f1": 0.1429,
+     "right": 3,
+     "produced": 12,
+     "expected": 30
+    },
+    "gateway_role": {
+     "p": 0.25,
+     "r": 0.0833,
+     "f1": 0.125,
+     "right": 1,
+     "produced": 4,
+     "expected": 12
+    },
+    "gateway_type": {
+     "p": 0.25,
+     "r": 0.0833,
+     "f1": 0.125,
+     "right": 1,
+     "produced": 4,
+     "expected": 12
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 3
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 9,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2621,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 1,
+    "duplicated_activities": 0,
+    "nodes": 17,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.8984,
+    "q_prag": 0.8167
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9565,
+    "provenance_literal": 0.9737,
+    "provenance_supported": 0.9737,
+    "unsupported": 0.0263,
+    "unknowns": 4,
+    "assumptions": 5,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:12",
+   "family": "pmo:12",
+   "domain": "kourani",
+   "seconds": 134.59000000000003,
+   "counts": {
+    "activity": {
+     "p": 0.8333,
+     "r": 0.5,
+     "f1": 0.625,
+     "right": 5,
+     "produced": 6,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.25,
+     "r": 0.2143,
+     "f1": 0.2308,
+     "right": 3,
+     "produced": 12,
+     "expected": 14
+    },
+    "gateway_role": {
+     "p": 0.3333,
+     "r": 0.2,
+     "f1": 0.25,
+     "right": 2,
+     "produced": 6,
+     "expected": 10
+    },
+    "gateway_type": {
+     "p": 0.3333,
+     "r": 0.2,
+     "f1": 0.25,
+     "right": 2,
+     "produced": 6,
+     "expected": 10
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.5,
+     "r": 0.5,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 2,
+     "expected": 2
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 17,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.4002,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 10,
+    "gateways": 6,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 15,
+    "subprocesses": 0,
+    "cfc": 5.0,
+    "q_syn": 0.9167,
+    "q_prag": 0.7833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9394,
+    "provenance_supported": 0.9394,
+    "unsupported": 0.0303,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 6,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:13",
+   "family": "pmo:13",
+   "domain": "kourani",
+   "seconds": 392.82000000000005,
+   "counts": {
+    "activity": {
+     "p": 0.8333,
+     "r": 0.5556,
+     "f1": 0.6667,
+     "right": 5,
+     "produced": 6,
+     "expected": 9
+    },
+    "control_flow": {
+     "p": 0.1818,
+     "r": 0.1667,
+     "f1": 0.1739,
+     "right": 2,
+     "produced": 11,
+     "expected": 12
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 6,
+     "expected": 4
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 6,
+     "expected": 4
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 2
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 4,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 0.9667,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 2,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3427,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 2,
+    "gateways": 5,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 1,
+    "nodes": 15,
+    "subprocesses": 0,
+    "cfc": 7.0,
+    "q_syn": 0.8854,
+    "q_prag": 0.8333
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.963,
+    "provenance_supported": 0.963,
+    "unsupported": 0.037,
+    "unknowns": 5,
+    "assumptions": 4,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:15",
+   "family": "pmo:15",
+   "domain": "kourani",
+   "seconds": 383.70000000000005,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.6,
+     "f1": 0.75,
+     "right": 6,
+     "produced": 6,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.6,
+     "r": 0.4286,
+     "f1": 0.5,
+     "right": 6,
+     "produced": 10,
+     "expected": 14
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 4
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 4
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 1
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 12,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 1.0,
+     "tnr": 0.9667,
+     "f1": 0.8,
+     "balanced": 0.9831,
+     "valid": 2,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3473,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 12,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.9062,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9259,
+    "provenance_supported": 0.9259,
+    "unsupported": 0.0741,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 6,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:17",
+   "family": "pmo:17",
+   "domain": "kourani",
+   "seconds": 320.33000000000004,
+   "counts": {
+    "activity": {
+     "p": 0.9524,
+     "r": 0.8,
+     "f1": 0.8696,
+     "right": 20,
+     "produced": 21,
+     "expected": 25
+    },
+    "control_flow": {
+     "p": 0.3333,
+     "r": 0.5143,
+     "f1": 0.4045,
+     "right": 18,
+     "produced": 54,
+     "expected": 35
+    },
+    "gateway_role": {
+     "p": 0.45,
+     "r": 0.5625,
+     "f1": 0.5,
+     "right": 9,
+     "produced": 20,
+     "expected": 16
+    },
+    "gateway_type": {
+     "p": 0.45,
+     "r": 0.5625,
+     "f1": 0.5,
+     "right": 9,
+     "produced": 20,
+     "expected": 16
+    },
+    "decision": {
+     "p": 0.4167,
+     "r": 0.8333,
+     "f1": 0.5556,
+     "right": 5,
+     "produced": 12,
+     "expected": 6
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3741,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 1,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 2,
+    "gateways": 19,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 57,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.957,
+    "provenance_supported": 0.957,
+    "unsupported": 0.043,
+    "unknowns": 6,
+    "assumptions": 6,
+    "steps": 21,
+    "steps_lost": 0,
+    "told_edges": 8,
+    "told_edges_kept": 8,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:18",
+   "family": "pmo:18",
+   "domain": "kourani",
+   "seconds": 380.8499999999999,
+   "counts": {
+    "activity": {
+     "p": 0.9545,
+     "r": 0.8077,
+     "f1": 0.875,
+     "right": 21,
+     "produced": 22,
+     "expected": 26
+    },
+    "control_flow": {
+     "p": 0.3714,
+     "r": 0.5778,
+     "f1": 0.4522,
+     "right": 26,
+     "produced": 70,
+     "expected": 45
+    },
+    "gateway_role": {
+     "p": 0.5217,
+     "r": 0.5455,
+     "f1": 0.5333,
+     "right": 12,
+     "produced": 23,
+     "expected": 22
+    },
+    "gateway_type": {
+     "p": 0.4348,
+     "r": 0.4545,
+     "f1": 0.4444,
+     "right": 10,
+     "produced": 23,
+     "expected": 22
+    },
+    "decision": {
+     "p": 0.3846,
+     "r": 0.625,
+     "f1": 0.4762,
+     "right": 5,
+     "produced": 13,
+     "expected": 8
+    },
+    "loop": {
+     "p": 0.2727,
+     "r": 0.8571,
+     "f1": 0.4138,
+     "right": 6,
+     "produced": 22,
+     "expected": 7
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0667,
+     "tnr": 0.9667,
+     "f1": 0.1212,
+     "balanced": 0.1247,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.4,
+     "tnr": 0.9333,
+     "f1": 0.5455,
+     "balanced": 0.56,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3684,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 9,
+    "gateways": 23,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 61,
+    "subprocesses": 3,
+    "cfc": 4.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.85
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9508,
+    "provenance_literal": 0.9479,
+    "provenance_supported": 0.9479,
+    "unsupported": 0.0521,
+    "unknowns": 5,
+    "assumptions": 7,
+    "steps": 22,
+    "steps_lost": 0,
+    "told_edges": 11,
+    "told_edges_kept": 11,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:20",
+   "family": "pmo:20",
+   "domain": "kourani",
+   "seconds": 177.82000000000005,
+   "counts": {
+    "activity": {
+     "p": 0.8889,
+     "r": 0.6154,
+     "f1": 0.7273,
+     "right": 8,
+     "produced": 9,
+     "expected": 13
+    },
+    "control_flow": {
+     "p": 0.3333,
+     "r": 0.3158,
+     "f1": 0.3243,
+     "right": 6,
+     "produced": 18,
+     "expected": 19
+    },
+    "gateway_role": {
+     "p": 0.1765,
+     "r": 0.4286,
+     "f1": 0.25,
+     "right": 3,
+     "produced": 17,
+     "expected": 7
+    },
+    "gateway_type": {
+     "p": 0.1176,
+     "r": 0.2857,
+     "f1": 0.1667,
+     "right": 2,
+     "produced": 17,
+     "expected": 7
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 9,
+     "expected": 2
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 5,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0333,
+     "tnr": 1.0,
+     "f1": 0.0645,
+     "balanced": 0.0645,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.4142,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 17,
+    "gateways": 17,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 28,
+    "subprocesses": 0,
+    "cfc": 21.0,
+    "q_syn": 0.9574,
+    "q_prag": 0.5833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 0,
+    "assumptions": 5,
+    "steps": 9,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:21",
+   "family": "pmo:21",
+   "domain": "camunda",
+   "seconds": 167.77000000000004,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.8571,
+     "f1": 0.9231,
+     "right": 6,
+     "produced": 6,
+     "expected": 7
+    },
+    "control_flow": {
+     "p": 0.7273,
+     "r": 0.7273,
+     "f1": 0.7273,
+     "right": 8,
+     "produced": 11,
+     "expected": 11
+    },
+    "gateway_role": {
+     "p": 0.8,
+     "r": 0.6667,
+     "f1": 0.7273,
+     "right": 4,
+     "produced": 5,
+     "expected": 6
+    },
+    "gateway_type": {
+     "p": 0.6,
+     "r": 0.5,
+     "f1": 0.5455,
+     "right": 3,
+     "produced": 5,
+     "expected": 6
+    },
+    "decision": {
+     "p": 0.6667,
+     "r": 1.0,
+     "f1": 0.8,
+     "right": 2,
+     "produced": 3,
+     "expected": 2
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    },
+    "lane": {
+     "p": 1.0,
+     "r": 0.8571,
+     "f1": 0.9231,
+     "right": 6,
+     "produced": 6,
+     "expected": 7
+    },
+    "participant": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 1
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.4,
+     "tnr": 0.9667,
+     "f1": 0.5581,
+     "balanced": 0.5659,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.6667,
+     "tnr": 0.9667,
+     "f1": 0.7843,
+     "balanced": 0.7891,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3088,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 2,
+    "gateways": 5,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 13,
+    "subprocesses": 0,
+    "cfc": 7.0,
+    "q_syn": 0.9427,
+    "q_prag": 0.7667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9737,
+    "provenance_supported": 0.9737,
+    "unsupported": 0.0263,
+    "unknowns": 4,
+    "assumptions": 3,
+    "steps": 6,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:22",
+   "family": "pmo:22",
+   "domain": "camunda",
+   "seconds": 195.12,
+   "counts": {
+    "activity": {
+     "p": 0.7143,
+     "r": 0.5556,
+     "f1": 0.625,
+     "right": 5,
+     "produced": 7,
+     "expected": 9
+    },
+    "control_flow": {
+     "p": 0.3846,
+     "r": 0.3571,
+     "f1": 0.3704,
+     "right": 5,
+     "produced": 13,
+     "expected": 14
+    },
+    "gateway_role": {
+     "p": 0.1429,
+     "r": 0.3333,
+     "f1": 0.2,
+     "right": 1,
+     "produced": 7,
+     "expected": 3
+    },
+    "gateway_type": {
+     "p": 0.1429,
+     "r": 0.3333,
+     "f1": 0.2,
+     "right": 1,
+     "produced": 7,
+     "expected": 3
+    },
+    "decision": {
+     "p": 0.3333,
+     "r": 0.3333,
+     "f1": 0.3333,
+     "right": 1,
+     "produced": 3,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 0
+    },
+    "participant": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 1
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 5,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 1.0,
+     "tnr": 0.9667,
+     "f1": 0.9091,
+     "balanced": 0.9831,
+     "valid": 5,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.1842,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 7,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 21,
+    "subprocesses": 0,
+    "cfc": 8.0,
+    "q_syn": 0.875,
+    "q_prag": 0.7167
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9545,
+    "provenance_supported": 0.9545,
+    "unsupported": 0.0455,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:24",
+   "family": "pmo:24",
+   "domain": "camunda",
+   "seconds": 240.53000000000003,
+   "counts": {
+    "activity": {
+     "p": 0.6667,
+     "r": 0.4444,
+     "f1": 0.5333,
+     "right": 8,
+     "produced": 12,
+     "expected": 18
+    },
+    "control_flow": {
+     "p": 0.0526,
+     "r": 0.0455,
+     "f1": 0.0488,
+     "right": 1,
+     "produced": 19,
+     "expected": 22
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 10,
+     "expected": 2
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 10,
+     "expected": 2
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 5,
+     "expected": 1
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 1,
+     "produced": 1,
+     "expected": 1
+    },
+    "participant": {
+     "p": 0.5,
+     "r": 0.3333,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 2,
+     "expected": 3
+    },
+    "message_flow": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 4
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2062,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 10,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 29,
+    "subprocesses": 0,
+    "cfc": 10.0,
+    "q_syn": 0.8938,
+    "q_prag": 0.7
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9828,
+    "provenance_supported": 0.9828,
+    "unsupported": 0.0172,
+    "unknowns": 3,
+    "assumptions": 6,
+    "steps": 12,
+    "steps_lost": 0,
+    "told_edges": 6,
+    "told_edges_kept": 6,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:26",
+   "family": "pmo:26",
+   "domain": "mangler",
+   "seconds": 481.03,
+   "counts": {
+    "activity": {
+     "p": 0.6,
+     "r": 0.25,
+     "f1": 0.3529,
+     "right": 3,
+     "produced": 5,
+     "expected": 12
+    },
+    "control_flow": {
+     "p": 0.3333,
+     "r": 0.1111,
+     "f1": 0.1667,
+     "right": 2,
+     "produced": 6,
+     "expected": 18
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 8
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 8
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 7
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.1667,
+     "tnr": 1.0,
+     "f1": 0.2857,
+     "balanced": 0.2857,
+     "valid": 6,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.1775,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 1,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 9,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 0.8333,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 7,
+    "assumptions": 5,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:27",
+   "family": "pmo:27",
+   "domain": "mangler",
+   "seconds": 520.4399999999999,
+   "counts": {
+    "activity": {
+     "p": 0.125,
+     "r": 0.0909,
+     "f1": 0.1053,
+     "right": 1,
+     "produced": 8,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.0625,
+     "r": 0.0455,
+     "f1": 0.0526,
+     "right": 1,
+     "produced": 16,
+     "expected": 22
+    },
+    "gateway_role": {
+     "p": 0.1429,
+     "r": 0.05,
+     "f1": 0.0741,
+     "right": 1,
+     "produced": 7,
+     "expected": 20
+    },
+    "gateway_type": {
+     "p": 0.1429,
+     "r": 0.05,
+     "f1": 0.0741,
+     "right": 1,
+     "produced": 7,
+     "expected": 20
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 5,
+     "expected": 9
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 2
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 0.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 0,
+     "invalid": 0,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.139,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 7,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 7,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 20,
+    "subprocesses": 0,
+    "cfc": 13.0,
+    "q_syn": 0.8354,
+    "q_prag": 0.6667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9565,
+    "provenance_supported": 0.9565,
+    "unsupported": 0.0435,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:28",
+   "family": "pmo:28",
+   "domain": "mangler",
+   "seconds": 557.2700000000001,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.3333,
+     "f1": 0.5,
+     "right": 5,
+     "produced": 5,
+     "expected": 15
+    },
+    "control_flow": {
+     "p": 0.25,
+     "r": 0.1304,
+     "f1": 0.1714,
+     "right": 3,
+     "produced": 12,
+     "expected": 23
+    },
+    "gateway_role": {
+     "p": 0.2222,
+     "r": 0.1667,
+     "f1": 0.1905,
+     "right": 2,
+     "produced": 9,
+     "expected": 12
+    },
+    "gateway_type": {
+     "p": 0.2222,
+     "r": 0.1667,
+     "f1": 0.1905,
+     "right": 2,
+     "produced": 9,
+     "expected": 12
+    },
+    "decision": {
+     "p": 0.25,
+     "r": 0.3333,
+     "f1": 0.2857,
+     "right": 1,
+     "produced": 4,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 2
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 1.0,
+     "tnr": 0.7333,
+     "f1": 0.3333,
+     "balanced": 0.8462,
+     "valid": 2,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2061,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 5,
+    "gateways": 9,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 22,
+    "subprocesses": 0,
+    "cfc": 9.0,
+    "q_syn": 0.8781,
+    "q_prag": 0.6833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.875,
+    "provenance_supported": 0.875,
+    "unsupported": 0.075,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:29",
+   "family": "pmo:29",
+   "domain": "mangler",
+   "seconds": 545.93,
+   "counts": {
+    "activity": {
+     "p": 0.5556,
+     "r": 0.2381,
+     "f1": 0.3333,
+     "right": 5,
+     "produced": 9,
+     "expected": 21
+    },
+    "control_flow": {
+     "p": 0.2308,
+     "r": 0.0448,
+     "f1": 0.075,
+     "right": 3,
+     "produced": 13,
+     "expected": 67
+    },
+    "gateway_role": {
+     "p": 0.1667,
+     "r": 0.0714,
+     "f1": 0.1,
+     "right": 1,
+     "produced": 6,
+     "expected": 14
+    },
+    "gateway_type": {
+     "p": 0.1667,
+     "r": 0.0714,
+     "f1": 0.1,
+     "right": 1,
+     "produced": 6,
+     "expected": 14
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 6
+    },
+    "loop": {
+     "p": 0.5,
+     "r": 0.1053,
+     "f1": 0.1739,
+     "right": 2,
+     "produced": 4,
+     "expected": 19
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.1343,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 4,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 6,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 22,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.8631,
+    "q_prag": 0.7833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9455,
+    "provenance_supported": 0.9455,
+    "unsupported": 0.0545,
+    "unknowns": 6,
+    "assumptions": 6,
+    "steps": 9,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:30",
+   "family": "pmo:30",
+   "domain": "mangler",
+   "seconds": 287.10999999999996,
+   "counts": {
+    "activity": {
+     "p": 0.625,
+     "r": 0.5556,
+     "f1": 0.5882,
+     "right": 5,
+     "produced": 8,
+     "expected": 9
+    },
+    "control_flow": {
+     "p": 0.1333,
+     "r": 0.1538,
+     "f1": 0.1429,
+     "right": 2,
+     "produced": 15,
+     "expected": 13
+    },
+    "gateway_role": {
+     "p": 0.1111,
+     "r": 0.125,
+     "f1": 0.1176,
+     "right": 1,
+     "produced": 9,
+     "expected": 8
+    },
+    "gateway_type": {
+     "p": 0.1111,
+     "r": 0.125,
+     "f1": 0.1176,
+     "right": 1,
+     "produced": 9,
+     "expected": 8
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 5,
+     "expected": 4
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 2
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0625,
+     "tnr": 1.0,
+     "f1": 0.1176,
+     "balanced": 0.1176,
+     "valid": 16,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2115,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 6,
+    "gateways": 9,
+    "gateways_1_1": 0,
+    "gateways_redundant": 2,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 23,
+    "subprocesses": 0,
+    "cfc": 11.0,
+    "q_syn": 0.8833,
+    "q_prag": 0.7
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9024,
+    "provenance_supported": 0.9024,
+    "unsupported": 0.0976,
+    "unknowns": 4,
+    "assumptions": 5,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:31",
+   "family": "pmo:31",
+   "domain": "mangler",
+   "seconds": 593.6700000000001,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.4667,
+     "f1": 0.6364,
+     "right": 7,
+     "produced": 7,
+     "expected": 15
+    },
+    "control_flow": {
+     "p": 0.2353,
+     "r": 0.1667,
+     "f1": 0.1951,
+     "right": 4,
+     "produced": 17,
+     "expected": 24
+    },
+    "gateway_role": {
+     "p": 0.375,
+     "r": 0.2,
+     "f1": 0.2609,
+     "right": 3,
+     "produced": 8,
+     "expected": 15
+    },
+    "gateway_type": {
+     "p": 0.375,
+     "r": 0.2,
+     "f1": 0.2609,
+     "right": 3,
+     "produced": 8,
+     "expected": 15
+    },
+    "decision": {
+     "p": 0.25,
+     "r": 0.25,
+     "f1": 0.25,
+     "right": 1,
+     "produced": 4,
+     "expected": 4
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 1,
+     "produced": 1,
+     "expected": 1
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.7333,
+     "tnr": 0.8,
+     "f1": 0.7586,
+     "balanced": 0.7652,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2027,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 6,
+    "gateways": 8,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 23,
+    "subprocesses": 0,
+    "cfc": 10.0,
+    "q_syn": 0.8562,
+    "q_prag": 0.65
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9375,
+    "provenance_supported": 0.9375,
+    "unsupported": 0.0625,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:32",
+   "family": "pmo:32",
+   "domain": "mangler",
+   "seconds": 412.4200000000001,
+   "counts": {
+    "activity": {
+     "p": 0.8,
+     "r": 0.2667,
+     "f1": 0.4,
+     "right": 4,
+     "produced": 5,
+     "expected": 15
+    },
+    "control_flow": {
+     "p": 0.3333,
+     "r": 0.1034,
+     "f1": 0.1579,
+     "right": 3,
+     "produced": 9,
+     "expected": 29
+    },
+    "gateway_role": {
+     "p": 0.25,
+     "r": 0.0714,
+     "f1": 0.1111,
+     "right": 1,
+     "produced": 4,
+     "expected": 14
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 14
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 5
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 0.1429,
+     "f1": 0.25,
+     "right": 1,
+     "produced": 1,
+     "expected": 7
+    },
+    "lane": {
+     "p": 0.4,
+     "r": 0.1333,
+     "f1": 0.2,
+     "right": 2,
+     "produced": 5,
+     "expected": 15
+    },
+    "participant": {
+     "p": 0.3333,
+     "r": 1.0,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 3,
+     "expected": 1
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 0.9333,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 19,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.1635,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": null,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 1,
+    "duplicated_activities": 0,
+    "nodes": 15,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.8208,
+    "q_prag": 0.7667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9706,
+    "provenance_supported": 0.9706,
+    "unsupported": 0.0294,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:34",
+   "family": "pmo:34",
+   "domain": "mangler",
+   "seconds": 334.6,
+   "counts": {
+    "activity": {
+     "p": 0.875,
+     "r": 0.6364,
+     "f1": 0.7368,
+     "right": 7,
+     "produced": 8,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.5333,
+     "r": 0.3478,
+     "f1": 0.4211,
+     "right": 8,
+     "produced": 15,
+     "expected": 23
+    },
+    "gateway_role": {
+     "p": 0.2222,
+     "r": 0.2,
+     "f1": 0.2105,
+     "right": 2,
+     "produced": 9,
+     "expected": 10
+    },
+    "gateway_type": {
+     "p": 0.2222,
+     "r": 0.2,
+     "f1": 0.2105,
+     "right": 2,
+     "produced": 9,
+     "expected": 10
+    },
+    "decision": {
+     "p": 0.2,
+     "r": 0.25,
+     "f1": 0.2222,
+     "right": 1,
+     "produced": 5,
+     "expected": 4
+    },
+    "loop": {
+     "p": 0.75,
+     "r": 0.3,
+     "f1": 0.4286,
+     "right": 3,
+     "produced": 4,
+     "expected": 10
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0333,
+     "tnr": 1.0,
+     "f1": 0.0645,
+     "balanced": 0.0645,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3136,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 9,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 21,
+    "subprocesses": 0,
+    "cfc": 10.0,
+    "q_syn": 0.8812,
+    "q_prag": 0.7333
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.973,
+    "provenance_supported": 0.973,
+    "unsupported": 0.027,
+    "unknowns": 3,
+    "assumptions": 3,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:35",
+   "family": "pmo:35",
+   "domain": "mangler",
+   "seconds": 138.91,
+   "counts": {
+    "activity": {
+     "p": 0.5714,
+     "r": 0.3333,
+     "f1": 0.4211,
+     "right": 4,
+     "produced": 7,
+     "expected": 12
+    },
+    "control_flow": {
+     "p": 0.1818,
+     "r": 0.125,
+     "f1": 0.1481,
+     "right": 2,
+     "produced": 11,
+     "expected": 16
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 4
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 4
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 2
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 1
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 19,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 1.0,
+     "tnr": 0.9333,
+     "f1": 0.6667,
+     "balanced": 0.9655,
+     "valid": 2,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.288,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 17,
+    "subprocesses": 0,
+    "cfc": 3.0,
+    "q_syn": 0.8958,
+    "q_prag": 0.85
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9118,
+    "provenance_supported": 0.9118,
+    "unsupported": 0.0882,
+    "unknowns": 7,
+    "assumptions": 5,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:37",
+   "family": "pmo:37",
+   "domain": "mangler",
+   "seconds": 156.08000000000004,
+   "counts": {
+    "activity": {
+     "p": 0.75,
+     "r": 0.6,
+     "f1": 0.6667,
+     "right": 6,
+     "produced": 8,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.2667,
+     "r": 0.1667,
+     "f1": 0.2051,
+     "right": 4,
+     "produced": 15,
+     "expected": 24
+    },
+    "gateway_role": {
+     "p": 0.75,
+     "r": 0.2727,
+     "f1": 0.4,
+     "right": 3,
+     "produced": 4,
+     "expected": 11
+    },
+    "gateway_type": {
+     "p": 0.5,
+     "r": 0.1818,
+     "f1": 0.2667,
+     "right": 2,
+     "produced": 4,
+     "expected": 11
+    },
+    "decision": {
+     "p": 0.5,
+     "r": 0.2,
+     "f1": 0.2857,
+     "right": 1,
+     "produced": 2,
+     "expected": 5
+    },
+    "loop": {
+     "p": 0.75,
+     "r": 0.4286,
+     "f1": 0.5455,
+     "right": 3,
+     "produced": 4,
+     "expected": 7
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0667,
+     "tnr": 1.0,
+     "f1": 0.125,
+     "balanced": 0.125,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2251,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 19,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.8958,
+    "q_prag": 0.7833
+   },
+   "knowledge": {
+    "evidence_coverage": 0.95,
+    "provenance_literal": 0.8611,
+    "provenance_supported": 0.8611,
+    "unsupported": 0.1389,
+    "unknowns": 5,
+    "assumptions": 3,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 5,
+    "told_edges_kept": 5,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:38",
+   "family": "pmo:38",
+   "domain": "mangler",
+   "seconds": 163.04000000000002,
+   "counts": {
+    "activity": {
+     "p": 0.5,
+     "r": 0.4545,
+     "f1": 0.4762,
+     "right": 5,
+     "produced": 10,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.125,
+     "r": 0.125,
+     "f1": 0.125,
+     "right": 2,
+     "produced": 16,
+     "expected": 16
+    },
+    "gateway_role": {
+     "p": 0.2857,
+     "r": 0.25,
+     "f1": 0.2667,
+     "right": 2,
+     "produced": 7,
+     "expected": 8
+    },
+    "gateway_type": {
+     "p": 0.2857,
+     "r": 0.25,
+     "f1": 0.2667,
+     "right": 2,
+     "produced": 7,
+     "expected": 8
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.5,
+     "r": 0.3333,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 2,
+     "expected": 3
+    },
+    "lane": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 0
+    },
+    "participant": {
+     "p": 0.5,
+     "r": 0.6667,
+     "f1": 0.5714,
+     "right": 2,
+     "produced": 4,
+     "expected": 3
+    },
+    "message_flow": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 4
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 26,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 8,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2136,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 5,
+    "gateways": 7,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 22,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.8698,
+    "q_prag": 0.6833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9535,
+    "provenance_supported": 0.9535,
+    "unsupported": 0.0465,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 10,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:39",
+   "family": "pmo:39",
+   "domain": "mangler",
+   "seconds": 1178.0600000000002,
+   "counts": {
+    "activity": {
+     "p": 0.5556,
+     "r": 0.3333,
+     "f1": 0.4167,
+     "right": 5,
+     "produced": 9,
+     "expected": 15
+    },
+    "control_flow": {
+     "p": 0.0769,
+     "r": 0.0333,
+     "f1": 0.0465,
+     "right": 1,
+     "produced": 13,
+     "expected": 30
+    },
+    "gateway_role": {
+     "p": 0.25,
+     "r": 0.0556,
+     "f1": 0.0909,
+     "right": 1,
+     "produced": 4,
+     "expected": 18
+    },
+    "gateway_type": {
+     "p": 0.25,
+     "r": 0.0556,
+     "f1": 0.0909,
+     "right": 1,
+     "produced": 4,
+     "expected": 18
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 8
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 1
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 4,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.1875,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 16,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.8906,
+    "q_prag": 0.8167
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.973,
+    "provenance_supported": 0.973,
+    "unsupported": 0.027,
+    "unknowns": 4,
+    "assumptions": 7,
+    "steps": 9,
+    "steps_lost": 0,
+    "told_edges": 5,
+    "told_edges_kept": 5,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:40",
+   "family": "pmo:40",
+   "domain": "mangler",
+   "seconds": 148.25,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.3,
+     "f1": 0.4615,
+     "right": 3,
+     "produced": 3,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.6667,
+     "r": 0.1333,
+     "f1": 0.2222,
+     "right": 2,
+     "produced": 3,
+     "expected": 15
+    },
+    "gateway_role": {
+     "p": 1.0,
+     "r": 0.25,
+     "f1": 0.4,
+     "right": 2,
+     "produced": 2,
+     "expected": 8
+    },
+    "gateway_type": {
+     "p": 0.5,
+     "r": 0.125,
+     "f1": 0.2,
+     "right": 1,
+     "produced": 2,
+     "expected": 8
+    },
+    "decision": {
+     "p": 1.0,
+     "r": 0.3333,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 1,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 1
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 0.9667,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 0.9615,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 2,
+     "invalid": 26,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2381,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 6,
+    "dead_ends": 6,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 9,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.8958,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9583,
+    "provenance_supported": 0.9583,
+    "unsupported": 0.0417,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 4,
+    "steps_lost": 1,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:42",
+   "family": "pmo:42",
+   "domain": "mangler",
+   "seconds": 162.32000000000002,
+   "counts": {
+    "activity": {
+     "p": 0.75,
+     "r": 0.75,
+     "f1": 0.75,
+     "right": 6,
+     "produced": 8,
+     "expected": 8
+    },
+    "control_flow": {
+     "p": 0.4167,
+     "r": 0.4167,
+     "f1": 0.4167,
+     "right": 5,
+     "produced": 12,
+     "expected": 12
+    },
+    "gateway_role": {
+     "p": 0.25,
+     "r": 0.2,
+     "f1": 0.2222,
+     "right": 1,
+     "produced": 4,
+     "expected": 5
+    },
+    "gateway_type": {
+     "p": 0.25,
+     "r": 0.2,
+     "f1": 0.2222,
+     "right": 1,
+     "produced": 4,
+     "expected": 5
+    },
+    "decision": {
+     "p": 0.5,
+     "r": 0.5,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 2,
+     "expected": 2
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 2
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 0.9333,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 17,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3312,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 15,
+    "subprocesses": 0,
+    "cfc": 5.0,
+    "q_syn": 0.8958,
+    "q_prag": 0.8
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9677,
+    "provenance_supported": 0.9677,
+    "unsupported": 0.0323,
+    "unknowns": 5,
+    "assumptions": 4,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:44",
+   "family": "pmo:44",
+   "domain": "mangler",
+   "seconds": 110.36,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.3333,
+     "f1": 0.5,
+     "right": 5,
+     "produced": 5,
+     "expected": 15
+    },
+    "control_flow": {
+     "p": 0.375,
+     "r": 0.1364,
+     "f1": 0.2,
+     "right": 3,
+     "produced": 8,
+     "expected": 22
+    },
+    "gateway_role": {
+     "p": 0.25,
+     "r": 0.1,
+     "f1": 0.1429,
+     "right": 1,
+     "produced": 4,
+     "expected": 10
+    },
+    "gateway_type": {
+     "p": 0.25,
+     "r": 0.1,
+     "f1": 0.1429,
+     "right": 1,
+     "produced": 4,
+     "expected": 10
+    },
+    "decision": {
+     "p": 0.5,
+     "r": 0.3333,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 2,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 2
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.3333,
+     "tnr": 1.0,
+     "f1": 0.5,
+     "balanced": 0.5,
+     "valid": 3,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2466,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 11,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.9563,
+    "q_prag": 0.8333
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 5,
+    "assumptions": 6,
+    "steps": 6,
+    "steps_lost": 1,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:45",
+   "family": "pmo:45",
+   "domain": "mangler",
+   "seconds": 470.78999999999996,
+   "counts": {
+    "activity": {
+     "p": 0.7143,
+     "r": 0.3846,
+     "f1": 0.5,
+     "right": 5,
+     "produced": 7,
+     "expected": 13
+    },
+    "control_flow": {
+     "p": 0.1667,
+     "r": 0.1053,
+     "f1": 0.129,
+     "right": 2,
+     "produced": 12,
+     "expected": 19
+    },
+    "gateway_role": {
+     "p": 0.5556,
+     "r": 0.5,
+     "f1": 0.5263,
+     "right": 5,
+     "produced": 9,
+     "expected": 10
+    },
+    "gateway_type": {
+     "p": 0.4444,
+     "r": 0.4,
+     "f1": 0.4211,
+     "right": 4,
+     "produced": 9,
+     "expected": 10
+    },
+    "decision": {
+     "p": 0.4,
+     "r": 0.6667,
+     "f1": 0.5,
+     "right": 2,
+     "produced": 5,
+     "expected": 3
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 0.25,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 1,
+     "expected": 4
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 1.0,
+     "tnr": 0.9,
+     "f1": 0.9091,
+     "balanced": 0.9474,
+     "valid": 15,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2116,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 3,
+    "gateways": 9,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 22,
+    "subprocesses": 0,
+    "cfc": 11.0,
+    "q_syn": 0.875,
+    "q_prag": 0.65
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9545,
+    "provenance_supported": 0.9545,
+    "unsupported": 0.0455,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:46",
+   "family": "pmo:46",
+   "domain": "mangler",
+   "seconds": 289.13,
+   "counts": {
+    "activity": {
+     "p": 0.9091,
+     "r": 0.9091,
+     "f1": 0.9091,
+     "right": 10,
+     "produced": 11,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.4706,
+     "r": 0.5,
+     "f1": 0.4848,
+     "right": 8,
+     "produced": 17,
+     "expected": 16
+    },
+    "gateway_role": {
+     "p": 0.625,
+     "r": 0.7143,
+     "f1": 0.6667,
+     "right": 5,
+     "produced": 8,
+     "expected": 7
+    },
+    "gateway_type": {
+     "p": 0.625,
+     "r": 0.7143,
+     "f1": 0.6667,
+     "right": 5,
+     "produced": 8,
+     "expected": 7
+    },
+    "decision": {
+     "p": 0.6667,
+     "r": 0.6667,
+     "f1": 0.6667,
+     "right": 2,
+     "produced": 3,
+     "expected": 3
+    },
+    "loop": {
+     "p": 0.8333,
+     "r": 0.7143,
+     "f1": 0.7692,
+     "right": 5,
+     "produced": 6,
+     "expected": 7
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3916,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 2,
+    "gateways": 8,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 24,
+    "subprocesses": 0,
+    "cfc": 7.0,
+    "q_syn": 0.8646,
+    "q_prag": 0.6833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9808,
+    "provenance_supported": 0.9808,
+    "unsupported": 0.0192,
+    "unknowns": 4,
+    "assumptions": 5,
+    "steps": 11,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:48",
+   "family": "pmo:48",
+   "domain": "mangler",
+   "seconds": 204.74999999999997,
+   "counts": {
+    "activity": {
+     "p": 0.75,
+     "r": 0.5455,
+     "f1": 0.6316,
+     "right": 6,
+     "produced": 8,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.5,
+     "r": 0.2857,
+     "f1": 0.3636,
+     "right": 6,
+     "produced": 12,
+     "expected": 21
+    },
+    "gateway_role": {
+     "p": 0.5,
+     "r": 0.25,
+     "f1": 0.3333,
+     "right": 2,
+     "produced": 4,
+     "expected": 8
+    },
+    "gateway_type": {
+     "p": 0.5,
+     "r": 0.25,
+     "f1": 0.3333,
+     "right": 2,
+     "produced": 4,
+     "expected": 8
+    },
+    "decision": {
+     "p": 0.5,
+     "r": 0.5,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 2,
+     "expected": 2
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 0.6667,
+     "f1": 0.8,
+     "right": 2,
+     "produced": 2,
+     "expected": 3
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 14,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2913,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 15,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.8906,
+    "q_prag": 0.8333
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9524,
+    "provenance_literal": 0.9118,
+    "provenance_supported": 0.9118,
+    "unsupported": 0.0294,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 5,
+    "told_edges_kept": 5,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:49",
+   "family": "pmo:20",
+   "domain": "pet",
+   "seconds": 389.83,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.2,
+     "f1": 0.3333,
+     "right": 2,
+     "produced": 2,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 15
+    },
+    "gateway_role": {
+     "p": 0.5,
+     "r": 0.3333,
+     "f1": 0.4,
+     "right": 2,
+     "produced": 4,
+     "expected": 6
+    },
+    "gateway_type": {
+     "p": 0.5,
+     "r": 0.3333,
+     "f1": 0.4,
+     "right": 2,
+     "produced": 4,
+     "expected": 6
+    },
+    "decision": {
+     "p": 0.5,
+     "r": 0.5,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 2,
+     "expected": 2
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 0.2,
+     "f1": 0.3333,
+     "right": 1,
+     "produced": 1,
+     "expected": 5
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 0.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 0,
+     "invalid": 0,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.1267,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 10,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.875,
+    "q_prag": 0.85
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9,
+    "provenance_supported": 0.9,
+    "unsupported": 0.1,
+    "unknowns": 2,
+    "assumptions": 4,
+    "steps": 2,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:50",
+   "family": "pmo:50",
+   "domain": "pet",
+   "seconds": 120.98000000000002,
+   "counts": {
+    "activity": {
+     "p": 0.6667,
+     "r": 0.2857,
+     "f1": 0.4,
+     "right": 2,
+     "produced": 3,
+     "expected": 7
+    },
+    "control_flow": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 5,
+     "expected": 9
+    },
+    "gateway_role": {
+     "p": 0.3333,
+     "r": 0.5,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 3,
+     "expected": 2
+    },
+    "gateway_type": {
+     "p": 0.3333,
+     "r": 0.5,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 3,
+     "expected": 2
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 1
+    },
+    "loop": {
+     "p": 0.5,
+     "r": 0.25,
+     "f1": 0.3333,
+     "right": 1,
+     "produced": 2,
+     "expected": 4
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 4,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 0.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 0,
+     "invalid": 0,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.1726,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 9,
+    "subprocesses": 0,
+    "cfc": 3.0,
+    "q_syn": 0.9375,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.8889,
+    "provenance_supported": 0.8889,
+    "unsupported": 0.1111,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 3,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:52",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 103.79000000000002,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 2,
+     "produced": 2,
+     "expected": 4
+    },
+    "control_flow": {
+     "p": 0.25,
+     "r": 0.1667,
+     "f1": 0.2,
+     "right": 1,
+     "produced": 4,
+     "expected": 6
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 2
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 2
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 1
+    },
+    "loop": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 0.9667,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 2,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 0.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 0,
+     "invalid": 0,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.2238,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 7,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.9375,
+    "q_prag": 0.9167
+   },
+   "knowledge": {
+    "evidence_coverage": 0.8889,
+    "provenance_literal": 0.8667,
+    "provenance_supported": 0.8667,
+    "unsupported": 0.1333,
+    "unknowns": 5,
+    "assumptions": 3,
+    "steps": 2,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:53",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 324.24,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 2,
+     "produced": 2,
+     "expected": 4
+    },
+    "control_flow": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 6
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 2
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 2
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 1
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 2,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 0.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 0,
+     "invalid": 0,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.1586,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 1,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 5,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 0.8438,
+    "q_prag": 0.9167
+   },
+   "knowledge": {
+    "evidence_coverage": 0.8889,
+    "provenance_literal": 0.9286,
+    "provenance_supported": 0.9286,
+    "unsupported": 0.0,
+    "unknowns": 5,
+    "assumptions": 3,
+    "steps": 2,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:54",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 265.96000000000004,
+   "counts": {
+    "activity": {
+     "p": 0.75,
+     "r": 1.0,
+     "f1": 0.8571,
+     "right": 3,
+     "produced": 4,
+     "expected": 3
+    },
+    "control_flow": {
+     "p": 0.5714,
+     "r": 1.0,
+     "f1": 0.7273,
+     "right": 4,
+     "produced": 7,
+     "expected": 4
+    },
+    "gateway_role": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "gateway_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "decision": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 0
+    },
+    "loop": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 1.0,
+     "tnr": 1.0,
+     "f1": 1.0,
+     "balanced": 1.0,
+     "valid": 1,
+     "invalid": 24,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 1.0,
+     "tnr": 0.9583,
+     "f1": 0.6667,
+     "balanced": 0.9787,
+     "valid": 1,
+     "invalid": 24,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.3346,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 9,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.9062,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9545,
+    "provenance_supported": 0.9545,
+    "unsupported": 0.0455,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 4,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pmo:55",
+   "family": "pmo:55",
+   "domain": "ccc19",
+   "seconds": 184.77000000000004,
+   "counts": {
+    "activity": {
+     "p": 0.9286,
+     "r": 0.4483,
+     "f1": 0.6047,
+     "right": 13,
+     "produced": 14,
+     "expected": 29
+    },
+    "control_flow": {
+     "p": 0.3684,
+     "r": 0.2,
+     "f1": 0.2593,
+     "right": 7,
+     "produced": 19,
+     "expected": 35
+    },
+    "gateway_role": {
+     "p": 0.6667,
+     "r": 0.2857,
+     "f1": 0.4,
+     "right": 2,
+     "produced": 3,
+     "expected": 7
+    },
+    "gateway_type": {
+     "p": 0.6667,
+     "r": 0.2857,
+     "f1": 0.4,
+     "right": 2,
+     "produced": 3,
+     "expected": 7
+    },
+    "decision": {
+     "p": 0.5,
+     "r": 0.25,
+     "f1": 0.3333,
+     "right": 1,
+     "produced": 2,
+     "expected": 4
+    },
+    "loop": {
+     "p": 0.8,
+     "r": 0.4444,
+     "f1": 0.5714,
+     "right": 4,
+     "produced": 5,
+     "expected": 9
+    }
+   },
+   "behaviour": {
+    "strict": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    },
+    "projected": {
+     "tpr": 0.0,
+     "tnr": 1.0,
+     "f1": 0.0,
+     "balanced": 0.0,
+     "valid": 30,
+     "invalid": 30,
+     "undecided": 0,
+     "dropped": 0
+    }
+   },
+   "similarity": 0.1967,
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 22,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.9375,
+    "q_prag": 0.8167
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9318,
+    "provenance_supported": 0.9318,
+    "unsupported": 0.0682,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 14,
+    "steps_lost": 0,
+    "told_edges": 11,
+    "told_edges_kept": 11,
+    "hallucinated_steps": 0
+   }
+  }
+ ]
+}

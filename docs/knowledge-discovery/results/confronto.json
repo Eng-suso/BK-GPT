@@ -1,0 +1,1126 @@
+{
+ "ambiguity": {
+  "B1 - B0": {
+   "ambiguity": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 35,
+    "proven": false
+   }
+  },
+  "B2 - B0": {
+   "ambiguity": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 35,
+    "proven": false
+   }
+  },
+  "B3 - B0": {
+   "ambiguity": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 35,
+    "proven": false
+   }
+  },
+  "KD-M4 - B0": {
+   "ambiguity": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 35,
+    "proven": false
+   }
+  }
+ },
+ "golden": {
+  "B1 - B0": {},
+  "B2 - B0": {},
+  "B3 - B0": {},
+  "KD-M4 - B0": {}
+ },
+ "pet": {
+  "B1 - B0": {
+   "activity": {
+    "difference": 0.0672,
+    "low": 0.0184,
+    "high": 0.1188,
+    "families": 8,
+    "proven": true
+   },
+   "actor": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   },
+   "business_rule": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": 0.0146,
+    "low": -0.0038,
+    "high": 0.033,
+    "families": 8,
+    "proven": false
+   },
+   "object_relation": {
+    "difference": 0.0398,
+    "low": 0.0109,
+    "high": 0.0687,
+    "families": 8,
+    "proven": true
+   },
+   "object_type": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   }
+  },
+  "B2 - B0": {
+   "activity": {
+    "difference": 0.0672,
+    "low": 0.0184,
+    "high": 0.1188,
+    "families": 8,
+    "proven": true
+   },
+   "actor": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   },
+   "business_rule": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": -0.0011,
+    "low": -0.0284,
+    "high": 0.0257,
+    "families": 8,
+    "proven": false
+   },
+   "object_relation": {
+    "difference": 0.0398,
+    "low": 0.0109,
+    "high": 0.0687,
+    "families": 8,
+    "proven": true
+   },
+   "object_type": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   }
+  },
+  "B3 - B0": {
+   "activity": {
+    "difference": 0.0658,
+    "low": 0.0179,
+    "high": 0.1169,
+    "families": 8,
+    "proven": true
+   },
+   "actor": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   },
+   "business_rule": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": -0.0029,
+    "low": -0.0287,
+    "high": 0.0226,
+    "families": 8,
+    "proven": false
+   },
+   "object_relation": {
+    "difference": 0.0398,
+    "low": 0.0109,
+    "high": 0.0687,
+    "families": 8,
+    "proven": true
+   },
+   "object_type": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   }
+  },
+  "KD-M4 - B0": {
+   "activity": {
+    "difference": 0.0554,
+    "low": 0.0156,
+    "high": 0.1085,
+    "families": 8,
+    "proven": true
+   },
+   "actor": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   },
+   "business_rule": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": 0.0181,
+    "low": 0.0043,
+    "high": 0.0355,
+    "families": 8,
+    "proven": true
+   },
+   "object_relation": {
+    "difference": 0.0287,
+    "low": 0.0077,
+    "high": 0.0565,
+    "families": 8,
+    "proven": true
+   },
+   "object_type": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 8,
+    "proven": false
+   }
+  }
+ },
+ "pmo": {
+  "B1 - B0": {
+   "activity": {
+    "difference": 0.0826,
+    "low": 0.0257,
+    "high": 0.1468,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_balanced": {
+    "difference": 0.0766,
+    "low": -0.0127,
+    "high": 0.18,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_projected_f1": {
+    "difference": 0.0592,
+    "low": -0.0192,
+    "high": 0.1477,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_balanced": {
+    "difference": 0.023,
+    "low": -0.0,
+    "high": 0.0606,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_f1": {
+    "difference": 0.0228,
+    "low": -0.0002,
+    "high": 0.0599,
+    "families": 39,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": 0.018,
+    "low": -0.0105,
+    "high": 0.0535,
+    "families": 39,
+    "proven": false
+   },
+   "decision": {
+    "difference": 0.0061,
+    "low": -0.0432,
+    "high": 0.0582,
+    "families": 39,
+    "proven": false
+   },
+   "gateway_role": {
+    "difference": 0.091,
+    "low": 0.0506,
+    "high": 0.1326,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_type": {
+    "difference": 0.0685,
+    "low": 0.0338,
+    "high": 0.1044,
+    "families": 39,
+    "proven": true
+   },
+   "lane": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 3,
+    "proven": false
+   },
+   "loop": {
+    "difference": -0.0619,
+    "low": -0.1982,
+    "high": 0.0647,
+    "families": 35,
+    "proven": false
+   },
+   "message_flow": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 2,
+    "proven": false
+   },
+   "participant": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 5,
+    "proven": false
+   },
+   "similarity": {
+    "difference": 0.0676,
+    "low": 0.0442,
+    "high": 0.0927,
+    "families": 39,
+    "proven": true
+   }
+  },
+  "B2 - B0": {
+   "activity": {
+    "difference": 0.0802,
+    "low": 0.0228,
+    "high": 0.1445,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_balanced": {
+    "difference": 0.0778,
+    "low": -0.0266,
+    "high": 0.1934,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_projected_f1": {
+    "difference": 0.0455,
+    "low": -0.0574,
+    "high": 0.1489,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_balanced": {
+    "difference": 0.0053,
+    "low": -0.0096,
+    "high": 0.0256,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_f1": {
+    "difference": 0.0053,
+    "low": -0.0096,
+    "high": 0.0256,
+    "families": 39,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": 0.0185,
+    "low": -0.0085,
+    "high": 0.0537,
+    "families": 39,
+    "proven": false
+   },
+   "decision": {
+    "difference": -0.01,
+    "low": -0.075,
+    "high": 0.0545,
+    "families": 39,
+    "proven": false
+   },
+   "gateway_role": {
+    "difference": 0.104,
+    "low": 0.0578,
+    "high": 0.1539,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_type": {
+    "difference": 0.0658,
+    "low": 0.0223,
+    "high": 0.1138,
+    "families": 39,
+    "proven": true
+   },
+   "lane": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 3,
+    "proven": false
+   },
+   "loop": {
+    "difference": -0.0848,
+    "low": -0.2275,
+    "high": 0.0479,
+    "families": 35,
+    "proven": false
+   },
+   "message_flow": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 2,
+    "proven": false
+   },
+   "participant": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 5,
+    "proven": false
+   },
+   "similarity": {
+    "difference": 0.0759,
+    "low": 0.0515,
+    "high": 0.102,
+    "families": 39,
+    "proven": true
+   }
+  },
+  "B3 - B0": {
+   "activity": {
+    "difference": 0.0843,
+    "low": 0.0281,
+    "high": 0.148,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_balanced": {
+    "difference": 0.0772,
+    "low": -0.0279,
+    "high": 0.1925,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_projected_f1": {
+    "difference": 0.0451,
+    "low": -0.0585,
+    "high": 0.1483,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_balanced": {
+    "difference": 0.0053,
+    "low": -0.0096,
+    "high": 0.0256,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_f1": {
+    "difference": 0.0053,
+    "low": -0.0096,
+    "high": 0.0256,
+    "families": 39,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": 0.0153,
+    "low": -0.0127,
+    "high": 0.051,
+    "families": 39,
+    "proven": false
+   },
+   "decision": {
+    "difference": -0.0226,
+    "low": -0.0855,
+    "high": 0.0411,
+    "families": 39,
+    "proven": false
+   },
+   "gateway_role": {
+    "difference": 0.0975,
+    "low": 0.0566,
+    "high": 0.1392,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_type": {
+    "difference": 0.0618,
+    "low": 0.0229,
+    "high": 0.1033,
+    "families": 39,
+    "proven": true
+   },
+   "lane": {
+    "difference": -0.0032,
+    "low": -0.0095,
+    "high": 0.0,
+    "families": 3,
+    "proven": false
+   },
+   "loop": {
+    "difference": -0.092,
+    "low": -0.2347,
+    "high": 0.0417,
+    "families": 35,
+    "proven": false
+   },
+   "message_flow": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 2,
+    "proven": false
+   },
+   "participant": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 5,
+    "proven": false
+   },
+   "similarity": {
+    "difference": 0.0747,
+    "low": 0.05,
+    "high": 0.1003,
+    "families": 39,
+    "proven": true
+   }
+  },
+  "S1 - B0": {
+   "activity": {
+    "difference": 0.2419,
+    "low": 0.1589,
+    "high": 0.331,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_balanced": {
+    "difference": 0.1657,
+    "low": 0.0189,
+    "high": 0.3114,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_f1": {
+    "difference": 0.165,
+    "low": 0.0215,
+    "high": 0.3082,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_strict_balanced": {
+    "difference": 0.0195,
+    "low": -0.0063,
+    "high": 0.0608,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_f1": {
+    "difference": 0.0195,
+    "low": -0.0063,
+    "high": 0.0608,
+    "families": 39,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": 0.2356,
+    "low": 0.1615,
+    "high": 0.3113,
+    "families": 39,
+    "proven": true
+   },
+   "decision": {
+    "difference": 0.2839,
+    "low": 0.1862,
+    "high": 0.3808,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_role": {
+    "difference": 0.3416,
+    "low": 0.2674,
+    "high": 0.4181,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_type": {
+    "difference": 0.3265,
+    "low": 0.254,
+    "high": 0.4023,
+    "families": 39,
+    "proven": true
+   },
+   "lane": {
+    "difference": -0.041,
+    "low": -0.9231,
+    "high": 1.0,
+    "families": 3,
+    "proven": false
+   },
+   "loop": {
+    "difference": 0.219,
+    "low": 0.0506,
+    "high": 0.3762,
+    "families": 32,
+    "proven": true
+   },
+   "message_flow": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 2,
+    "proven": false
+   },
+   "participant": {
+    "difference": -0.2943,
+    "low": -0.5086,
+    "high": -0.08,
+    "families": 5,
+    "proven": true
+   },
+   "similarity": {
+    "difference": 0.211,
+    "low": 0.1624,
+    "high": 0.2593,
+    "families": 39,
+    "proven": true
+   }
+  },
+  "KD-M4 - B0": {
+   "activity": {
+    "difference": 0.0844,
+    "low": 0.0292,
+    "high": 0.1483,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_balanced": {
+    "difference": 0.0274,
+    "low": 0.0,
+    "high": 0.0801,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_projected_f1": {
+    "difference": 0.0227,
+    "low": 0.0,
+    "high": 0.066,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_balanced": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_f1": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 39,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": 0.0267,
+    "low": 0.0056,
+    "high": 0.0577,
+    "families": 39,
+    "proven": true
+   },
+   "decision": {
+    "difference": 0.0222,
+    "low": -0.0008,
+    "high": 0.0538,
+    "families": 39,
+    "proven": false
+   },
+   "gateway_role": {
+    "difference": 0.0093,
+    "low": -0.0004,
+    "high": 0.0211,
+    "families": 39,
+    "proven": false
+   },
+   "gateway_type": {
+    "difference": 0.0094,
+    "low": -0.0003,
+    "high": 0.0211,
+    "families": 39,
+    "proven": false
+   },
+   "lane": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 3,
+    "proven": false
+   },
+   "loop": {
+    "difference": 0.0056,
+    "low": 0.0,
+    "high": 0.0168,
+    "families": 31,
+    "proven": false
+   },
+   "message_flow": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 2,
+    "proven": false
+   },
+   "participant": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 5,
+    "proven": false
+   },
+   "similarity": {
+    "difference": 0.0191,
+    "low": 0.0064,
+    "high": 0.0339,
+    "families": 39,
+    "proven": true
+   }
+  },
+  "B1 - S1": {
+   "activity": {
+    "difference": -0.1593,
+    "low": -0.2092,
+    "high": -0.1079,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_balanced": {
+    "difference": -0.089,
+    "low": -0.2554,
+    "high": 0.0807,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_projected_f1": {
+    "difference": -0.1058,
+    "low": -0.2617,
+    "high": 0.0523,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_balanced": {
+    "difference": 0.0036,
+    "low": -0.028,
+    "high": 0.0411,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_f1": {
+    "difference": 0.0033,
+    "low": -0.0281,
+    "high": 0.0404,
+    "families": 39,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": -0.2176,
+    "low": -0.2881,
+    "high": -0.1488,
+    "families": 39,
+    "proven": true
+   },
+   "decision": {
+    "difference": -0.2778,
+    "low": -0.3906,
+    "high": -0.1622,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_role": {
+    "difference": -0.2506,
+    "low": -0.3377,
+    "high": -0.164,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_type": {
+    "difference": -0.258,
+    "low": -0.3405,
+    "high": -0.1751,
+    "families": 39,
+    "proven": true
+   },
+   "lane": {
+    "difference": 0.041,
+    "low": -1.0,
+    "high": 0.9231,
+    "families": 3,
+    "proven": false
+   },
+   "loop": {
+    "difference": -0.2209,
+    "low": -0.3969,
+    "high": -0.049,
+    "families": 37,
+    "proven": true
+   },
+   "message_flow": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 2,
+    "proven": false
+   },
+   "participant": {
+    "difference": 0.2943,
+    "low": 0.08,
+    "high": 0.5086,
+    "families": 5,
+    "proven": true
+   },
+   "similarity": {
+    "difference": -0.1434,
+    "low": -0.1855,
+    "high": -0.1048,
+    "families": 39,
+    "proven": true
+   }
+  },
+  "B2 - S1": {
+   "activity": {
+    "difference": -0.1617,
+    "low": -0.212,
+    "high": -0.1097,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_balanced": {
+    "difference": -0.0879,
+    "low": -0.2125,
+    "high": 0.0375,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_projected_f1": {
+    "difference": -0.1196,
+    "low": -0.2404,
+    "high": -0.001,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_strict_balanced": {
+    "difference": -0.0141,
+    "low": -0.0358,
+    "high": 0.0,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_f1": {
+    "difference": -0.0141,
+    "low": -0.0358,
+    "high": 0.0,
+    "families": 39,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": -0.2171,
+    "low": -0.2888,
+    "high": -0.1488,
+    "families": 39,
+    "proven": true
+   },
+   "decision": {
+    "difference": -0.2939,
+    "low": -0.3989,
+    "high": -0.1874,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_role": {
+    "difference": -0.2376,
+    "low": -0.3245,
+    "high": -0.1496,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_type": {
+    "difference": -0.2607,
+    "low": -0.34,
+    "high": -0.1823,
+    "families": 39,
+    "proven": true
+   },
+   "lane": {
+    "difference": 0.041,
+    "low": -1.0,
+    "high": 0.9231,
+    "families": 3,
+    "proven": false
+   },
+   "loop": {
+    "difference": -0.2426,
+    "low": -0.4067,
+    "high": -0.0828,
+    "families": 37,
+    "proven": true
+   },
+   "message_flow": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 2,
+    "proven": false
+   },
+   "participant": {
+    "difference": 0.2943,
+    "low": 0.08,
+    "high": 0.5086,
+    "families": 5,
+    "proven": true
+   },
+   "similarity": {
+    "difference": -0.1351,
+    "low": -0.1779,
+    "high": -0.0964,
+    "families": 39,
+    "proven": true
+   }
+  },
+  "B3 - S1": {
+   "activity": {
+    "difference": -0.1575,
+    "low": -0.2098,
+    "high": -0.1037,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_balanced": {
+    "difference": -0.0884,
+    "low": -0.2125,
+    "high": 0.037,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_projected_f1": {
+    "difference": -0.1199,
+    "low": -0.241,
+    "high": -0.0016,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_strict_balanced": {
+    "difference": -0.0141,
+    "low": -0.0358,
+    "high": 0.0,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_f1": {
+    "difference": -0.0141,
+    "low": -0.0358,
+    "high": 0.0,
+    "families": 39,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": -0.2203,
+    "low": -0.2913,
+    "high": -0.1524,
+    "families": 39,
+    "proven": true
+   },
+   "decision": {
+    "difference": -0.3064,
+    "low": -0.4064,
+    "high": -0.2042,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_role": {
+    "difference": -0.244,
+    "low": -0.3261,
+    "high": -0.164,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_type": {
+    "difference": -0.2647,
+    "low": -0.3421,
+    "high": -0.1892,
+    "families": 39,
+    "proven": true
+   },
+   "lane": {
+    "difference": 0.0379,
+    "low": -1.0,
+    "high": 0.9231,
+    "families": 3,
+    "proven": false
+   },
+   "loop": {
+    "difference": -0.2493,
+    "low": -0.4134,
+    "high": -0.0913,
+    "families": 37,
+    "proven": true
+   },
+   "message_flow": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 2,
+    "proven": false
+   },
+   "participant": {
+    "difference": 0.2943,
+    "low": 0.08,
+    "high": 0.5086,
+    "families": 5,
+    "proven": true
+   },
+   "similarity": {
+    "difference": -0.1363,
+    "low": -0.179,
+    "high": -0.0974,
+    "families": 39,
+    "proven": true
+   }
+  },
+  "KD-M4 - S1": {
+   "activity": {
+    "difference": -0.1574,
+    "low": -0.2108,
+    "high": -0.1032,
+    "families": 39,
+    "proven": true
+   },
+   "behaviour_projected_balanced": {
+    "difference": -0.1383,
+    "low": -0.2917,
+    "high": 0.0163,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_projected_f1": {
+    "difference": -0.1423,
+    "low": -0.2886,
+    "high": 0.0042,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_balanced": {
+    "difference": -0.0195,
+    "low": -0.0608,
+    "high": 0.0063,
+    "families": 39,
+    "proven": false
+   },
+   "behaviour_strict_f1": {
+    "difference": -0.0195,
+    "low": -0.0608,
+    "high": 0.0063,
+    "families": 39,
+    "proven": false
+   },
+   "control_flow": {
+    "difference": -0.2088,
+    "low": -0.2818,
+    "high": -0.1393,
+    "families": 39,
+    "proven": true
+   },
+   "decision": {
+    "difference": -0.2617,
+    "low": -0.3629,
+    "high": -0.16,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_role": {
+    "difference": -0.3322,
+    "low": -0.4092,
+    "high": -0.2586,
+    "families": 39,
+    "proven": true
+   },
+   "gateway_type": {
+    "difference": -0.3172,
+    "low": -0.394,
+    "high": -0.2445,
+    "families": 39,
+    "proven": true
+   },
+   "lane": {
+    "difference": 0.041,
+    "low": -1.0,
+    "high": 0.9231,
+    "families": 3,
+    "proven": false
+   },
+   "loop": {
+    "difference": -0.1768,
+    "low": -0.3504,
+    "high": 0.0088,
+    "families": 33,
+    "proven": false
+   },
+   "message_flow": {
+    "difference": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "families": 2,
+    "proven": false
+   },
+   "participant": {
+    "difference": 0.2943,
+    "low": 0.08,
+    "high": 0.5086,
+    "families": 5,
+    "proven": true
+   },
+   "similarity": {
+    "difference": -0.1919,
+    "low": -0.2363,
+    "high": -0.1487,
+    "families": 39,
+    "proven": true
+   }
+  }
+ }
+}

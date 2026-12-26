@@ -1,0 +1,35 @@
+{
+ "commit": "b27079e69b356065d1f2a644d238fe67ebcdf928",
+ "activities": {
+  "A": {
+   "reference": 350,
+   "recognised": 177,
+   "merged": 126,
+   "elsewhere": 22,
+   "unread": 3,
+   "other_words": 22
+  },
+  "B": {
+   "reference": 162,
+   "recognised": 75,
+   "merged": 47,
+   "elsewhere": 6,
+   "other_words": 27,
+   "unread": 7
+  }
+ },
+ "order": {
+  "A": {
+   "right": 432,
+   "loop": 15,
+   "reversed": 18,
+   "silent": 33
+  },
+  "B": {
+   "right": 266,
+   "loop": 4,
+   "reversed": 2,
+   "silent": 8
+  }
+ }
+}
