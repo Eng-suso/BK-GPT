@@ -1,13 +1,15 @@
 # Dove siamo adesso
 
-## Knowledge Discovery: KD-M0-M4 fatte, prossima KD-M5 (2026-12-26)
+## Knowledge Discovery: KD-M3 chiusa, KD-M4 si rinforza prima di KD-M5 (2026-12-26)
 
 Branch `claude/pensive-noether-ofn1bn`, PR #322 (KD-M3 e rilettura di KD-M4). Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.
 
 - **Leggere prima**: [`ROADMAP.md`](../knowledge-discovery/ROADMAP.md), [numeri da superare](../knowledge-discovery/M3-BASELINE.md),
   [prove di comportamento](../knowledge-discovery/M4-EVIDENZE.md), [protocollo](../knowledge-discovery/M1-PROTOCOLLO.md).
 - **Dove siamo**: ProMoAI 0,75 sulle attività e 0,43 sull'ordine; DeliR oggi 0,61 e 0,27. Delle 260 attività mancanti, 173 sono state lette: almeno 123 sono unite a un'altra.
-- **Da decidere, Sohayb**: il piano tiene anche le singole azioni, con il raggruppamento solo nel disegno? Senza, KD-M5 lavora sul 60% delle attività.
+- **KD-M4 in corso di rinforzo**: i giri sono letti (443 ordini veri invece di 432 su A, 270 invece di 266 su B, stessa precisione). Le singole azioni
+  (`steps[].actions`, scelta di Sohayb) sono scritte e provate **senza modello**: serve la corsa con e senza, e fino ad allora non vanno su `main`.
+- **Il miner dei log sui racconti non aiuta l'ordine**: alla pari su A, 174 contro 270 su B. Conti e idee scartate in `M4-EVIDENZE.md`.
 - **Come si misura una modifica**: `benchmark_kdb baselines --engine oggi` ridisegna i piani congelati con questo checkout, `compare` la confronta con B0, ProMoAI e KD-M4. Se cambia
   l'estrazione serve una corsa nuova (`live`, circa 140.000 token per processo).
 - **Fornitori**: credito Sail finito il 25/12, OpenAI risponde. 14 testi ambigui su 53 non eseguiti, dichiarati in `missing`.
