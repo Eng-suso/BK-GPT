@@ -1851,7 +1851,7 @@
    }
   },
   "groups": {
-   "sha256": "82962d548d20ab02cc14c31293c8fdd6d69017456359f1e0b9dd60125ec02c13",
+   "sha256": "1d3709eace81a73740d2ed4cb3d5d61b0d1e776aa0af5c11fd2e83151b83891d",
    "values": {
     "columns": [
      [
@@ -1879,28 +1879,6 @@
         "name": "",
         "children": [
          {
-          "kind": "choice",
-          "times": 2126,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 83,
-            "name": "Crea richiesta d'acquisto",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 2043,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
           "kind": "step",
           "times": 2126,
           "name": "Crea ordine",
@@ -1908,102 +1886,20 @@
           "links": []
          },
          {
-          "kind": "choice",
-          "times": 2126,
-          "name": "",
-          "children": [
-           {
-            "kind": "parallel",
-            "times": 257,
-            "name": "",
-            "children": [
-             {
-              "kind": "choice",
-              "times": 257,
-              "name": "",
-              "children": [
-               {
-                "kind": "step",
-                "times": 111,
-                "name": "Modifica prezzo",
-                "children": [],
-                "links": []
-               },
-               {
-                "kind": "nothing",
-                "times": 146,
-                "name": "",
-                "children": [],
-                "links": []
-               }
-              ],
-              "links": []
-             },
-             {
-              "kind": "choice",
-              "times": 257,
-              "name": "",
-              "children": [
-               {
-                "kind": "loop",
-                "times": 175,
-                "name": "",
-                "children": [
-                 {
-                  "kind": "step",
-                  "times": 195,
-                  "name": "Modifica quantità",
-                  "children": [],
-                  "links": []
-                 },
-                 {
-                  "kind": "nothing",
-                  "times": 20,
-                  "name": "",
-                  "children": [],
-                  "links": []
-                 }
-                ],
-                "links": []
-               },
-               {
-                "kind": "nothing",
-                "times": 82,
-                "name": "",
-                "children": [],
-                "links": []
-               }
-              ],
-              "links": []
-             }
-            ],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 1869,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
           "kind": "parallel",
-          "times": 2093,
+          "times": 2119,
           "name": "",
           "children": [
            {
             "kind": "step",
-            "times": 2073,
+            "times": 2108,
             "name": "Il fornitore emette fattura",
             "children": [],
             "links": []
            },
            {
             "kind": "step",
-            "times": 2091,
+            "times": 2119,
             "name": "Registra consegna",
             "children": [],
             "links": []
@@ -2013,14 +1909,14 @@
          },
          {
           "kind": "step",
-          "times": 2087,
+          "times": 2102,
           "name": "Registra fattura",
           "children": [],
           "links": []
          },
          {
           "kind": "choice",
-          "times": 2126,
+          "times": 2102,
           "name": "",
           "children": [
            {
@@ -2032,7 +1928,7 @@
            },
            {
             "kind": "nothing",
-            "times": 1787,
+            "times": 1763,
             "name": "",
             "children": [],
             "links": []
@@ -2042,7 +1938,7 @@
          },
          {
           "kind": "step",
-          "times": 2068,
+          "times": 2102,
           "name": "Paga fattura",
           "children": [],
           "links": []
@@ -2056,12 +1952,21 @@
         "Registra fattura",
         "Il fornitore emette fattura",
         "Paga fattura",
-        "Sblocca pagamento",
-        "Modifica quantità",
-        "Modifica prezzo",
-        "Crea richiesta d'acquisto"
+        "Sblocca pagamento"
        ],
        "left_out": [
+        {
+         "activity": "Modifica quantità",
+         "cases": 198
+        },
+        {
+         "activity": "Modifica prezzo",
+         "cases": 115
+        },
+        {
+         "activity": "Crea richiesta d'acquisto",
+         "cases": 83
+        },
         {
          "activity": "Modifica indicatore di consegna",
          "cases": 53
@@ -2098,10 +2003,7 @@
          "activity": "Riattiva ordine",
          "cases": 1
         },
-        {
-         "activity": "Rilascia ordine",
-         "cases": 1
-        }
+        "… altri 1"
        ]
       }
      },
@@ -2117,53 +2019,38 @@
         "children": [
          {
           "kind": "step",
-          "times": 641,
+          "times": 640,
           "name": "Crea ordine",
           "children": [],
           "links": []
          },
          {
           "kind": "parallel",
-          "times": 641,
+          "times": 610,
           "name": "",
           "children": [
            {
+            "kind": "step",
+            "times": 588,
+            "name": "Il fornitore emette fattura",
+            "children": [],
+            "links": []
+           },
+           {
             "kind": "choice",
-            "times": 641,
+            "times": 610,
             "name": "",
             "children": [
              {
               "kind": "step",
-              "times": 136,
+              "times": 158,
               "name": "Modifica quantità",
               "children": [],
               "links": []
              },
              {
               "kind": "nothing",
-              "times": 505,
-              "name": "",
-              "children": [],
-              "links": []
-             }
-            ],
-            "links": []
-           },
-           {
-            "kind": "choice",
-            "times": 641,
-            "name": "",
-            "children": [
-             {
-              "kind": "step",
-              "times": 588,
-              "name": "Il fornitore emette fattura",
-              "children": [],
-              "links": []
-             },
-             {
-              "kind": "nothing",
-              "times": 53,
+              "times": 450,
               "name": "",
               "children": [],
               "links": []
@@ -2173,7 +2060,7 @@
            },
            {
             "kind": "step",
-            "times": 641,
+            "times": 603,
             "name": "Registra consegna",
             "children": [],
             "links": []
@@ -2183,14 +2070,14 @@
          },
          {
           "kind": "step",
-          "times": 641,
+          "times": 587,
           "name": "Registra fattura",
           "children": [],
           "links": []
          },
          {
           "kind": "choice",
-          "times": 641,
+          "times": 596,
           "name": "",
           "children": [
            {
@@ -2202,7 +2089,7 @@
            },
            {
             "kind": "nothing",
-            "times": 431,
+            "times": 386,
             "name": "",
             "children": [],
             "links": []
@@ -2211,25 +2098,10 @@
           "links": []
          },
          {
-          "kind": "choice",
-          "times": 641,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 578,
-            "name": "Paga fattura",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 63,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
+          "kind": "step",
+          "times": 578,
+          "name": "Paga fattura",
+          "children": [],
           "links": []
          }
         ],
@@ -2287,116 +2159,135 @@
       "sketch": {
        "block": {
         "kind": "sequence",
-        "times": 358,
+        "times": 239,
         "name": "",
         "children": [
          {
           "kind": "step",
-          "times": 358,
+          "times": 239,
           "name": "Crea ordine",
           "children": [],
           "links": []
          },
          {
           "kind": "parallel",
-          "times": 358,
+          "times": 235,
           "name": "",
           "children": [
            {
-            "kind": "choice",
-            "times": 358,
-            "name": "",
-            "children": [
-             {
-              "kind": "step",
-              "times": 29,
-              "name": "Modifica quantità",
-              "children": [],
-              "links": []
-             },
-             {
-              "kind": "nothing",
-              "times": 329,
-              "name": "",
-              "children": [],
-              "links": []
-             }
-            ],
-            "links": []
-           },
-           {
             "kind": "step",
-            "times": 358,
+            "times": 256,
             "name": "Il fornitore emette fattura",
             "children": [],
             "links": []
            },
            {
-            "kind": "step",
-            "times": 358,
-            "name": "Registra consegna",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
-          "kind": "choice",
-          "times": 358,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 19,
-            "name": "Modifica prezzo",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 339,
+            "kind": "sequence",
+            "times": 235,
             "name": "",
-            "children": [],
+            "children": [
+             {
+              "kind": "flow",
+              "times": 235,
+              "name": "",
+              "children": [
+               {
+                "kind": "flow",
+                "times": 239,
+                "name": "",
+                "children": [
+                 {
+                  "kind": "step",
+                  "times": 17,
+                  "name": "Modifica prezzo",
+                  "children": [],
+                  "links": []
+                 },
+                 {
+                  "kind": "step",
+                  "times": 254,
+                  "name": "Registra consegna",
+                  "children": [],
+                  "links": []
+                 }
+                ],
+                "links": [
+                 [
+                  null,
+                  1,
+                  234
+                 ],
+                 [
+                  0,
+                  null,
+                  14
+                 ],
+                 [
+                  1,
+                  null,
+                  225
+                 ],
+                 [
+                  1,
+                  0,
+                  12
+                 ]
+                ]
+               },
+               {
+                "kind": "step",
+                "times": 277,
+                "name": "Registra fattura",
+                "children": [],
+                "links": []
+               },
+               {
+                "kind": "step",
+                "times": 145,
+                "name": "Sblocca pagamento",
+                "children": [],
+                "links": []
+               }
+              ],
+              "links": [
+               [
+                null,
+                0,
+                235
+               ],
+               [
+                0,
+                1,
+                238
+               ],
+               [
+                1,
+                null,
+                106
+               ],
+               [
+                1,
+                2,
+                141
+               ],
+               [
+                2,
+                null,
+                127
+               ]
+              ]
+             },
+             {
+              "kind": "step",
+              "times": 225,
+              "name": "Paga fattura",
+              "children": [],
+              "links": []
+             }
+            ],
             "links": []
            }
           ],
-          "links": []
-         },
-         {
-          "kind": "step",
-          "times": 358,
-          "name": "Registra fattura",
-          "children": [],
-          "links": []
-         },
-         {
-          "kind": "choice",
-          "times": 358,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 193,
-            "name": "Sblocca pagamento",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 165,
-            "name": "",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
-          "kind": "step",
-          "times": 358,
-          "name": "Paga fattura",
-          "children": [],
           "links": []
          }
         ],
@@ -2409,10 +2300,13 @@
         "Il fornitore emette fattura",
         "Paga fattura",
         "Sblocca pagamento",
-        "Modifica quantità",
         "Modifica prezzo"
        ],
        "left_out": [
+        {
+         "activity": "Modifica quantità",
+         "cases": 29
+        },
         {
          "activity": "Annulla fattura registrata",
          "cases": 14
@@ -2492,30 +2386,8 @@
             "links": []
            },
            {
-            "kind": "loop",
-            "times": 25,
-            "name": "",
-            "children": [
-             {
-              "kind": "step",
-              "times": 32,
-              "name": "Modifica quantità",
-              "children": [],
-              "links": []
-             },
-             {
-              "kind": "nothing",
-              "times": 7,
-              "name": "",
-              "children": [],
-              "links": []
-             }
-            ],
-            "links": []
-           },
-           {
             "kind": "nothing",
-            "times": 139,
+            "times": 164,
             "name": "",
             "children": [],
             "links": []
@@ -2529,54 +2401,101 @@
           "name": "",
           "children": [
            {
-            "kind": "step",
-            "times": 182,
-            "name": "Il fornitore emette fattura",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "step",
-            "times": 200,
-            "name": "Registra consegna",
-            "children": [],
-            "links": []
-           }
-          ],
-          "links": []
-         },
-         {
-          "kind": "step",
-          "times": 189,
-          "name": "Registra fattura",
-          "children": [],
-          "links": []
-         },
-         {
-          "kind": "choice",
-          "times": 205,
-          "name": "",
-          "children": [
-           {
-            "kind": "step",
-            "times": 92,
-            "name": "Sblocca pagamento",
-            "children": [],
-            "links": []
-           },
-           {
-            "kind": "nothing",
-            "times": 113,
+            "kind": "flow",
+            "times": 194,
             "name": "",
-            "children": [],
+            "children": [
+             {
+              "kind": "step",
+              "times": 188,
+              "name": "Il fornitore emette fattura",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "step",
+              "times": 189,
+              "name": "Registra fattura",
+              "children": [],
+              "links": []
+             }
+            ],
+            "links": [
+             [
+              null,
+              0,
+              188
+             ],
+             [
+              0,
+              1,
+              181
+             ],
+             [
+              1,
+              null,
+              184
+             ]
+            ]
+           },
+           {
+            "kind": "sequence",
+            "times": 200,
+            "name": "",
+            "children": [
+             {
+              "kind": "choice",
+              "times": 200,
+              "name": "",
+              "children": [
+               {
+                "kind": "loop",
+                "times": 26,
+                "name": "",
+                "children": [
+                 {
+                  "kind": "step",
+                  "times": 33,
+                  "name": "Modifica quantità",
+                  "children": [],
+                  "links": []
+                 },
+                 {
+                  "kind": "nothing",
+                  "times": 7,
+                  "name": "",
+                  "children": [],
+                  "links": []
+                 }
+                ],
+                "links": []
+               },
+               {
+                "kind": "nothing",
+                "times": 174,
+                "name": "",
+                "children": [],
+                "links": []
+               }
+              ],
+              "links": []
+             },
+             {
+              "kind": "step",
+              "times": 200,
+              "name": "Registra consegna",
+              "children": [],
+              "links": []
+             }
+            ],
             "links": []
            }
           ],
           "links": []
          },
          {
-          "kind": "choice",
-          "times": 205,
+          "kind": "flow",
+          "times": 182,
           "name": "",
           "children": [
            {
@@ -2587,14 +2506,35 @@
             "links": []
            },
            {
-            "kind": "nothing",
-            "times": 27,
-            "name": "",
+            "kind": "step",
+            "times": 92,
+            "name": "Sblocca pagamento",
             "children": [],
             "links": []
            }
           ],
-          "links": []
+          "links": [
+           [
+            null,
+            0,
+            88
+           ],
+           [
+            null,
+            1,
+            91
+           ],
+           [
+            0,
+            null,
+            174
+           ],
+           [
+            1,
+            0,
+            90
+           ]
+          ]
          }
         ],
         "links": []
@@ -2653,7 +2593,7 @@
          },
          {
           "kind": "choice",
-          "times": 81,
+          "times": 80,
           "name": "",
           "children": [
            {
@@ -2664,15 +2604,8 @@
             "links": []
            },
            {
-            "kind": "step",
-            "times": 3,
-            "name": "Modifica quantità",
-            "children": [],
-            "links": []
-           },
-           {
             "kind": "nothing",
-            "times": 75,
+            "times": 77,
             "name": "",
             "children": [],
             "links": []
@@ -2681,37 +2614,100 @@
           "links": []
          },
          {
-          "kind": "parallel",
+          "kind": "flow",
           "times": 80,
           "name": "",
           "children": [
            {
+            "kind": "parallel",
+            "times": 80,
+            "name": "",
+            "children": [
+             {
+              "kind": "step",
+              "times": 79,
+              "name": "Il fornitore emette fattura",
+              "children": [],
+              "links": []
+             },
+             {
+              "kind": "step",
+              "times": 80,
+              "name": "Registra consegna",
+              "children": [],
+              "links": []
+             }
+            ],
+            "links": []
+           },
+           {
             "kind": "step",
-            "times": 79,
-            "name": "Il fornitore emette fattura",
+            "times": 4,
+            "name": "Modifica quantità",
             "children": [],
             "links": []
            },
            {
             "kind": "step",
-            "times": 80,
-            "name": "Registra consegna",
+            "times": 85,
+            "name": "Registra fattura",
+            "children": [],
+            "links": []
+           },
+           {
+            "kind": "step",
+            "times": 1,
+            "name": "Il fornitore emette fattura",
             "children": [],
             "links": []
            }
           ],
-          "links": []
+          "links": [
+           [
+            null,
+            0,
+            77
+           ],
+           [
+            null,
+            1,
+            3
+           ],
+           [
+            0,
+            2,
+            80
+           ],
+           [
+            1,
+            0,
+            3
+           ],
+           [
+            1,
+            2,
+            1
+           ],
+           [
+            2,
+            null,
+            80
+           ],
+           [
+            2,
+            3,
+            1
+           ],
+           [
+            3,
+            2,
+            1
+           ]
+          ]
          },
          {
           "kind": "step",
-          "times": 80,
-          "name": "Registra fattura",
-          "children": [],
-          "links": []
-         },
-         {
-          "kind": "step",
-          "times": 80,
+          "times": 82,
           "name": "Paga fattura",
           "children": [],
           "links": []
@@ -2808,7 +2804,7 @@
            },
            {
             "kind": "nothing",
-            "times": 12,
+            "times": 11,
             "name": "",
             "children": [],
             "links": []
@@ -2860,7 +2856,7 @@
    }
   },
   "drawing": {
-   "sha256": "132d5f1e04a1c6eb8a94a107e04147567e0448a028d0890dbe67a9119338b72e",
+   "sha256": "7701151ef3893b016d2de4d16705b3db25cc7d2206042f3f0eb8bc293b59e334",
    "values": {
     "block": {
      "kind": "sequence",
@@ -2868,116 +2864,27 @@
      "name": "",
      "children": [
       {
-       "kind": "choice",
-       "times": 3427,
-       "name": "",
-       "children": [
-        {
-         "kind": "step",
-         "times": 128,
-         "name": "Crea richiesta d'acquisto",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "nothing",
-         "times": 3299,
-         "name": "",
-         "children": [],
-         "links": []
-        }
-       ],
-       "links": []
-      },
-      {
        "kind": "step",
-       "times": 3427,
+       "times": 3426,
        "name": "Crea ordine",
        "children": [],
        "links": []
       },
       {
-       "kind": "choice",
-       "times": 3427,
-       "name": "",
-       "children": [
-        {
-         "kind": "sequence",
-         "times": 484,
-         "name": "",
-         "children": [
-          {
-           "kind": "choice",
-           "times": 484,
-           "name": "",
-           "children": [
-            {
-             "kind": "step",
-             "times": 344,
-             "name": "Modifica quantità",
-             "children": [],
-             "links": []
-            },
-            {
-             "kind": "nothing",
-             "times": 140,
-             "name": "",
-             "children": [],
-             "links": []
-            }
-           ],
-           "links": []
-          },
-          {
-           "kind": "choice",
-           "times": 484,
-           "name": "",
-           "children": [
-            {
-             "kind": "step",
-             "times": 164,
-             "name": "Modifica prezzo",
-             "children": [],
-             "links": []
-            },
-            {
-             "kind": "nothing",
-             "times": 320,
-             "name": "",
-             "children": [],
-             "links": []
-            }
-           ],
-           "links": []
-          }
-         ],
-         "links": []
-        },
-        {
-         "kind": "nothing",
-         "times": 2943,
-         "name": "",
-         "children": [],
-         "links": []
-        }
-       ],
-       "links": []
-      },
-      {
        "kind": "parallel",
-       "times": 3427,
+       "times": 3455,
        "name": "",
        "children": [
         {
          "kind": "step",
-         "times": 3427,
+         "times": 3400,
          "name": "Il fornitore emette fattura",
          "children": [],
          "links": []
         },
         {
          "kind": "step",
-         "times": 3427,
+         "times": 3455,
          "name": "Registra consegna",
          "children": [],
          "links": []
@@ -2987,14 +2894,14 @@
       },
       {
        "kind": "step",
-       "times": 3427,
+       "times": 3318,
        "name": "Registra fattura",
        "children": [],
        "links": []
       },
       {
        "kind": "choice",
-       "times": 3427,
+       "times": 3346,
        "name": "",
        "children": [
         {
@@ -3006,7 +2913,7 @@
         },
         {
          "kind": "nothing",
-         "times": 2589,
+         "times": 2508,
          "name": "",
          "children": [],
          "links": []
@@ -3015,43 +2922,114 @@
        "links": []
       },
       {
-       "kind": "choice",
-       "times": 3427,
-       "name": "",
-       "children": [
-        {
-         "kind": "step",
-         "times": 3264,
-         "name": "Paga fattura",
-         "children": [],
-         "links": []
-        },
-        {
-         "kind": "nothing",
-         "times": 163,
-         "name": "",
-         "children": [],
-         "links": []
-        }
-       ],
+       "kind": "step",
+       "times": 3264,
+       "name": "Paga fattura",
+       "children": [],
        "links": []
       }
      ],
      "links": []
     },
-    "bpmn_sha256": "1b2060c68b7a44b70172fa8bc9d6517df9d808b6e9f9c2a828e6ed19acb1a63f",
+    "bpmn_sha256": "65536b99461eba1bd8f4f7ad38ec343d49570c9db306c6d070365a5b185e0255",
     "conformance": {
-     "fitness": 0.9913752254,
+     "fitness": 0.9946765976,
      "precision": {
-      "allowed": 34694,
-      "unused": 50,
-      "unused_paths": []
+      "allowed": 110959,
+      "unused": 20230,
+      "unused_paths": [
+       {
+        "after_id": "Passo_49",
+        "after": "Registra consegna",
+        "element_id": "Passo_30",
+        "name": "Annulla fattura registrata",
+        "cases": 3208
+       },
+       {
+        "after_id": "Passo_46",
+        "after": "Il fornitore emette fattura",
+        "element_id": "Passo_30",
+        "name": "Annulla fattura registrata",
+        "cases": 3195
+       },
+       {
+        "after_id": "Passo_59",
+        "after": "Sblocca pagamento",
+        "element_id": "Passo_75",
+        "name": "Modifica quantità",
+        "cases": 729
+       },
+       {
+        "after_id": "Passo_59",
+        "after": "Sblocca pagamento",
+        "element_id": "Passo_30",
+        "name": "Annulla fattura registrata",
+        "cases": 634
+       },
+       {
+        "after_id": "Passo_75",
+        "after": "Modifica quantità",
+        "element_id": "Passo_30",
+        "name": "Annulla fattura registrata",
+        "cases": 440
+       },
+       {
+        "after_id": "Passo_87",
+        "after": "Modifica indicatore di consegna",
+        "element_id": "Passo_23",
+        "name": "Il fornitore emette nota di debito",
+        "cases": 82
+       },
+       {
+        "after_id": "Passo_87",
+        "after": "Modifica indicatore di consegna",
+        "element_id": "Passo_35",
+        "name": "Modifica prezzo",
+        "cases": 82
+       },
+       {
+        "after_id": "Passo_23",
+        "after": "Il fornitore emette nota di debito",
+        "element_id": "Passo_75",
+        "name": "Modifica quantità",
+        "cases": 55
+       },
+       {
+        "after_id": "Passo_23",
+        "after": "Il fornitore emette nota di debito",
+        "element_id": "Passo_87",
+        "name": "Modifica indicatore di consegna",
+        "cases": 55
+       },
+       {
+        "after_id": "Passo_63",
+        "after": "Paga fattura",
+        "element_id": "Passo_87",
+        "name": "Modifica indicatore di consegna",
+        "cases": 42
+       },
+       {
+        "after_id": "Passo_63",
+        "after": "Paga fattura",
+        "element_id": "Passo_75",
+        "name": "Modifica quantità",
+        "cases": 38
+       },
+       {
+        "after_id": "Passo_30",
+        "after": "Annulla fattura registrata",
+        "element_id": "Passo_30",
+        "name": "Annulla fattura registrata",
+        "cases": 33
+       },
+       "… altri 6"
+      ]
      },
      "cases": 3427,
-     "fitting_cases": 2879,
-     "only_unmodeled_cases": 57,
+     "fitting_cases": 3070,
+     "only_unmodeled_cases": 24,
      "events": 19476,
-     "unmodeled_events": 386,
+     "unmodeled_events": 36,
      "variants": [
       {
        "activities": [
@@ -3063,8 +3041,8 @@
        ],
        "cases": 1140,
        "fitness": 1.0,
-       "produced": 23,
-       "consumed": 23,
+       "produced": 33,
+       "consumed": 33,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3081,8 +3059,8 @@
        ],
        "cases": 767,
        "fitness": 1.0,
-       "produced": 23,
-       "consumed": 23,
+       "produced": 33,
+       "consumed": 33,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3100,8 +3078,8 @@
        ],
        "cases": 306,
        "fitness": 1.0,
-       "produced": 24,
-       "consumed": 24,
+       "produced": 34,
+       "consumed": 34,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3119,8 +3097,8 @@
        ],
        "cases": 215,
        "fitness": 1.0,
-       "produced": 24,
-       "consumed": 24,
+       "produced": 34,
+       "consumed": 34,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3138,8 +3116,8 @@
        ],
        "cases": 93,
        "fitness": 1.0,
-       "produced": 30,
-       "consumed": 30,
+       "produced": 43,
+       "consumed": 43,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3158,8 +3136,8 @@
        ],
        "cases": 83,
        "fitness": 1.0,
-       "produced": 31,
-       "consumed": 31,
+       "produced": 35,
+       "consumed": 35,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3177,8 +3155,8 @@
        ],
        "cases": 62,
        "fitness": 1.0,
-       "produced": 24,
-       "consumed": 24,
+       "produced": 34,
+       "consumed": 34,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3191,18 +3169,14 @@
         "Cancella ordine"
        ],
        "cases": 57,
-       "fitness": 0.8333333333,
-       "produced": 6,
-       "consumed": 6,
-       "missing": 1,
-       "remaining": 1,
+       "fitness": 1.0,
+       "produced": 11,
+       "consumed": 11,
+       "missing": 0,
+       "remaining": 0,
        "out_of_order": [],
-       "waiting": [
-        "Scelta_11"
-       ],
-       "unmodeled": [
-        "Cancella ordine"
-       ]
+       "waiting": [],
+       "unmodeled": []
       },
       {
        "activities": [
@@ -3215,8 +3189,8 @@
        ],
        "cases": 50,
        "fitness": 1.0,
-       "produced": 30,
-       "consumed": 30,
+       "produced": 43,
+       "consumed": 43,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3235,8 +3209,8 @@
        ],
        "cases": 23,
        "fitness": 1.0,
-       "produced": 31,
-       "consumed": 31,
+       "produced": 44,
+       "consumed": 44,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3249,15 +3223,16 @@
         "Registra consegna"
        ],
        "cases": 20,
-       "fitness": 0.8712121212,
-       "produced": 12,
-       "consumed": 11,
+       "fitness": 0.876984127,
+       "produced": 21,
+       "consumed": 18,
        "missing": 1,
-       "remaining": 2,
+       "remaining": 4,
        "out_of_order": [],
        "waiting": [
-        "Passo_33",
-        "Parallelo_31"
+        "Passo_46",
+        "Parallelo_44",
+        "Parallelo_15"
        ],
        "unmodeled": []
       },
@@ -3273,8 +3248,8 @@
        ],
        "cases": 19,
        "fitness": 1.0,
-       "produced": 31,
-       "consumed": 31,
+       "produced": 44,
+       "consumed": 44,
        "missing": 0,
        "remaining": 0,
        "out_of_order": [],
@@ -3285,84 +3260,95 @@
      ],
      "deviations": [
       {
-       "element_id": "Passo_33",
-       "name": "Il fornitore emette fattura",
-       "executed_out_of_order": 143,
-       "left_waiting": 72,
-       "cases_affected": 194
-      },
-      {
-       "element_id": "Passo_17",
-       "name": "Modifica quantità",
-       "executed_out_of_order": 144,
-       "left_waiting": 0,
-       "cases_affected": 144
-      },
-      {
-       "element_id": "Passo_36",
-       "name": "Registra consegna",
-       "executed_out_of_order": 120,
-       "left_waiting": 5,
-       "cases_affected": 125
-      },
-      {
-       "element_id": "Passo_39",
-       "name": "Registra fattura",
-       "executed_out_of_order": 119,
-       "left_waiting": 0,
-       "cases_affected": 119
-      },
-      {
-       "element_id": "Scelta_15",
-       "name": "Scelta_15",
+       "element_id": "Parallelo_15",
+       "name": "Parallelo_15",
        "executed_out_of_order": 0,
-       "left_waiting": 118,
-       "cases_affected": 118
+       "left_waiting": 206,
+       "cases_affected": 206
       },
       {
-       "element_id": "Parallelo_31",
-       "name": "Parallelo_31",
+       "element_id": "Passo_54",
+       "name": "Registra fattura",
+       "executed_out_of_order": 201,
+       "left_waiting": 0,
+       "cases_affected": 201
+      },
+      {
+       "element_id": "Passo_46",
+       "name": "Il fornitore emette fattura",
+       "executed_out_of_order": 85,
+       "left_waiting": 91,
+       "cases_affected": 150
+      },
+      {
+       "element_id": "Parallelo_44",
+       "name": "Parallelo_44",
        "executed_out_of_order": 0,
        "left_waiting": 117,
        "cases_affected": 117
       },
       {
-       "element_id": "Scelta_11",
-       "name": "Scelta_11",
+       "element_id": "Scelta_56",
+       "name": "Scelta_56",
        "executed_out_of_order": 0,
-       "left_waiting": 74,
+       "left_waiting": 115,
+       "cases_affected": 115
+      },
+      {
+       "element_id": "Passo_49",
+       "name": "Registra consegna",
+       "executed_out_of_order": 58,
+       "left_waiting": 18,
        "cases_affected": 74
       },
       {
-       "element_id": "Scelta_22",
-       "name": "Scelta_22",
+       "element_id": "Scelta_40",
+       "name": "Scelta_40",
        "executed_out_of_order": 0,
-       "left_waiting": 42,
-       "cases_affected": 42
+       "left_waiting": 18,
+       "cases_affected": 18
       },
       {
-       "element_id": "Passo_24",
-       "name": "Modifica prezzo",
-       "executed_out_of_order": 38,
-       "left_waiting": 0,
-       "cases_affected": 38
+       "element_id": "Scelta_57",
+       "name": "Scelta_57",
+       "executed_out_of_order": 0,
+       "left_waiting": 17,
+       "cases_affected": 17
       },
       {
-       "element_id": "Passo_51",
+       "element_id": "Passo_63",
        "name": "Paga fattura",
        "executed_out_of_order": 14,
        "left_waiting": 0,
        "cases_affected": 14
-      }
+      },
+      {
+       "element_id": "Passo_97",
+       "name": "Cancella ordine",
+       "executed_out_of_order": 8,
+       "left_waiting": 0,
+       "cases_affected": 8
+      },
+      {
+       "element_id": "Scelta_73",
+       "name": "Scelta_73",
+       "executed_out_of_order": 0,
+       "left_waiting": 8,
+       "cases_affected": 8
+      },
+      {
+       "element_id": "Scelta_17",
+       "name": "Scelta_17",
+       "executed_out_of_order": 0,
+       "left_waiting": 5,
+       "cases_affected": 5
+      },
+      "… altri 10"
      ],
      "unmodeled_activities": {
       "Annulla consegna": 6,
-      "Annulla fattura registrata": 87,
       "Annulla fattura successiva": 1,
-      "Cancella ordine": 71,
-      "Il fornitore emette nota di debito": 62,
       "Modifica approvazione dell'ordine": 23,
-      "Modifica indicatore di consegna": 97,
       "Modifica indicatore di rifiuto": 1,
       "Modifica magazzino": 1,
       "Riattiva ordine": 2,
@@ -3370,32 +3356,11 @@
      },
      "step_impacts": [
       {
-       "activity": "Modifica indicatore di consegna",
-       "cases_with": 88,
-       "cases_without": 3235,
-       "typical_with": 8413260.0,
-       "typical_without": 7838280.0
-      },
-      {
-       "activity": "Annulla fattura registrata",
-       "cases_with": 84,
-       "cases_without": 3239,
-       "typical_with": 15054000.0,
-       "typical_without": 7778280.0
-      },
-      {
-       "activity": "Il fornitore emette nota di debito",
-       "cases_with": 62,
-       "cases_without": 3261,
-       "typical_with": 12430920.0,
-       "typical_without": 7838280.0
-      },
-      {
        "activity": "Modifica approvazione dell'ordine",
-       "cases_with": 22,
-       "cases_without": 3301,
-       "typical_with": 8358180.0,
-       "typical_without": 7841400.0
+       "cases_with": 23,
+       "cases_without": 3323,
+       "typical_with": 7988580.0,
+       "typical_without": 7774260.0
       }
      ],
      "unobserved_elements": [],
@@ -3421,6 +3386,18 @@
      "excluded_cases": 0
     },
     "left_out": [
+     {
+      "activity": "Modifica quantità",
+      "cases": 394
+     },
+     {
+      "activity": "Modifica prezzo",
+      "cases": 205
+     },
+     {
+      "activity": "Crea richiesta d'acquisto",
+      "cases": 128
+     },
      {
       "activity": "Modifica indicatore di consegna",
       "cases": 97
@@ -3457,14 +3434,7 @@
       "activity": "Modifica indicatore di rifiuto",
       "cases": 1
      },
-     {
-      "activity": "Modifica magazzino",
-      "cases": 1
-     },
-     {
-      "activity": "Rilascia ordine",
-      "cases": 1
-     }
+     "… altri 2"
     ],
     "measured": [
      {
@@ -3477,104 +3447,410 @@
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_11_to_Scelta_14",
-      "parent_id": "Scelta_11",
-      "value": 12.13,
-      "observations": 2936,
+      "target_id": "Flow_Scelta_15_to_Passo_18",
+      "parent_id": "Scelta_15",
+      "value": 23.5,
+      "observations": 3034,
       "reasons": []
      },
      {
       "kind": "branch",
-      "target_id": "Flow_Scelta_11_to_Scelta_12",
-      "parent_id": "Scelta_11",
-      "value": 87.87,
-      "observations": 2936,
+      "target_id": "Flow_Scelta_15_to_Scelta_16",
+      "parent_id": "Scelta_15",
+      "value": 76.5,
+      "observations": 3034,
       "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_14_to_Passo_17",
-      "parent_id": "Scelta_14",
-      "value": 64.04,
-      "observations": 356,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_14_to_Scelta_15",
-      "parent_id": "Scelta_14",
-      "value": 35.96,
-      "observations": 356,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_2_to_Passo_5",
-      "parent_id": "Scelta_2",
-      "value": 3.85,
-      "observations": 2936,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_2_to_Scelta_3",
-      "parent_id": "Scelta_2",
-      "value": 96.15,
-      "observations": 2936,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_21_to_Passo_24",
-      "parent_id": "Scelta_21",
-      "value": 42.42,
-      "observations": 356,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_21_to_Scelta_22",
-      "parent_id": "Scelta_21",
-      "value": 57.58,
-      "observations": 356,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_41_to_Passo_44",
-      "parent_id": "Scelta_41",
-      "value": 23.33,
-      "observations": 2936,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_41_to_Scelta_42",
-      "parent_id": "Scelta_41",
-      "value": 76.67,
-      "observations": 2936,
-      "reasons": []
-     },
-     {
-      "kind": "branch",
-      "target_id": "Flow_Scelta_48_to_Passo_51",
-      "parent_id": "Scelta_48",
-      "value": 99.05,
-      "observations": 2936,
-      "reasons": []
-     },
-     "… altri 1"
+     }
     ],
+    "on_drawing": {
+     "fitness": 0.987713102,
+     "precision": {
+      "allowed": 23646,
+      "unused": 0,
+      "unused_paths": []
+     },
+     "cases": 3427,
+     "fitting_cases": 2428,
+     "only_unmodeled_cases": 606,
+     "events": 19476,
+     "unmodeled_events": 1183,
+     "variants": [
+      {
+       "activities": [
+        "Crea ordine",
+        "Il fornitore emette fattura",
+        "Registra consegna",
+        "Registra fattura",
+        "Paga fattura"
+       ],
+       "cases": 1140,
+       "fitness": 1.0,
+       "produced": 14,
+       "consumed": 14,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Registra consegna",
+        "Il fornitore emette fattura",
+        "Registra fattura",
+        "Paga fattura"
+       ],
+       "cases": 767,
+       "fitness": 1.0,
+       "produced": 14,
+       "consumed": 14,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Il fornitore emette fattura",
+        "Registra consegna",
+        "Registra fattura",
+        "Sblocca pagamento",
+        "Paga fattura"
+       ],
+       "cases": 306,
+       "fitness": 1.0,
+       "produced": 15,
+       "consumed": 15,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Registra consegna",
+        "Il fornitore emette fattura",
+        "Registra fattura",
+        "Sblocca pagamento",
+        "Paga fattura"
+       ],
+       "cases": 215,
+       "fitness": 1.0,
+       "produced": 15,
+       "consumed": 15,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Modifica quantità",
+        "Il fornitore emette fattura",
+        "Registra consegna",
+        "Registra fattura",
+        "Paga fattura"
+       ],
+       "cases": 93,
+       "fitness": 1.0,
+       "produced": 14,
+       "consumed": 14,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": [
+        "Modifica quantità"
+       ]
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Modifica prezzo",
+        "Registra consegna",
+        "Il fornitore emette fattura",
+        "Registra fattura",
+        "Sblocca pagamento",
+        "Paga fattura"
+       ],
+       "cases": 83,
+       "fitness": 1.0,
+       "produced": 15,
+       "consumed": 15,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": [
+        "Modifica prezzo"
+       ]
+      },
+      {
+       "activities": [
+        "Crea richiesta d'acquisto",
+        "Crea ordine",
+        "Il fornitore emette fattura",
+        "Registra consegna",
+        "Registra fattura",
+        "Paga fattura"
+       ],
+       "cases": 62,
+       "fitness": 1.0,
+       "produced": 14,
+       "consumed": 14,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": [
+        "Crea richiesta d'acquisto"
+       ]
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Cancella ordine"
+       ],
+       "cases": 57,
+       "fitness": 0.6666666667,
+       "produced": 3,
+       "consumed": 3,
+       "missing": 1,
+       "remaining": 1,
+       "out_of_order": [],
+       "waiting": [
+        "Parallelo_4"
+       ],
+       "unmodeled": [
+        "Cancella ordine"
+       ]
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Modifica quantità",
+        "Registra consegna",
+        "Il fornitore emette fattura",
+        "Registra fattura",
+        "Paga fattura"
+       ],
+       "cases": 50,
+       "fitness": 1.0,
+       "produced": 14,
+       "consumed": 14,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": [
+        "Modifica quantità"
+       ]
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Modifica quantità",
+        "Registra consegna",
+        "Il fornitore emette fattura",
+        "Registra fattura",
+        "Sblocca pagamento",
+        "Paga fattura"
+       ],
+       "cases": 23,
+       "fitness": 1.0,
+       "produced": 15,
+       "consumed": 15,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": [
+        "Modifica quantità"
+       ]
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Registra consegna"
+       ],
+       "cases": 20,
+       "fitness": 0.7333333333,
+       "produced": 6,
+       "consumed": 5,
+       "missing": 1,
+       "remaining": 2,
+       "out_of_order": [],
+       "waiting": [
+        "Passo_7",
+        "Parallelo_5"
+       ],
+       "unmodeled": []
+      },
+      {
+       "activities": [
+        "Crea ordine",
+        "Modifica quantità",
+        "Il fornitore emette fattura",
+        "Registra consegna",
+        "Registra fattura",
+        "Sblocca pagamento",
+        "Paga fattura"
+       ],
+       "cases": 19,
+       "fitness": 1.0,
+       "produced": 15,
+       "consumed": 15,
+       "missing": 0,
+       "remaining": 0,
+       "out_of_order": [],
+       "waiting": [],
+       "unmodeled": [
+        "Modifica quantità"
+       ]
+      },
+      "… altri 290"
+     ],
+     "deviations": [
+      {
+       "element_id": "Passo_7",
+       "name": "Il fornitore emette fattura",
+       "executed_out_of_order": 163,
+       "left_waiting": 56,
+       "cases_affected": 200
+      },
+      {
+       "element_id": "Passo_10",
+       "name": "Registra consegna",
+       "executed_out_of_order": 150,
+       "left_waiting": 0,
+       "cases_affected": 150
+      },
+      {
+       "element_id": "Passo_13",
+       "name": "Registra fattura",
+       "executed_out_of_order": 119,
+       "left_waiting": 0,
+       "cases_affected": 119
+      },
+      {
+       "element_id": "Parallelo_5",
+       "name": "Parallelo_5",
+       "executed_out_of_order": 0,
+       "left_waiting": 117,
+       "cases_affected": 117
+      },
+      {
+       "element_id": "Scelta_15",
+       "name": "Scelta_15",
+       "executed_out_of_order": 0,
+       "left_waiting": 115,
+       "cases_affected": 115
+      },
+      {
+       "element_id": "Parallelo_4",
+       "name": "Parallelo_4",
+       "executed_out_of_order": 0,
+       "left_waiting": 81,
+       "cases_affected": 81
+      },
+      {
+       "element_id": "Scelta_16",
+       "name": "Scelta_16",
+       "executed_out_of_order": 0,
+       "left_waiting": 17,
+       "cases_affected": 17
+      },
+      {
+       "element_id": "Passo_22",
+       "name": "Paga fattura",
+       "executed_out_of_order": 14,
+       "left_waiting": 0,
+       "cases_affected": 14
+      }
+     ],
+     "unmodeled_activities": {
+      "Annulla consegna": 6,
+      "Annulla fattura registrata": 87,
+      "Annulla fattura successiva": 1,
+      "Cancella ordine": 71,
+      "Crea richiesta d'acquisto": 128,
+      "Il fornitore emette nota di debito": 62,
+      "Modifica approvazione dell'ordine": 23,
+      "Modifica indicatore di consegna": 97,
+      "Modifica indicatore di rifiuto": 1,
+      "Modifica magazzino": 1,
+      "Modifica prezzo": 205,
+      "Modifica quantità": 394,
+      "…": 2
+     },
+     "step_impacts": [
+      {
+       "activity": "Modifica quantità",
+       "cases_with": 383,
+       "cases_without": 2895,
+       "typical_with": 8360340.0,
+       "typical_without": 7433760.0
+      },
+      {
+       "activity": "Modifica prezzo",
+       "cases_with": 197,
+       "cases_without": 3081,
+       "typical_with": 10268400.0,
+       "typical_without": 7505700.0
+      },
+      {
+       "activity": "Crea richiesta d'acquisto",
+       "cases_with": 111,
+       "cases_without": 3167,
+       "typical_with": 6343440.0,
+       "typical_without": 7845600.0
+      },
+      {
+       "activity": "Modifica indicatore di consegna",
+       "cases_with": 86,
+       "cases_without": 3192,
+       "typical_with": 8413260.0,
+       "typical_without": 7782300.0
+      },
+      {
+       "activity": "Annulla fattura registrata",
+       "cases_with": 80,
+       "cases_without": 3198,
+       "typical_with": 15098520.0,
+       "typical_without": 7774260.0
+      },
+      {
+       "activity": "Il fornitore emette nota di debito",
+       "cases_with": 58,
+       "cases_without": 3220,
+       "typical_with": 11643120.0,
+       "typical_without": 7783200.0
+      },
+      {
+       "activity": "Modifica approvazione dell'ordine",
+       "cases_with": 22,
+       "cases_without": 3256,
+       "typical_with": 8358180.0,
+       "typical_without": 7841340.0
+      }
+     ],
+     "unobserved_elements": [],
+     "…": 3
+    },
     "steps": [
      "Crea ordine",
      "Registra consegna",
      "Registra fattura",
      "Il fornitore emette fattura",
      "Paga fattura",
-     "Sblocca pagamento",
-     "Modifica quantità",
-     "Modifica prezzo",
-     "Crea richiesta d'acquisto"
+     "Sblocca pagamento"
     ]
    }
   }
@@ -3592,28 +3868,28 @@
   "resources": 83
  },
  "run": {
-  "commit": "deea3b8b0da7814b6935ab6dfc59533a26d2eb7e",
-  "engine_changes": false,
-  "ran_at": "2026-12-25T20:27:03+00:00",
+  "commit": "a223894aa9b25b1cbee2bd55cd4c0384845053b1",
+  "engine_changes": true,
+  "ran_at": "2026-12-26T11:06:36+00:00",
   "python": "3.14.6",
   "machine": "x86_64",
   "processors": 4,
   "workers": 1,
-  "peak_mb": 226,
+  "peak_mb": 248,
   "seconds": {
-   "compress": 0.03,
-   "read": 0.11,
-   "map": 0.47,
+   "compress": 0.01,
+   "read": 0.06,
+   "map": 0.17,
    "mapping": 0.0,
-   "kpi": 0.13,
-   "comparisons": 0.15,
-   "timings": 0.06,
-   "diagnostics": 0.21,
-   "documents": 0.49,
-   "rules": 0.19,
-   "codes": 0.07,
-   "groups": 1.28,
-   "drawing": 1.82
+   "kpi": 0.07,
+   "comparisons": 0.06,
+   "timings": 0.03,
+   "diagnostics": 0.11,
+   "documents": 0.3,
+   "rules": 0.11,
+   "codes": 0.04,
+   "groups": 2.2,
+   "drawing": 3.47
   }
  }
 }
