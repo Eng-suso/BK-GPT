@@ -135,3 +135,13 @@ def test_every_experiment_draws_the_plan_with_its_words(engine):
     plan = _three()
     assert mined(Told(plan), engine).steps() >= {"s1", "s2", "s3"}
     assert {step.label for step in structure(plan, engine).steps} == {step.label for step in plan.steps}
+
+
+def test_a_told_round_is_kept_when_a_loop_holds_it():
+    plan = _three()
+    plan = plan.model_copy(update={"flow_edges": [*plan.flow_edges, ProcessFlowEdge(id="back", source_id="s3", target_id="s2", label="", condition="se non va")]})
+    behaviour = described(plan, [], verify_plan_provenance(plan, []))
+    body = Block("loop", 1, children=(_steps("sequence", "s2", "s3"), Block("nothing", 1)))
+    first = Block("step", 1, "s1")
+    assert evidence_kept(Block("sequence", 1, children=(first, body)), behaviour) == {"kept": 3}
+    assert evidence_kept(_steps("sequence", "s1", "s2", "s3"), behaviour) == {"kept": 2, "broken": 1}

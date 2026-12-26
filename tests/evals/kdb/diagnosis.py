@@ -102,7 +102,7 @@ def order_kept(said: Mapping[str, AbstractSet[str]], reference: Model, found: Ma
 
 
 #: Dove devono stare, l'una rispetto all'altra, due attivita' legate da una relazione. Un pezzo indivisibile non si giudica.
-_PLACES = {"precedes": "before", "next": "before", "exclusive": "choice", "parallel": "parallel", "returns": "loop"}
+_PLACES = {"precedes": "before", "next": "before", "response": "before", "exclusive": "choice", "parallel": "parallel"}
 
 
 def evidence_kept(block: Block, behaviour: Behaviour) -> Counter[str]:
@@ -115,17 +115,20 @@ def evidence_kept(block: Block, behaviour: Behaviour) -> Counter[str]:
             if not {one.source, one.target} <= drawn:
                 counted["lost"] += 1
                 continue
-            place = _place(block, one.source, one.target)
-            wanted = _PLACES["returns" if one.returns else one.kind]
-            counted["unread" if place == "flow" else "kept" if place == wanted else "broken"] += 1
+            place, repeats = _place(block, one.source, one.target)
+            kept = repeats if one.returns else place == _PLACES.get(one.kind)
+            judged = place != "flow" and (one.returns or one.kind in _PLACES)
+            counted["unread" if not judged else "kept" if kept else "broken"] += 1
     return counted
 
 
-def _place(block: Block, one: str, other: str) -> str:
-    """Il blocco piu' piccolo che tiene insieme le due attivita'; in una sequenza, chi viene prima."""
+def _place(block: Block, one: str, other: str, *, repeats: bool = False) -> tuple[str, bool]:
+    """Come stanno due attivita' nel blocco piu' piccolo che le tiene insieme, e se un giro le contiene tutte e due."""
+    repeats = repeats or block.kind == "loop"
     where = {ref: at for at, child in enumerate(block.children) for ref in (one, other) if ref in child.steps()}
     if where[one] == where[other]:
-        return _place(block.children[where[one]], one, other)
+        return _place(block.children[where[one]], one, other, repeats=repeats)
     if block.kind == "sequence":
-        return "before" if where[one] < where[other] else "after"
-    return block.kind
+        return "before" if where[one] < where[other] else "after", repeats
+    # In un giro il rifacimento viene dopo il corpo, e il corpo dopo il rifacimento.
+    return "before" if block.kind == "loop" else block.kind, repeats
