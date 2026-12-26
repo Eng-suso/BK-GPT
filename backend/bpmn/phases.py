@@ -160,6 +160,8 @@ class PhaseFold:
         # Le fini dei rami paralleli che non tornano nel percorso: chiudono quel
         # ramo, non la fase.
         self.side_ends: set[str] = set()
+        #: Solo il disegno ha una vista d'insieme dove far incontrare le fasi: chi divide in processi no.
+        self.joins_in_overview = False
 
     # --- quali passaggi in quale fase ---------------------------------------
 
@@ -180,6 +182,7 @@ class PhaseFold:
         if len(phases) < 2:
             return
         self.label = {phase.id: phase.label for phase in phases}
+        self.joins_in_overview = True
         step_scope = {step_id: phase.id for phase in phases for step_id in phase.step_ids}
         self._place_nodes(step_scope)
         self._keep_together_what_runs_together()
@@ -394,7 +397,7 @@ class PhaseFold:
             if following is not None and (None not in before or not certain):
                 return following
             # Piu' fasi che arrivano alla fine si incontrano nella vista d'insieme: dentro una di loro sembrerebbe un giro.
-            if len(inside_before) > 1 and all(scope == "" for scope in after):
+            if self.joins_in_overview and len(inside_before) > 1 and all(scope == "" for scope in after):
                 return ""
         elif inside_before:
             return before[0] or next(iter(inside_before))
