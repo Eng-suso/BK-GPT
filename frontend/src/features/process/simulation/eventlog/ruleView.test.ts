@@ -40,6 +40,7 @@ describe("ruleFromDraft", () => {
     const base = { ...EMPTY_RULE, step: "Merce", other: "Paga" };
     expect(ruleFromDraft({ ...base, kind: "after", withinDays: "-1" })).toBeNull();
     expect(ruleFromDraft({ ...base, kind: "at_most", times: "1.5" })).toBeNull();
+    for (const withinDays of ["", "0", "-1"]) expect(ruleFromDraft({ ...EMPTY_RULE, kind: "completed_within", withinDays })).toBeNull();
     // Cio' che resta da un'altra forma non finisce nella regola.
     expect(ruleFromDraft({ ...base, kind: "must_happen", withinDays: "3", each: true })).toEqual({ kind: "must_happen", step: "Merce", other: null, within_days: null, times: null, when: null });
   });
@@ -86,6 +87,7 @@ describe("rules between objects", () => {
     [{ ...base, kind: "linked_amount", step: null, linked: ARTICLES, amount: { column: "Totale", linked_column: "Prezzo", total: "equal", tolerance_percent: 2 } },
       "Totale di «Prezzo» degli oggetti «Articolo» collegati uguale a «Totale» (tolleranza 2%)."],
     [{ ...base, kind: "at_most", step: "Paga", times: 1, object_type: "Fattura" }, "Fattura: «Paga»: massimo 1 esecuzione per oggetto."],
+    [{ ...base, kind: "completed_within", step: null, within_days: 2.5, object_type: "Fattura" }, "Fattura: Durata massima: 2,5 giorni."],
   ];
 
   it.each(RULES)("says the rule and gives it back unchanged: %#", async (rule, words) => {
