@@ -282,7 +282,7 @@ def _in_product(training: list[Order], tested: list[Order], way: str, api: str) 
         training, tested = ([Order(tuple((step, None) for step in order.whole()[0])) for order in ones] for ones in (training, tested))
     with Delir(api) as delir:
         source = delir.load(delir.new_process(), "azienda.csv", to_csv(training), mapping)
-        made = delir.call("POST", f"/event-logs/{source}/processes", json={"name": "Ordini", "detail": "detailed"})
+        made = delir.call("POST", f"/event-logs/{source}/processes", json={"name": "Ordini", "detail": "balanced"})
         delir.wait(made["event_log"]["id"])
         votes, _ = delir.distances(delir.load(made["process"]["id"], "prova.csv", to_csv(tested), mapping), paired=False)
     return [votes[f"O{at}"] == (0, 0) for at in range(len(tested))]

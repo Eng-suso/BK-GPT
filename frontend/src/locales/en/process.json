@@ -1897,7 +1897,10 @@
         "verdict": {
           "close": "Cases follow the designed process",
           "calibrate": "Some cases leave the designed process",
-          "far": "The real process differs from the designed one"
+          "far": "The real process differs from the designed one",
+          "close_observed": "Cases follow the usual behaviour",
+          "calibrate_observed": "Some cases deviate from the usual behaviour",
+          "far_observed": "Many cases deviate from the usual behaviour"
         },
         "fitting_one": "{{fitting}} of {{total}} cases follows the design ({{share}}).",
         "fitting_other": "{{fitting}} of {{total}} cases follow the design ({{share}}).",
@@ -1925,7 +1928,9 @@
           "on_one": "on {{value}} case",
           "on_other": "on {{value}} cases",
           "caution": "This is a link, not proof that the step causes the difference.",
-          "others": "Other steps outside the design: too few finished cases with the step, or without it, to compare"
+          "others": "Other steps outside the design: too few finished cases with the step, or without it, to compare",
+          "title_observed": "Effect of rare activities on duration",
+          "others_observed": "Other rare activities: too few completed cases for a comparison"
         },
         "unobserved": "Design steps no case executed: {{steps}}.",
         "details": "Details for specialists",
@@ -1972,6 +1977,31 @@
           "name": "Precision",
           "method": "Precision method",
           "methodValue": "Escaping edges (ETC) on the same net"
+        },
+        "intro_observed": "Cases compared with the model derived from the log, which also includes the activities not shown in the design.",
+        "notViolations": "Deviations from usual behaviour, not violations",
+        "notViolationsHint": "A deviation flags a case that is unusual compared with the others. Business rule violations are checked in the “Rules” section.",
+        "openRules": "Check the rules",
+        "notDrawn": "Not shown in the design",
+        "fitting_observed_one": "{{fitting}} of {{total}} cases follows the usual behaviour ({{share}}).",
+        "fitting_observed_other": "{{fitting}} of {{total}} cases follow the usual behaviour ({{share}}).",
+        "onlyUnmodeled_observed_one": "One more case ({{share}}) deviates only because of rare activities outside the model.",
+        "onlyUnmodeled_observed_other": "Another {{value}} cases ({{share}}) deviate only because of rare activities outside the model.",
+        "fitnessScope_observed": "Fitness only measures the activities in the model: {{value}} of {{total}} events ({{share}}) belong to rare activities outside it. Cases that contain them count as deviations.",
+        "where_observed": "Where deviations concentrate",
+        "noDeviations_observed": "No activity skipped or done out of order.",
+        "paths_observed": "Unusual paths",
+        "pathUnmodeled_observed": "Rare activities: {{steps}}",
+        "unmodeled_observed": "Rare activities outside the model",
+        "hidden": {
+          "title": "Activities not shown in the design",
+          "hint": "The design shows {{shown}} of the model's {{activities}} activities. The others still count in the comparison: performing them is not a deviation.",
+          "activity": "Activity",
+          "position": "Usual position",
+          "cases": "Cases",
+          "between": "between “{{after}}” and “{{before}}”",
+          "atStart": "before “{{before}}”",
+          "atEnd": "after “{{after}}”"
         }
       },
       "times": {
@@ -2644,24 +2674,24 @@
           "balanced": "Balanced (recommended)",
           "detailed": "Complete",
           "hint": {
-            "essential": "Activities in at least 10% of cases and main paths. Compact model, lower coverage.",
-            "balanced": "Activities and paths selected from the data: best trade-off between case coverage (fitness) and model precision.",
-            "detailed": "Activities in at least 1% of cases, rare paths included. Higher coverage, more complex model."
+            "essential": "Activities in at least 10% of cases and main paths. Quick to read.",
+            "balanced": "Activities and paths selected from the data: the simplest design among those that best describe the cases.",
+            "detailed": "Every activity and path in the model, including the rare ones."
           }
         },
         "table": "Groups and models",
         "group": "Group",
         "cases": "Cases",
-        "steps": "Activities in the model",
+        "steps": "Activities in the design",
         "process": "Process",
         "all": "All cases",
-        "leftOut_one": "{{count}} excluded",
-        "leftOut_other": "{{count}} excluded",
+        "leftOut_one": "{{count}} not shown",
+        "leftOut_other": "{{count}} not shown",
         "stepList": "Activities by group",
         "inside": "Included",
-        "outside": "Excluded for low frequency",
+        "outside": "Not shown",
         "outsideStep": "{{activity}} ({{cases}})",
-        "outsideNote": "A model contains at most 60 activities, up to 100 at the “Complete” level when the process is regular. Excluded activities stay in the log and count as outside the model in the conformance analysis.",
+        "outsideNote": "The levels simplify how the same model is read: activities not shown stay in the log and in the conformance analysis. The model includes the activities present in at least 1% of cases, at most 60 (100 when the process is regular).",
         "create": "Create the process",
         "createLabel": "Create the process for {{group}}",
         "createAll": "Create all ({{count}})",
@@ -2677,7 +2707,7 @@
         "ungrouped_other": "{{value}} cases not assigned: “{{column}}” value missing or not unique.",
         "origin": "Data taken from another file: cases with {{column}} = “{{value}}”.",
         "originAll": "Data taken from the file of another process: all cases.",
-        "method": "Method: Inductive Miner (IMf). The percentages on the paths are the share of passages observed.",
+        "method": "Method: Inductive Miner adapted to the log. The percentages on the paths are the share of passages observed.",
         "open": "Open the drawing",
         "openLabel": "Open the drawing of {{name}}"
       },

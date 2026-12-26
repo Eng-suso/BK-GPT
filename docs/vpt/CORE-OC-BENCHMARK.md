@@ -21,13 +21,13 @@ MD5 di tutti i file verificati allo scarico. Gli estratti (`bpic2019-demo`) non 
 `scripts/case_baseline.py` fa rispondere i dieci motori con le stesse scelte e ne salva l'impronta e i valori. Due esecuzioni con un ordinamento
 interno diverso danno le stesse impronte (provato su BPI 2019 intero, tutti e dieci i motori).
 
-| Log | Righe lette | Eventi tenuti | Casi | Casi che seguono il disegno | Fitness | Precision | Tempo | Memoria |
+| Log | Righe lette | Eventi tenuti | Casi | Casi abituali | Fitness | Precision | Tempo | Memoria |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| BPI 2019 demo | 19.476 | 19.466 | 3.427 | 2.879 | 0,991 | 0,999 | 3 s | 0,2 GB |
-| BPI 2017 | 1.202.267 | 475.306 | 31.509 | 15.611 | 0,976 | 0,835 | 142 s | 5,6 GB |
-| BPI 2019 | 1.595.923 | 1.595.923 | 251.734 | 170.672 | 0,972 | 1,000 | 319 s | 7,6 GB |
+| BPI 2019 demo | 19.476 | 19.466 | 3.427 | 3.070 | 0,995 | 0,818 | 3 s | 0,2 GB |
+| BPI 2017 | 1.202.267 | 475.306 | 31.509 | 30.086 | 0,999 | 0,728 | 142 s | 5,6 GB |
+| BPI 2019 | 1.595.923 | 1.595.923 | 251.734 | 218.302 | 0,990 | 0,713 | 319 s | 7,6 GB |
 
-Disegno al livello «Equilibrato». Tempo e memoria su 4 processori con altre misure in corso: sono un ordine di grandezza. Il confronto del 10% di
+Giudica il modello di riferimento, qualunque livello mostri il disegno (dal 2026-12-26). Tempo e memoria sono ancora quelli di OC-M0. Tempo e memoria su 4 processori con altre misure in corso: sono un ordine di grandezza. Il confronto del 10% di
 OC-M1 va fatto a macchina libera, prima e dopo.
 
 - **BPI 2017 perde metà delle righe.** 598.734 hanno uno stato che DeliR non conosce (sospensione, ripresa, assegnazione) e 86.365 sono inizi senza
@@ -220,43 +220,45 @@ Camunda. «Inductive» è l'algoritmo che PM4Py usa per la rete a oggetti; «fil
 
 | Log | Tipo | DeliR | Inductive | Inductive filtrato | Oggetti misurati |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Procure-to-Pay | goods receipt | 0,927 | 0,731 | 0,810 | 200 |
+| Procure-to-Pay | goods receipt | 0,976 | 0,731 | 0,810 | 200 |
 | Procure-to-Pay | invoice receipt | 0,972 | 0,875 | 0,875 | 200 |
 | Procure-to-Pay | material | 1,000 | 1,000 | 1,000 | 200 |
 | Procure-to-Pay | payment | 1,000 | 1,000 | 1,000 | 200 |
 | Procure-to-Pay | purchase_order | 0,979 | 0,979 | 0,979 | 200 |
 | Procure-to-Pay | purchase_requisition | 1,000 | 1,000 | 1,000 | 200 |
 | Procure-to-Pay | quotation | 0,979 | 0,979 | 0,987 | 200 |
-| **Procure-to-Pay** | **media** | **0,980** | **0,938** | **0,950** | |
+| **Procure-to-Pay** | **media** | **0,987** | **0,938** | **0,950** | |
 | Order Management | orders | 1,000 | 1,000 | 1,000 | 200 |
-| Order Management | items | 0,972 | 0,598 | 0,614 | 200 |
+| Order Management | items | 0,980 | 0,598 | 0,614 | 200 |
 | Order Management | packages | 0,999 | 0,999 | 0,999 | 200 |
-| **Order Management** | **media** | **0,990** | **0,865** | **0,871** | |
+| **Order Management** | **media** | **0,993** | **0,865** | **0,871** | |
 | Camunda Modeler | commit | 0,991 | 0,838 | 0,838 | 200 |
-| Camunda Modeler | external_issue | 0,984 | 0,649 | 0,739 | 200 |
-| Camunda Modeler | issue_type | 0,903 | 0,537 | 0,895 | 4 |
+| Camunda Modeler | external_issue | 0,961 | 0,649 | 0,739 | 200 |
+| Camunda Modeler | issue_type | 0,683 | 0,537 | 0,895 | 4 |
 | Camunda Modeler | project | 1,000 | 1,000 | 1,000 | 1 |
-| Camunda Modeler | pull_request | 0,871 | 0,070 | 0,135 | 12 |
 | Camunda Modeler | release | 1,000 | 1,000 | 1,000 | 122 |
 | Camunda Modeler | team | 0,796 | 0,796 | 0,856 | 2 |
-| **Camunda Modeler** | **media** | **0,935** | **0,698** | **0,780** | |
+| **Camunda Modeler** | **media** | **0,905** | **0,803** | **0,888** | |
 
-In media DeliR è avanti su tutti e tre i log. **Dove perde**: «quotation» di 0,008 e «team» di 0,060, contro il filtrato.
+Rifatta il 2026-12-26 sul disegno che è una vista del modello di riferimento. In media DeliR è avanti su tutti e tre i log. **Dove perde** contro il filtrato:
+«quotation» di 0,008, «team» di 0,060 e «issue_type» di 0,212, che però ha 4 oggetti. **Rispetto al 2026-12-24** salgono «goods receipt» (0,927 → 0,976) e «items»
+(0,972 → 0,980); scendono «external_issue» (0,984 → 0,961) e «issue_type» (0,903 → 0,683). «pull_request», che era a 0,871, non si misura più: la media di
+Camunda (0,935 con quel tipo) non si confronta con quella di prima.
 
-**Non misurati**, e fuori dalla media: «customers», «products» ed «employees», con percorsi oltre i 60 passi; «issue» e «user», dove il programma
-pubblicato allinea 1 e 7 oggetti su 30 nel tempo dato e non finisce la precision delle sue reti.
+**Non misurati**, e fuori dalla media: «customers», «products» ed «employees», con percorsi oltre i 60 passi; «pull_request», «issue» e «user», dove il programma
+pubblicato non finisce nel tempo dato: su «pull_request» allinea 8 oggetti su 30, con fitness 1, e non arriva alla precision del disegno. «user» non è stato riprovato.
 
 **Rete intera.** Fitness e precision a oggetti (Adams e van der Aalst, 2021), calcolate da ocpa sui primi eventi del log.
 
 | Log, tipi | Eventi | DeliR | Inductive | Inductive filtrato |
 | --- | ---: | ---: | ---: | ---: |
-| Procure-to-Pay, tutti i sei | 40 | 0,954 | 0,954 | 0,954 |
-| Order Management, orders + items + packages | 40 | 0,722 | 0,725 | 0,725 |
-| Order Management, orders + items | 50 | 0,701 | 0,520 | 0,520 |
+| Procure-to-Pay, tutti i sei | 40 | 0,929 | 0,954 | 0,954 |
+| Order Management, orders + items + packages | 40 | non misurabile | 0,725 | 0,725 |
+| Order Management, orders + items | 50 | non misurabile | 0,520 | 0,520 |
 
 ocpa fonde gli stati con gli stessi gettoni e tiene il primo che trova: il numero dipende dall'ordine, che lo script tiene fisso. Oltre 70.000 stati
-rinuncia, e quella prova non si conta: per questo le finestre sono corte. Con 40 eventi i metodi quasi non si distinguono; su Order Management DeliR
-perde di 0,003.
+rinuncia, e quella prova non si conta: per questo le finestre sono corte. Su Procure-to-Pay DeliR perde di 0,025. Su Order Management
+i riquadri ripetuti moltiplicano gli stati e ocpa rinuncia dopo 28 eventi: il numero di prima (0,722 e 0,701) non vale per il disegno di oggi.
 
 **Che cosa ha trovato la misura.** Il disegno di «pull_request» cominciava con un passo che solo il 19% dei casi fa per primo. La precision non guarda
 più un caso da dove esce dal disegno, quindi tagliare l'inizio la faceva salire. Ora un disegno che non ammette l'inizio più frequente non si sceglie:
@@ -265,7 +267,7 @@ quel tipo passa da 0 a 0,871 e gli altri disegni non cambiano.
 **Regressione.** 10 motori con le stesse risposte su BPI 2017, BPI 2019 intero e l'estratto.
 
 **Tempo.** Vista d'insieme con il file da riaprire: 14,5 s e 525 MB con 150.283 eventi (156,6 MB, limite 60 s). Un disegno: sotto i 3 s per quasi tutti i
-tipi; 25 s per «issue», uno o due minuti per «products», «pull_request» e «user», che hanno percorsi lunghi e quasi tutti diversi. Poi la risposta resta pronta.
+tipi; 27 s per «issue», 60 s per «pull_request», 18 s per «user» (erano 146), 21 s per «products» (erano 53). Poi la risposta resta pronta.
 
 ## 10. OC-M6: regole fra oggetti
 

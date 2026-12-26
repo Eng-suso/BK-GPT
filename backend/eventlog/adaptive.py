@@ -58,6 +58,8 @@ from backend.eventlog.unfinished import finished
 
 #: Le quote provate: sotto, un passaggio e' un errore di registrazione.
 SHARES = (0.005, 0.01, 0.02, 0.035, 0.05, 0.08, 0.12, 0.18)
+#: Con un'attivita' sola resta da dire se di solito si ripete.
+_ONE_STEP_SHARE = 0.05
 #: Oltre questa evidenza due passi hanno un ordine. Fra passi di rami diversi, sui processi
 #: con verita' nota, non si supera 4,5; fra passi in fila non si scende sotto 6.
 _ORDERED = 5.5
@@ -81,6 +83,9 @@ def discover_adaptive(variants: Variants) -> Block:
     Lo stesso log da' sempre lo stesso disegno.
     """
     log = everyone = finished(Counter(dict(sorted((trace, times) for trace, times in variants.items() if times))))
+    if len({step for trace in log for step in trace}) == 1:
+        # Alterare un caso ne cambia solo la lunghezza, e di solito ne da' un altro vero: l'esame non dice niente.
+        return adaptive_with(log, _ONE_STEP_SHARE)
     trial = held_out(log)
     if trial is None:
         return adaptive_with(log, SHARES[0])

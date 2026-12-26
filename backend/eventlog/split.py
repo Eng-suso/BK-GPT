@@ -20,34 +20,33 @@ from typing import Literal
 
 from backend.eventlog.compact import Compact, compacted
 from backend.eventlog.adaptive import discover_adaptive
-from backend.eventlog.balance import discover_balanced, only
+from backend.eventlog.balance import only
 from backend.eventlog.comparisons import MAX_GROUPS, MIN_GROUP_CASES, UnknownChoice, case_columns, combined
-from backend.eventlog.discovery import Block, discover
+from backend.eventlog.discovery import Block, Trace
 from backend.eventlog.mapping import ColumnMapping
 from backend.eventlog.model import EventLog
 from backend.eventlog.ocel import Ocel
 from backend.eventlog.ocel_writing import write
-from backend.eventlog.ordered import in_usual_order
 from backend.eventlog.readers import Table
+from backend.eventlog.views import view_of
 
 Detail = Literal["essential", "balanced", "detailed"]
 
 
-#: Un passo entra nel disegno se compare almeno in questa quota di casi. "essential" ignora anche i
-#: passaggi meno frequenti (``discover``). "detailed" sceglie da solo quanto semplificare: il disegno che
-#: distingue meglio i casi veri da quelli alterati (``adaptive``). "balanced" sceglie passi e percorsi
-#: insieme: piu' casi spiegati possibile senza strade che nessuno prende (``balance``).
-_STEP_SHARE: dict[Detail, float] = {"essential": 0.10, "balanced": 0.0, "detailed": 0.01}
-_ESSENTIAL_RARE = 0.40
+#: Il modello di riferimento e' uno, il disegno che distingue meglio i casi veri da quelli alterati (``adaptive``): «detailed»
+#: lo mostra com'e', gli altri livelli ne sono viste semplificate (``views``). Un passo ci entra se compare almeno in questa quota di casi.
+_STEP_SHARE = 0.01
+#: Un caso piu' lungo e' un oggetto che vive quanto il log. Cercare la forma costa il quadrato dei passi: 4 casi su 981 costavano 7 minuti.
+_LONGEST = 10_000
 
 #: Gli ultimi disegni calcolati, per impronta dei casi: chi guarda i gruppi poi ne crea i processi.
 #: L'impronta, non i casi, che possono occupare molta memoria.
 _DRAWN: dict[bytes, Block] = {}
 _MAX_DRAWN = 32
 
-#: Oltre, restano i passi piu' frequenti: il disegno non si legge piu' e impaginarlo dura minuti.
+#: Oltre, restano i passi piu' frequenti: ricavarlo e impaginarlo dura minuti.
 MAX_STEPS = 60
-#: Il disegno dettagliato si chiede per vedere tutto, e i passi che mancano fanno sembrare irregolari casi normali. Ne tiene di
+#: I passi che mancano fanno sembrare irregolari casi normali. Ne tiene di
 #: piu' se il processo e' regolare: quasi tutti i passaggi (``_MOST``) stanno in poche coppie di passi per ognuno.
 MAX_STEPS_WHEN_REGULAR, _PAIRS_EACH, _MOST = 100, 4, 0.95
 
@@ -212,11 +211,11 @@ def sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
             variants[trace] += times
         for step in {step for trace in traces for step in trace}:
             having[step] += times
-    enough = inside.total() * _STEP_SHARE[detail]
+    enough = inside.total() * _STEP_SHARE
     ordered = sorted(having.items(), key=lambda item: (-item[1], item[0]))
     # Tanti passi, tutti rari: meglio il piu' frequente che un foglio vuoto.
     most = MAX_STEPS
-    if detail == "detailed" and len(ordered) > MAX_STEPS and _regular(variants, {step for step, _ in ordered[:MAX_STEPS_WHEN_REGULAR]}):
+    if len(ordered) > MAX_STEPS and _regular(variants, {step for step, _ in ordered[:MAX_STEPS_WHEN_REGULAR]}):
         most = MAX_STEPS_WHEN_REGULAR
     kept = {step for step, count in ordered[:most] if count >= enough} or {ordered[0][0]}
     block = _drawn(only(variants, kept), detail)
@@ -236,6 +235,11 @@ def _regular(variants: Counter[tuple[str, ...]], steps: set[str]) -> bool:
     return sum(times for _, times in pairs.most_common(_PAIRS_EACH * len(steps))) >= _MOST * pairs.total()
 
 
+def _of_usual_length(variants: Counter[Trace]) -> Counter[Trace]:
+    """I casi da cui si cerca la forma: tutti, se sono tutti lunghissimi."""
+    return Counter({trace: times for trace, times in variants.items() if len(trace) <= _LONGEST}) or variants
+
+
 def _drawn(variants: Counter[tuple[str, ...]], detail: Detail) -> Block:
     mark = sha256(detail.encode())
     for item in sorted(variants.items()):
@@ -243,12 +247,7 @@ def _drawn(variants: Counter[tuple[str, ...]], detail: Detail) -> Block:
     key = mark.digest()
     block = _DRAWN.get(key)
     if block is None:
-        if detail == "balanced":
-            block = discover_balanced(variants)
-        elif detail == "detailed":
-            block = discover_adaptive(variants)
-        else:
-            block = in_usual_order(discover(variants, rare=_ESSENTIAL_RARE), variants)
+        block = discover_adaptive(_of_usual_length(variants)) if detail == "detailed" else view_of(_drawn(variants, "detailed"), variants, detail)
         _DRAWN[key] = block
         while len(_DRAWN) > _MAX_DRAWN:
             _DRAWN.pop(next(iter(_DRAWN)), None)

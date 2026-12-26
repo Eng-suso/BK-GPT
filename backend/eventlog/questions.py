@@ -24,6 +24,7 @@ from backend.eventlog import (
     measured,
     object_rules,
     ocel_writing,
+    reference,
     rules,
     split,
     timings,
@@ -31,6 +32,7 @@ from backend.eventlog import (
 from backend.eventlog.anomalies import anomalies
 from backend.eventlog.associations import associations
 from backend.eventlog.changes import changes, compare_periods
+from backend.eventlog.drawing import Drawing
 from backend.eventlog.export import Exported
 from backend.eventlog.kpi import summarize
 from backend.eventlog.mapping import apply_mapping
@@ -74,6 +76,17 @@ def diagnose(prepared: Prepared, **choices: Any) -> diagnostics.Diagnostics:
 def measure_times(prepared: Prepared, **choices: Any) -> timings.Timings:
     log, mapping, _ = prepared.mapped()
     return timings.measure_times(log, prepared.table, mapping, **choices)
+
+
+def reference_model(prepared: Prepared, *, matches: dict[str, str | None]) -> Drawing:
+    log, _, _ = prepared.mapped()
+    return reference.reference_model(log, matches)
+
+
+def hidden_steps(prepared: Prepared, *, named: dict[str, str], known: frozenset[str], shown: frozenset[str]) -> tuple[reference.HiddenStep, ...]:
+    log, _, _ = prepared.mapped()
+    paths = Counter(tuple(named.get(step, step) for step in path) for paths in log.paths().values() for path in paths)
+    return reference.hidden_steps(paths, known, shown)
 
 
 def replay(prepared: Prepared, *, bpmn_xml: str, matches: dict[str, str | None]) -> conformance.ConformanceResult:

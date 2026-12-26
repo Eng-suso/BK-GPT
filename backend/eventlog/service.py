@@ -19,7 +19,8 @@ from backend.eventlog.alignment import CaseCorrections
 from backend.eventlog.analysis import Preview
 from backend.eventlog.bpmn_match import ModelElement
 from backend.eventlog.compact import Content, ContentTooLarge, compacted, whole
-from backend.eventlog.conformance import ConformanceModelError
+from backend.eventlog.conformance import ConformanceModelError, ConformanceResult
+from backend.eventlog.drawing import Drawing
 from backend.eventlog.export import Exported
 from backend.eventlog.habits import Habits
 from backend.eventlog.linked_tables import LinkedTables
@@ -28,6 +29,7 @@ from backend.eventlog.ocel_reading import SUFFIXES as OCEL_SUFFIXES
 from backend.eventlog.ocel_writing import OcelFormat
 from backend.eventlog.readers import UNSUPPORTED, EventLogFileError, read_uploaded_table, uploaded_sheets
 from backend.eventlog.recent import Recent
+from backend.eventlog.reference import Reference, one_name, still_as_drawn
 from backend.eventlog.relations import Relations, SourceTable, discover
 from backend.schemas.eventlog import (
     ActivityMatchReportResponse,
@@ -49,12 +51,14 @@ from backend.schemas.eventlog import (
     EventLogPreviewResponse,
     EventLogResponse,
     EventLogTimingsResponse,
+    HiddenStepResponse,
     LifecycleStateResponse,
     MeasuredParameterResponse,
     MeasuredParametersResponse,
     ObjectTypeChoice,
     ObjectTypeResponse,
     QualityReportResponse,
+    ReferenceModelResponse,
     LinkedTablesResponse,
     ResourceMatchReportResponse,
     TableColumnsResponse,
@@ -67,7 +71,7 @@ from backend.schemas.eventlog import (
 from backend.simulation.engine import get_engine
 from backend.simulation.parameter_proposals import week_windows
 from backend.simulation.scenario_builder import describe_scenario_template
-from backend.workspace_database import get_bpmn_model, get_process
+from backend.workspace_database import first_bpmn_from, get_bpmn_model, get_process
 from backend.workspace_database.storage_quota import ensure_storage_room
 
 _NO_DELIMITER = "Solo un file CSV ha un separatore."
@@ -557,6 +561,12 @@ def _depends_on(log: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_
     )
 
 
+#: Origine della versione BPMN: il disegno non l'ha fatto ne' una persona ne' un agente.
+BPMN_SOURCE = "event_log"
+#: Ricavare il modello dura secondi, minuti con i log piu' grandi: dallo stesso log viene sempre lo stesso.
+_models: Recent[Drawing] = Recent(32)
+#: I confronti gia' fatti, con il disegno e con il modello di cui e' una vista.
+_replayed: Recent[ConformanceResult] = Recent(32)
 #: Impararle rilegge un secondo file.
 _learned: Recent[Habits] = Recent(8)
 #: Le correzioni di tutti i casi: l'elenco si legge una pagina alla volta.
@@ -570,21 +580,39 @@ def _source_of_drawing(process_id: str) -> tuple[EventLogResponse, EventLogAnaly
     return (source, analysis) if source and analysis else None
 
 
-def _habits(source: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_xml: str) -> Habits:
+def _matches(analysis: EventLogAnalysisResponse) -> dict[str, str | None]:
+    return {match.activity: match.element_id for match in analysis.activities.matches}
+
+
+def _reference(process_id: str, source: tuple[EventLogResponse, EventLogAnalysisResponse] | None, bpmn_xml: str) -> Reference | None:
+    """Il modello di cui il disegno e' una vista; ``None`` se il disegno non viene da un log o qualcuno ne ha cambiato il percorso."""
+    process = get_process(process_id)
+    if source is None or process is None:
+        return None
+    drawn = first_bpmn_from(process["bpmn_model_id"], BPMN_SOURCE)
+    if drawn is None or not still_as_drawn(drawn, bpmn_xml):
+        return None
+    log, analysis = source
+    matches = _matches(analysis)
+
+    def model() -> Drawing:
+        _, file, mapping = mapped_log(log.id)
+        return workbench.run(file, mapping, questions.reference_model, matches=matches)
+
+    return Reference(_models.get(_depends_on(log, analysis, ""), model), one_name(matches), bpmn_xml)
+
+
+def _habits(source: EventLogResponse, analysis: EventLogAnalysisResponse, bpmn_xml: str, matches: dict[str, str | None]) -> Habits:
     """Le abitudini del log da cui e' stato ricavato il disegno."""
     def learn() -> Habits:
         _, file, mapping = mapped_log(source.id)
-        return _on_drawing(file, mapping, analysis, bpmn_xml, questions.learn_habits)
+        return _compared(file, mapping, bpmn_xml, matches, questions.learn_habits)
 
     return _learned.get(_depends_on(source, analysis, bpmn_xml), learn)
 
 
-def _replay[T](replay: _Replayable, question: Callable[..., T], **choices: Any) -> T:
-    return _on_drawing(replay.file, replay.mapping, replay.analysis, replay.bpmn_xml, question, **choices)
-
-
-def _on_drawing[T](
-    file: workbench.LogFile, mapping: ColumnMapping, analysis: EventLogAnalysisResponse, bpmn_xml: str,
+def _compared[T](
+    file: workbench.LogFile, mapping: ColumnMapping, bpmn_xml: str, matches: dict[str, str | None],
     question: Callable[..., T], **choices: Any,
 ) -> T:
     """Raises: ConformanceUnavailable se il disegno non si puo' riprodurre."""
@@ -594,7 +622,7 @@ def _on_drawing[T](
         return workbench.run(
             file, mapping, question,
             bpmn_xml=get_engine().prepare_bpmn(bpmn_xml),
-            matches={m.activity: m.element_id for m in analysis.activities.matches},
+            matches=matches,
             **choices,
         )
     except ConformanceModelError as exc:
@@ -609,11 +637,18 @@ def conformance_cases(event_log_id: str, *, offset: int, limit: int) -> Conforma
     """
     replay = _replayable(event_log_id)
     source = _source_of_drawing(replay.log.process_id)
-    key = _depends_on(replay.log, replay.analysis, replay.bpmn_xml)
+    reference = _reference(replay.log.process_id, source, replay.bpmn_xml)
+    xml = reference.model.xml if reference else replay.bpmn_xml
+    key = _depends_on(replay.log, replay.analysis, xml)
     if source:
         key += _depends_on(*source, replay.bpmn_xml)
-    found = _corrected.get(key, lambda: _replay(
-        replay, questions.count_corrections, usual=_habits(*source, replay.bpmn_xml) if source else None
+
+    def matches(analysis: EventLogAnalysisResponse) -> dict[str, str | None]:
+        return reference.matches(_matches(analysis)) if reference else _matches(analysis)
+
+    found = _corrected.get(key, lambda: _compared(
+        replay.file, replay.mapping, xml, matches(replay.analysis), questions.count_corrections,
+        usual=_habits(*source, xml, matches(source[1])) if source else None,
     ))
     return ConformanceCasesResponse(
         total=len(found.cases),
@@ -639,26 +674,32 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
             che non si puo' riprodurre.
     """
     replay = _replayable(event_log_id)
-    result = _replay(replay, questions.replay)
     log, analysis = replay.log, replay.analysis
+    result = drawn = _replay(replay, replay.bpmn_xml, _matches(analysis))
+    reference = _reference(log.process_id, _source_of_drawing(log.process_id), replay.bpmn_xml)
+    not_drawn: frozenset[str] = frozenset()
+    if reference is not None:
+        result, not_drawn = reference.on_drawing(_replay(replay, reference.model.xml, reference.matches(_matches(analysis))))
 
     # Un BPMN cambiato dopo l'abbinamento si legge dalle due versioni nella risposta.
     names = {m.element_id: m.name for m in analysis.activities.unobserved_elements}
-    names.update({d.element_id: d.name for d in result.deviations})
+    names.update({d.element_id: d.name for d in drawn.deviations})
     return EventLogConformanceResponse(
         event_log=log,
         bpmn_version_id=replay.bpmn_version_id,
         mapping_bpmn_version_id=analysis.activities.bpmn_version_id,
+        reference=_reference_response(replay, reference) if reference else None,
         fitness=result.fitness,
+        # Quanto si usa davvero del disegno, e i suoi riquadri senza casi: di cio' che si vede nel canvas.
         precision=ConformancePrecisionResponse(
-            value=result.precision.value,
-            allowed=result.precision.allowed,
-            unused=result.precision.unused,
+            value=drawn.precision.value,
+            allowed=drawn.precision.allowed,
+            unused=drawn.precision.unused,
             unused_paths=[
                 UnusedPathResponse(after=path.after, element_id=path.element_id, name=path.name, cases=path.cases)
-                for path in result.precision.unused_paths[:CONFORMANCE_UNUSED_PATHS_IN_RESPONSE]
+                for path in drawn.precision.unused_paths[:CONFORMANCE_UNUSED_PATHS_IN_RESPONSE]
             ],
-        ) if result.precision else None,
+        ) if drawn.precision else None,
         cases=result.cases,
         fitting_cases=result.fitting_cases,
         fitting_share=result.fitting_share,
@@ -672,6 +713,7 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
                 executed_out_of_order=d.executed_out_of_order,
                 left_waiting=d.left_waiting,
                 cases_affected=d.cases_affected,
+                on_drawing=d.element_id not in not_drawn,
             )
             for d in result.deviations
         ],
@@ -700,11 +742,27 @@ def conformance(event_log_id: str) -> EventLogConformanceResponse:
         ],
         unobserved_elements=[
             {"element_id": element, "name": names.get(element, element)}
-            for element in result.unobserved_elements
+            for element in drawn.unobserved_elements
         ],
         excluded_variants=result.excluded_variants,
         excluded_cases=result.excluded_cases,
         warnings=[ConformanceWarningResponse(code=w.code, params=dict(w.params)) for w in result.warnings],
+    )
+
+
+def _replay(replay: _Replayable, bpmn_xml: str, matches: dict[str, str | None]) -> ConformanceResult:
+    return _replayed.get(
+        _depends_on(replay.log, replay.analysis, bpmn_xml),
+        lambda: _compared(replay.file, replay.mapping, bpmn_xml, matches, questions.replay),
+    )
+
+
+def _reference_response(replay: _Replayable, reference: Reference) -> ReferenceModelResponse:
+    known, shown = frozenset(reference.model.elements), frozenset(reference.names.values())
+    named = reference.named(_matches(replay.analysis))
+    hidden = workbench.run(replay.file, replay.mapping, questions.hidden_steps, named=named, known=known, shown=shown)
+    return ReferenceModelResponse(
+        activities=len(known), shown=len(known & shown), hidden=[HiddenStepResponse(**asdict(step)) for step in hidden]
     )
 
 

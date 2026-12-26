@@ -322,6 +322,8 @@ class ConformanceDeviationResponse(BaseModel):
     left_waiting: int
     # Casi distinti con almeno una delle due deviazioni.
     cases_affected: int
+    # Falso: l'attivita' sta nel modello di riferimento ma il disegno non la mostra.
+    on_drawing: bool
 
 
 class ConformanceVariantResponse(BaseModel):
@@ -370,6 +372,23 @@ class ConformancePrecisionResponse(BaseModel):
     unused_paths: list[UnusedPathResponse]
 
 
+class HiddenStepResponse(BaseModel):
+    """Un'attivita' del modello che il disegno non mostra, e fra quali riquadri si fa di solito (``None``: l'inizio o la fine)."""
+
+    activity: str
+    cases: int
+    after: str | None
+    before: str | None
+
+
+class ReferenceModelResponse(BaseModel):
+    """Il modello ricavato dal log di cui il disegno e' una vista semplificata."""
+
+    activities: int
+    shown: int
+    hidden: list[HiddenStepResponse]
+
+
 class EventLogConformanceResponse(BaseModel):
     """Token-based replay dei casi reali sul BPMN corrente del processo."""
 
@@ -378,6 +397,9 @@ class EventLogConformanceResponse(BaseModel):
     # l'abbinamento: se differiscono, il risultato va riletto con cautela.
     bpmn_version_id: int | None
     mapping_bpmn_version_id: int | None
+    # Con che cosa si confrontano i casi. Il modello: gli scostamenti sono comportamenti insoliti, non regole violate.
+    # ``None``: il disegno, che qualcuno ha scritto o cambiato.
+    reference: ReferenceModelResponse | None
     fitness: float
     # None se nessun caso comincia come vuole il disegno.
     precision: ConformancePrecisionResponse | None

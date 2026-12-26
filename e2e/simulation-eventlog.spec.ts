@@ -89,8 +89,8 @@ const GROUP_VALIDATION = { ...VALIDATION, replications: 2, simulatedCases: [280,
 const CONFORMANCE = {
   event_log: ANALYSIS.event_log, bpmn_version_id: 1, mapping_bpmn_version_id: 1,
   only_unmodeled_cases: 0, events: 60, unmodeled_events: 0,
-  fitness: 0.94, precision: { value: 0.9, allowed: 10, unused: 1, unused_paths: [{ after: null, element_id: "B", name: "Approva richiesta", cases: 1 }] }, cases: 3, fitting_cases: 2, fitting_share: 2 / 3,
-  deviations: [{ element_id: "B", name: "Approva richiesta", executed_out_of_order: 0, left_waiting: 1, cases_affected: 1 }],
+  fitness: 0.94, precision: { value: 0.9, allowed: 10, unused: 1, unused_paths: [{ after: null, element_id: "B", name: "Approva richiesta", cases: 1 }] }, reference: null, cases: 3, fitting_cases: 2, fitting_share: 2 / 3,
+  deviations: [{ element_id: "B", name: "Approva richiesta", executed_out_of_order: 0, left_waiting: 1, cases_affected: 1, on_drawing: true }],
   variants: [
     { activities: ["Verifica documentazione", "Approva richiesta", "Archivia"], cases: 2, fitness: 1, fits: false, out_of_order: [], waiting: [], unmodeled: ["Archivia"] },
     { activities: ["Verifica documentazione", "Archivia"], cases: 1, fitness: 0.8, fits: false, out_of_order: [], waiting: ["B"], unmodeled: ["Archivia"] },

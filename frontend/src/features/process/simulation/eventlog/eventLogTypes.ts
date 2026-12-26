@@ -284,6 +284,12 @@ export const conformanceSchema = z.object({
     unused: z.number(),
     unused_paths: z.array(z.object({ after: z.string().nullable(), element_id: z.string(), name: z.string(), cases: z.number() })),
   }).nullable(),
+  // Il modello ricavato dal log di cui il disegno e' una vista. Null: i casi si confrontano con il disegno.
+  reference: z.object({
+    activities: z.number(),
+    shown: z.number(),
+    hidden: z.array(z.object({ activity: z.string(), cases: z.number(), after: z.string().nullable(), before: z.string().nullable() })),
+  }).nullable(),
   cases: z.number(),
   fitting_cases: z.number(),
   fitting_share: z.number(),
@@ -296,6 +302,7 @@ export const conformanceSchema = z.object({
     executed_out_of_order: z.number(),
     left_waiting: z.number(),
     cases_affected: z.number(),
+    on_drawing: z.boolean(),
   })),
   variants: z.array(z.object({
     activities: z.array(z.string()),

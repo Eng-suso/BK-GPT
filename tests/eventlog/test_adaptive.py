@@ -78,3 +78,10 @@ def test_tiny_logs_are_drawn_too(log):
     block = discover_adaptive(log)
 
     assert block.steps() == {step for case in log for step in case}
+
+
+@pytest.mark.parametrize(("twice", "usual"), [(200, True), (10, False)])
+def test_a_process_of_one_activity_says_if_it_usually_repeats(twice, usual):
+    block = discover_adaptive(Counter({("paga",): 1_000 - twice, ("paga", "paga"): twice}))
+
+    assert (_follow(block, [("paga", "paga")]) == 1.0) is usual

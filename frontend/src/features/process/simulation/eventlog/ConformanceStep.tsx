@@ -39,7 +39,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
   const variants = React.useMemo(() => (result ? offPathVariants(result) : []), [result]);
   const outside = React.useMemo(() => (result ? stepsOutsideDesign(result) : { compared: [], others: [] }), [result]);
   const decorations = React.useMemo<NodeDecoration[]>(
-    () => rows.map((row) => {
+    () => rows.filter((row) => row.onDrawing).map((row) => {
       const tone = deviationLevel(row.share);
       return { elementId: row.elementId, markers: [`sim-fidelity-${tone}`], badge: formatPercent(row.share), badgeTone: FIDELITY_BADGE_TONE[tone] };
     }),
@@ -51,6 +51,9 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
   const cases = (count: number) => t("simulation.eventLog.conformance.cases", { count, value: formatCount(count, lang) });
   const reviewButton = <Button size="sm" variant="outline" onClick={onReviewActivities}>{t("simulation.eventLog.conformance.reviewActivities")}</Button>;
   const nextButton = <div className="sim-eventlog-actions"><Button size="sm" onClick={onNext}>{t("simulation.eventLog.next")}</Button></div>;
+  // Le stesse frasi, dette rispetto al comportamento abituale quando il riferimento e' il modello ricavato dal log.
+  const said = (key: string, values: Record<string, unknown> = {}) =>
+    t(`simulation.eventLog.conformance.${key}`, { ...values, context: result?.reference ? "observed" : undefined });
   const level = result ? adherence(result.fitting_share) : "far";
 
   return (
@@ -64,21 +67,21 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
         </>
       ) : (
         <>
-          <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.intro")}</p>
+          <p className="sim-eventlog-hint">{said("intro")}</p>
           {result.bpmn_version_id !== result.mapping_bpmn_version_id && (
             <InlineNotice tone="warning" title={t("simulation.eventLog.conformance.modelChanged")} action={reviewButton} />
           )}
 
           <div className="sim-fidelity-verdict" data-fidelity={level} role="status">
-            <strong>{t(`simulation.eventLog.conformance.verdict.${level}`)}</strong>
-            <span>{t("simulation.eventLog.conformance.fitting", {
+            <strong>{said(`verdict.${level}`)}</strong>
+            <span>{said("fitting", {
               count: result.fitting_cases,
               fitting: formatCount(result.fitting_cases, lang),
               total: formatCount(result.cases, lang),
               share: formatPercent(result.fitting_share),
             })}</span>
             {result.only_unmodeled_cases > 0 && (
-              <span>{t("simulation.eventLog.conformance.onlyUnmodeled", {
+              <span>{said("onlyUnmodeled", {
                 count: result.only_unmodeled_cases,
                 value: formatCount(result.only_unmodeled_cases, lang),
                 share: formatPercent(result.only_unmodeled_cases / result.cases),
@@ -86,8 +89,18 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
             )}
           </div>
 
+          {result.reference && (
+            <InlineNotice
+              tone="info"
+              title={t("simulation.eventLog.conformance.notViolations")}
+              action={<Button size="sm" variant="outline" onClick={onNext}>{t("simulation.eventLog.conformance.openRules")}</Button>}
+            >
+              {t("simulation.eventLog.conformance.notViolationsHint")}
+            </InlineNotice>
+          )}
+
           <div className="sim-eventlog-head sim-gap-head">
-            <h3 className="sim-eventlog-title">{t("simulation.eventLog.conformance.where")}</h3>
+            <h3 className="sim-eventlog-title">{said("where")}</h3>
             {rows.length > 0 && onDecorations && (
               <Button size="sm" variant={onCanvas ? "secondary" : "outline"} aria-pressed={onCanvas} onClick={() => setOnCanvas((value) => !value)}>
                 <MapIcon aria-hidden className="size-4" />{t("simulation.eventLog.conformance.onCanvas")}
@@ -95,7 +108,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
             )}
           </div>
           {rows.length === 0 ? (
-            <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.noDeviations")}</p>
+            <p className="sim-eventlog-hint">{said("noDeviations")}</p>
           ) : (
             <table className="sim-gap-table">
               <thead>
@@ -108,7 +121,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.elementId}>
-                    <th scope="row">{row.name}</th>
+                    <th scope="row">{row.name}{!row.onDrawing && <small>{t("simulation.eventLog.conformance.notDrawn")}</small>}</th>
                     <td>{row.skipped ? cases(row.skipped) : "—"}</td>
                     <td>{row.outOfOrder ? cases(row.outOfOrder) : "—"}</td>
                   </tr>
@@ -119,7 +132,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
 
           {variants.length > 0 && (
             <>
-              <h3 className="sim-eventlog-title">{t("simulation.eventLog.conformance.paths")}</h3>
+              <h3 className="sim-eventlog-title">{said("paths")}</h3>
               <ol className="sim-conformance-paths">
                 {variants.map((variant, index) => (
                   <li key={index}>
@@ -127,7 +140,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
                     <span className="sim-conformance-trace">{variant.steps.join(" → ")}</span>
                     {variant.skipped.length > 0 && <small>{t("simulation.eventLog.conformance.pathSkipped", { steps: variant.skipped.join(", ") })}</small>}
                     {variant.early.length > 0 && <small>{t("simulation.eventLog.conformance.pathEarly", { steps: variant.early.join(", ") })}</small>}
-                    {variant.unmodeled.length > 0 && <small>{t("simulation.eventLog.conformance.pathUnmodeled", { steps: variant.unmodeled.join(", ") })}</small>}
+                    {variant.unmodeled.length > 0 && <small>{said("pathUnmodeled", { steps: variant.unmodeled.join(", ") })}</small>}
                   </li>
                 ))}
               </ol>
@@ -136,7 +149,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
 
           {outside.compared.length > 0 && (
             <>
-              <h3 className="sim-eventlog-title">{t("simulation.eventLog.conformance.impact.title")}</h3>
+              <h3 className="sim-eventlog-title">{said("impact.title")}</h3>
               <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.impact.hint")}</p>
               <table className="sim-gap-table">
                 <thead>
@@ -162,7 +175,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
           )}
 
           {outside.others.length > 0 && (
-            <InlineNotice tone="warning" title={t(outside.compared.length > 0 ? "simulation.eventLog.conformance.impact.others" : "simulation.eventLog.conformance.unmodeled")} action={reviewButton}>
+            <InlineNotice tone="warning" title={said(outside.compared.length > 0 ? "impact.others" : "unmodeled")} action={reviewButton}>
               <ul>{outside.others.map((step) => <li key={step.activity}>{step.activity} · {cases(step.cases)}</li>)}</ul>
             </InlineNotice>
           )}
@@ -171,6 +184,8 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
               {t("simulation.eventLog.conformance.unobserved", { steps: result.unobserved_elements.map((item) => item.name).join(", ") })}
             </p>
           )}
+
+          {result.reference && <HiddenSteps reference={result.reference} />}
 
           <UnusedPaths precision={result.precision} />
 
@@ -186,7 +201,7 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
               )}
             </dl>
             {result.unmodeled_events > 0 && (
-              <p className="sim-eventlog-hint">{t("simulation.eventLog.conformance.fitnessScope", {
+              <p className="sim-eventlog-hint">{said("fitnessScope", {
                 value: formatCount(result.unmodeled_events, lang),
                 total: formatCount(result.events, lang),
                 share: formatPercent(result.unmodeled_events / result.events),
@@ -205,6 +220,43 @@ export function ConformanceStep({ eventLogId, mappedAt, onDecorations, onReviewA
         </>
       )}
     </section>
+  );
+}
+
+/** Che cosa il disegno non mostra per restare leggibile, e dove si fa. */
+function HiddenSteps({ reference }: { reference: NonNullable<Conformance["reference"]> }): React.JSX.Element | null {
+  const { t, i18n } = useTranslation("process");
+  const lang = i18n.language?.startsWith("it") ? "it" : "en";
+  const KEY = "simulation.eventLog.conformance.hidden";
+  if (reference.hidden.length === 0) return null;
+  const place = ({ after, before }: { after: string | null; before: string | null }) => {
+    if (after && before) return t(`${KEY}.between`, { after, before });
+    if (after) return t(`${KEY}.atEnd`, { after });
+    return before ? t(`${KEY}.atStart`, { before }) : "—";
+  };
+  return (
+    <>
+      <h3 className="sim-eventlog-title">{t(`${KEY}.title`)}</h3>
+      <p className="sim-eventlog-hint">{t(`${KEY}.hint`, { shown: reference.shown, activities: reference.activities })}</p>
+      <table className="sim-gap-table" aria-label={t(`${KEY}.title`)}>
+        <thead>
+          <tr>
+            <th scope="col">{t(`${KEY}.activity`)}</th>
+            <th scope="col">{t(`${KEY}.position`)}</th>
+            <th scope="col">{t(`${KEY}.cases`)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {reference.hidden.map((step) => (
+            <tr key={step.activity}>
+              <th scope="row">{step.activity}</th>
+              <td>{place(step)}</td>
+              <td>{formatCount(step.cases, lang)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 

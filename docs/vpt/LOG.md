@@ -39,8 +39,8 @@ Modello:
   7. più consulenti: due salvano conclusioni diverse insieme, ne passa uno e l'altro lo sa; sei letture intanto riescono; dal browser due colleghi vedono lo stesso elenco.
 - Review: `code-review`, 3 rilievi, corretti: la scelta delle cause poteva girare all'infinito, esempi senza l'esito presentati come con l'esito, un esecutore insolito contato due volte.
   Qualità e sicurezza riviste a mano, regole ast-grep pulite.
-- Misure di partenza: dieci motori su dieci uguali su BPI 2019, intero e demo; su BPI 2017 cambia solo l'impronta del disegno, per la correzione `85871948` del disegno per fasi già in `main`
-  (sul commit prima coincide): ricongelata.
+- Misure di partenza: dieci motori su dieci uguali su BPI 2019, intero e demo; su BPI 2017 cambiava solo l'impronta del disegno, per la correzione `85871948` del disegno per fasi già in `main`
+  (sul commit prima coincide). Vale la misura rifatta in `main` con il modello di riferimento unico.
 - Resta aperto: nei log veri le attese troppo lunghe si trovano poco (3 su 16, 23 su 57).
 - Gate UX: `ux/OC-M8/`, desktop e mobile, aperte e lette.
 - Skill: react-ui-patterns, ui-ux-designer, frontend-dev-guidelines, accessibility-compliance-accessibility-audit, ui-visual-validator, code-review, simplify.
@@ -3448,3 +3448,20 @@ Uguale a C2 (basi, primarie, guardie, log, regole, letture dichiarate, misura) t
   senza `origin/HEAD`; controllati permessi, RLS, contenuto ostile e limiti, nessun rilievo.
 - Skill: react-ui-patterns, ui-visual-validator, accessibility-compliance-accessibility-audit, code-review.
 - Prossimo: OC-M2, importazione OCEL 2.0.
+
+## 2026-12-26 — BENCH-PDC nel prodotto: un modello di riferimento e il disegno come vista — fatto
+
+- Branch: `claude/amazing-cerf-r1fvwc`. Prima (#320, #324): attività fino a 100 per i processi regolari (H11), ricerca senza i casi che sembrano errori
+  (H12), 1.470 log del PDC misurati interi.
+- Fatto: `eventlog/views.py`, `eventlog/reference.py`; tolti `discover_balanced`, `touch_ups` e i loro parametri. L'aderenza giudica con il modello e parla con i
+  riquadri del disegno. A schermo gli scostamenti sono distinti dalle violazioni delle regole.
+- Trovato dalla validazione e corretto: un tipo di oggetto con una sola attività ripetuta faceva sembrare irregolare il 20% dei pagamenti; la vista univa sempre i
+  riquadri uguali anche quando distinguerli dice di più; quattro casi lunghissimi su 981 costavano 7 minuti; riaprire l'aderenza rifaceva il confronto (6 s);
+  `lifecycle_reference.py` dava per invisibile il secondo riquadro con lo stesso nome.
+- Misure: in cima a `HANDOFF.md`; `bench-oc/*.result.json` (cambiano solo disegno e gruppi, gli altri otto motori sono identici).
+- Peggiora: fitness e precision a oggetti della rete intera (ocpa), Procure-to-Pay 0,954 → 0,929; su Order Management ocpa rinuncia per troppi stati.
+  Nei cicli di vita di Camunda «external_issue» 0,984 → 0,961 e «issue_type» (4 oggetti) 0,903 → 0,683; «pull_request» non si misura più nel tempo dato.
+- Gate UX: `ux/modello-unico/`, desktop e telefono, aperte e lette. Corretta l'etichetta «Attività nel modello», che contava quelle del disegno.
+- Review: `code-review` e `simplify` a mano sul diff, `.ast-grep-rules` senza rilievi. `security-review`: l'unica lettura nuova del database filtra per azienda.
+- Skill: ui-ux-designer, ui-visual-validator, react-ui-patterns, frontend-dev-guidelines, code-review, simplify.
+- Prossimo: la prova di Sohayb dall'inizio alla fine; poi decide lui come proseguire.

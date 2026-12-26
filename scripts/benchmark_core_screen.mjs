@@ -127,11 +127,11 @@ if (only.includes("models")) {
       await results.waitFor({ timeout: LONG });
       await goTo("Aderenza al modello");
       const region = dock.getByRole("region", { name: "Aderenza al modello" });
-      await region.getByText(/segu(e|ono) il disegno/).waitFor({ timeout: LONG });
+      await region.getByText(/segu(e|ono) il (disegno|comportamento abituale)/).waitFor({ timeout: LONG });
       await region.getByText("Dettagli per specialisti").click();
       const lines = flat((await region.innerText()).split("\n")).filter(Boolean);
       model.conformance = {
-        sentence: lines.find((line) => /segu(e|ono) il disegno/.test(line)),
+        sentence: lines.find((line) => /segu(e|ono) il (disegno|comportamento abituale)/.test(line)),
         fitness: lines[lines.indexOf("Fitness") + 1], precision: lines[lines.indexOf("Precision") + 1],
       };
       await shot(`7-conformita-${index + 1}`);
