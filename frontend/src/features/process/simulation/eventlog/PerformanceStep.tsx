@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { StatTile } from "@/components/data";
 import { InlineNotice } from "@/components/feedback";
-import { HttpError, httpErrorMessage } from "@/lib/http";
+import { httpErrorMessage } from "@/lib/http";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 
@@ -15,8 +15,9 @@ import { usePerformance, workHours, type Basis, type Meeting, type ObjectTimes, 
 import { ResourceUse } from "./ResourceUse";
 import { ServiceLevels } from "./ServiceLevels";
 import { useLang } from "./useLang";
-import { useCompliance, useSaveRules } from "./useRules";
+import { unchanged, useCompliance, useSaveRules } from "./useRules";
 import type { WorkingHours } from "./rulesApi";
+import { SaveFailed } from "./SaveFailed";
 
 const KEY = "simulation.eventLog.performance";
 
@@ -35,12 +36,8 @@ export function PerformanceStep({ log, onNext }: { log: EventLog; onNext: () => 
   const result = query.data ?? null;
   const pending = save.isPending || query.isFetching || !rules.data;
   const failed = query.isError ? query : rules.isError ? rules : null;
-  const store: SaveChoices = ({ closedBy, endings, hours }) => {
-    if (!rules.data) return;
-    save.mutate({
-      revision: rules.data.revision, closedBy: closedBy ?? null, endings: endings ? { ...rules.data.endings, ...endings } : null,
-      hours: hours ?? null, rules: rules.data.rules.map(({ id, text, rule, sources }) => ({ id, text, rule, sources })),
-    });
+  const store: SaveChoices = ({ endings, ...change }) => {
+    if (rules.data) save.mutate({ ...unchanged(rules.data), ...change, ...(endings && { endings: { ...rules.data.endings, ...endings } }) });
   };
 
   return (
@@ -52,14 +49,7 @@ export function PerformanceStep({ log, onNext }: { log: EventLog; onNext: () => 
           {httpErrorMessage(failed.error, t(`${KEY}.failed`))}
         </InlineNotice>
       )}
-      {save.isError && (
-        <InlineNotice tone="error" title={t(`${KEY}.saveFailed`)}
-          action={save.error instanceof HttpError && save.error.status === 409
-            ? <Button size="sm" variant="outline" onClick={() => { save.reset(); void rules.refetch(); void query.refetch(); }}>{t("simulation.eventLog.rules.reload")}</Button>
-            : undefined}>
-          {httpErrorMessage(save.error, t(`${KEY}.saveFailed`))}
-        </InlineNotice>
-      )}
+      <SaveFailed save={save} onReload={() => { void rules.refetch(); void query.refetch(); }} />
       {!result && !query.isError && <div role="status"><p className="sim-eventlog-hint">{t(`${KEY}.loading`)}</p><Skeleton className="h-24 w-full" /></div>}
       {result && (
         <>

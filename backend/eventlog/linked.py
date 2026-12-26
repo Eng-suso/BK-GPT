@@ -70,6 +70,17 @@ class LinkedRows:
             return (own,)
         return tuple(dict.fromkeys([one.object.id for one in self.events[index] if one.object.type == column.type]))
 
+    def each(self, index: int, position: int) -> tuple[str, ...] | None:
+        """Ogni oggetto della riga, o il suo attributo in quel momento, chiunque la guardi; ``None`` se la colonna non parla di oggetti."""
+        column = self.columns.get(position)
+        if column is None:
+            return None
+        found = dict.fromkeys(one.object.id for one in self.events[index] if one.object.type == column.type)
+        if column.attribute is None:
+            return tuple(found)
+        when = moment(self.source.events[index].time)
+        return tuple(self.history.at(code, column.attribute, when).strip() for code in found)
+
     def of_type(self, position: int) -> tuple[str, ...] | None:
         """Tutti gli oggetti della colonna; ``None`` se la colonna non elenca oggetti."""
         column = self.columns.get(position)

@@ -28,17 +28,19 @@ from backend.eventlog import (
     split,
     timings,
 )
+from backend.eventlog.changes import changes, compare_periods
 from backend.eventlog.export import Exported
 from backend.eventlog.kpi import summarize
 from backend.eventlog.mapping import apply_mapping
 from backend.eventlog.model import CanonicalEvent, EventLog
 from backend.eventlog.objects import UnknownObjectType
 from backend.eventlog.performance import delays, performance
+from backend.eventlog.performers import performers
 from backend.eventlog.periods import cases_started
 from backend.eventlog.validation import validate
 from backend.eventlog.workbench import Prepared
 
-__all__ = ["delays", "performance"]
+__all__ = ["changes", "compare_periods", "delays", "performance", "performers"]
 
 
 def preview(prepared: Prepared, *, rows: int = analysis.PREVIEW_ROWS, offset: int = 0) -> analysis.Preview:

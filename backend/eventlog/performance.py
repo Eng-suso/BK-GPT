@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from statistics import median
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -33,18 +33,17 @@ from backend.eventlog.measured import WorkingTime
 from backend.eventlog.model import CanonicalEvent
 from backend.eventlog.object_rules import Endings, Views
 from backend.eventlog.objects import UnknownObjectType
+from backend.eventlog.periods import Step, floor, following, step_of
 from backend.eventlog.rules import Checker, person
 from backend.eventlog.workbench import Prepared
 
 Basis = Literal["measured", "derived"]
-Step = Literal["day", "week", "month"]
 
 #: Un oggetto presente per almeno questa parte del log, che ripete le stesse attivita' almeno ``ALWAYS_REPEATS`` volte,
 #: non attraversa il processo: lo accompagna (un cliente, un materiale, una persona).
 ALWAYS_SHARE, ALWAYS_REPEATS = 0.5, 3.0
 #: Risorse e coppie di oggetti restituite.
 MAX_RESOURCES, MAX_SLOWEST = 50, 10
-_DAYS, _WEEKS = 31, 366
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,7 +229,7 @@ def _measure(prepared: Prepared, views: Views, wanted: Sequence[str], hours: Seq
     measured = [name for name in seen if name in wanted] or [name for name in seen if name not in always] or [mapping.case_type()]
     rows = _rows({name: seen[name] for name in measured})
     zone = ZoneInfo(mapping.timestamps.timezone)
-    step = _step(period)
+    step = step_of(period)
     # Una persona lavora anche sugli oggetti che non si misurano: le sue ore non dipendono dai tipi scelti.
     everything = {event.source_row: event for view in seen.values() for event in view.log_events}
     resources, others, nobody = _resources(everything.values(), zone, hours)
@@ -333,36 +332,23 @@ def _type_times(name: str, is_case: bool, view: Checker, rows: dict[int, _Row]) 
     )
 
 
-def _step(period: tuple[datetime, datetime]) -> Step:
-    days = (period[1] - period[0]).days
-    return "day" if days <= _DAYS else "week" if days <= _WEEKS else "month"
-
-
 def _flow(view: Checker, period: tuple[datetime, datetime], step: Step, zone: ZoneInfo) -> Flow:
     """Chi e' iniziato prima del periodo solito conta fra gli aperti; quanti ne restano fuori si dice."""
-    first, last = (_floor(moment.astimezone(zone).date(), step) for moment in period)
+    first, last = (floor(moment.astimezone(zone).date(), step) for moment in period)
     started: dict[date, int] = defaultdict(int)
     concluded: dict[date, int] = defaultdict(int)
     for case, events in view.cases.items():
-        started[_floor((events[0].start or events[0].end).astimezone(zone).date(), step)] += 1
+        started[floor((events[0].start or events[0].end).astimezone(zone).date(), step)] += 1
         if case in view.concluded:
-            concluded[_floor(max(event.end for event in events).astimezone(zone).date(), step)] += 1
+            concluded[floor(max(event.end for event in events).astimezone(zone).date(), step)] += 1
     still = sum(count for day, count in started.items() if day < first) - sum(count for day, count in concluded.items() if day < first)
     found = []
     day = first
     while day <= last:
         still += started[day] - concluded[day]
         found.append(Period(day, started[day], concluded[day], still))
-        day = _next(day, step)
+        day = following(day, step)
     return Flow(tuple(found), sum(count for since, count in started.items() if not first <= since <= last))
-
-
-def _floor(day: date, step: Step) -> date:
-    return day if step == "day" else day - timedelta(days=day.weekday()) if step == "week" else day.replace(day=1)
-
-
-def _next(day: date, step: Step) -> date:
-    return (day.replace(day=1) + timedelta(days=32)).replace(day=1) if step == "month" else day + timedelta(days=7 if step == "week" else 1)
 
 
 # --------------------------------------------------------------------------- #

@@ -104,6 +104,14 @@ class Table:
                 return found
         return (self.cell(event, position),)
 
+    def each(self, event: CanonicalEvent, position: int) -> tuple[str, ...]:
+        """Tutti i valori della riga, uno per oggetto: non dipendono dal caso da cui la si guarda."""
+        if not event.source_row:
+            return ()
+        index = self._index(event.source_row)
+        found = self.linked.each(index, position) if self.linked is not None else None
+        return found if found is not None else (self.rows[index][position].strip(),)
+
     def column(self, position: int) -> Iterable[str]:
         """Tutti i valori di una colonna del file, un oggetto alla volta."""
         found = self.linked.of_type(position) if self.linked is not None else None
