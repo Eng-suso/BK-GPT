@@ -228,6 +228,26 @@ Scritti prima di costruire il modulo, dopo una prova di fattibilità fuori dal p
     proposta da confermare. Ogni evento sta in un tipo solo e i totali tornano con quelli del log; volumi, tempi e passaggi di mano uguali a un conto in SQL.
 16. **Schermata e tempo**: dal cambiamento agli oggetti che lo mostrano. Tutto il report su 150.283 eventi entro 60 s a file chiuso.
 
+## OC-M8, criteri di accettazione
+
+Scritti prima di costruire il modulo. Log pubblici con anomalie segnate e a oggetti non ne sono stati trovati: come nei lavori sul tema
+([BINet](https://arxiv.org/abs/1902.03155), [log a oggetti](https://arxiv.org/abs/2403.00775)) le anomalie si inseriscono in un log e si ritrovano.
+Due parti: gli oggetti anomali (1–5) e che cosa si accompagna a un esito (6–10).
+
+1. **Oggetti anomali**: su almeno 100 log generati, con anomalie nel 5–20% degli oggetti, F-score medio di almeno 0,90. Specie: attività saltata, estranea,
+   ripetuta, anticipata o posticipata; attesa fuori misura; esecutore insolito; oggetti collegati in numero insolito.
+2. **Il motivo**: fra gli oggetti trovati, il primo motivo è quello inserito in almeno il 90%, con l'evento che lo mostra.
+3. **Falsi allarmi**: su almeno 200 log senza anomalie, con strade rare ma regolari, volumi che crescono e casi aperti, al massimo l'1% degli oggetti segnalato.
+4. **Log veri**: anomalie inserite in Order Management, Procure-to-Pay e BPI 2017, ritrovate in almeno l'80%. Quanti oggetti erano già segnalati si dichiara.
+5. **Insolito non vuol dire sbagliato**: ogni segnalazione dice quanto è raro il motivo e fra quanti oggetti. Un oggetto aperto non «salta» un'attività.
+6. **Associazioni**: per un esito scelto dal consulente (durata oltre un limite, un'attività, una regola violata, un'anomalia), le caratteristiche che
+   l'accompagnano, con quota, differenza e margine. Stessi numeri di una seconda versione in SQL.
+7. **Associazioni false**: su almeno 200 log in cui l'esito non dipende da nulla, al massimo il 5% ne dichiara una.
+8. **Associazione separata da causa**: su almeno 200 log con una causa vera e una caratteristica che la accompagna soltanto, la prima resta fra le cause possibili
+   in almeno il 95% e la seconda è detta spiegata dalla prima in almeno il 95%. Ciò che accade dopo l'esito non è mai una causa possibile.
+9. **Le parole**: il prodotto dice «associata» o «causa possibile», mai «causa», e ricorda che ciò che il log non registra non si può escludere.
+10. **Schermata e tempo**: da una segnalazione all'evento, da un'associazione agli oggetti. Tutto il report su 150.283 eventi entro 60 s a file chiuso.
+
 ## Riferimenti
 
 | Tema | Lavoro | A che cosa serve |
