@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from itertools import combinations, pairwise
+from itertools import chain, combinations, pairwise
 from typing import Literal
 
 from backend.agents.plan_coherence import reachable
@@ -316,11 +316,15 @@ class _ToldMiner:
         """Passaggio per passaggio si sanno disegnare solo le scelte: dove la prova non dice «scelta», si chiede."""
         ways = {step: set(graph.after[step]) for step in graph.steps}
         for ahead in (set(graph.starts), *ways.values()):
-            for one, other in combinations(sorted(ahead), 2):
-                mine, theirs = reachable(ways, one), reachable(ways, other)
-                said = {
-                    told.kind for told in self.relations if told.standing != "contradicted" and told.kind in ("exclusive", "parallel")
-                    and any(a in mine - theirs and b in theirs - mine for a, b in ((told.source, told.target), (told.target, told.source)))
-                }
-                if said != {"exclusive"}:
-                    self.open.append(Undetermined((frozenset({one}), frozenset({other})), "choice"))
+            unproven = [pair for pair in combinations(sorted(ahead), 2) if not self._apart(ways, *pair)]
+            if unproven:
+                self.open.append(Undetermined(tuple(frozenset({one}) for one in dict.fromkeys(chain(*unproven))), "choice"))
+
+    def _apart(self, ways: Mapping[str, set[str]], one: str, other: str) -> bool:
+        """Se fra le due strade non c'e' niente da chiedere: si escludono, o una e' la scorciatoia dell'altra."""
+        mine, theirs = reachable(ways, one), reachable(ways, other)
+        said = {
+            told.kind for told in self.relations if told.standing != "contradicted" and told.kind in ("exclusive", "parallel")
+            and any(a in mine - theirs and b in theirs - mine for a, b in ((told.source, told.target), (told.target, told.source)))
+        }
+        return one in theirs or other in mine or said == {"exclusive"}
