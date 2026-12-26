@@ -2,10 +2,11 @@
 
 from collections import Counter
 
-from backend.eventlog.balance import discover_balanced
+from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.discovery import discover
 from backend.eventlog.paths import Paths
 from backend.eventlog.skipped import skipped_together
+from backend.eventlog.views import view_of
 
 #: Chi parte da una richiesta gia' approvata salta la creazione e l'approvazione.
 REQUESTS = Counter({("Crea", "Approva", "Chiedi"): 60, ("Chiedi",): 20, ("Crea", "Delega", "Chiedi"): 12})
@@ -22,8 +23,9 @@ def test_steps_skipped_together_become_one_optional_piece():
 
 
 def test_the_balanced_drawing_finds_them():
-    assert all(Paths(discover_balanced(REQUESTS)).admits(trace) for trace in REQUESTS)
-    assert not Paths(discover_balanced(REQUESTS)).admits(("Crea", "Chiedi"))
+    drawn = Paths(view_of(discover_adaptive(REQUESTS), REQUESTS, "balanced"))
+    assert all(drawn.admits(trace) for trace in REQUESTS)
+    assert not drawn.admits(("Crea", "Chiedi"))
 
 
 def test_steps_skipped_one_at_a_time_stay_apart():

@@ -10,12 +10,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.eventlog import questions
-from backend.eventlog.balance import discover_balanced
+from backend.eventlog import balance
+from backend.eventlog.adaptive import discover_adaptive
 from backend.eventlog.lifecycles import draw_lifecycle, lifecycles, seen_from
 from backend.eventlog.mapping import ColumnMapping, apply_mapping
 from backend.eventlog.objects import UnknownObjectType
 from backend.eventlog.readers import read_table
 from backend.eventlog.workbench import Prepared
+from backend.eventlog.views import view_of
 from scripts.ocel_reference import Event, Object, count
 from tests.eventlog.test_eventlog_api import _process, _tenant, _upload
 
@@ -164,22 +166,14 @@ def test_a_case_made_of_two_columns_is_still_a_lifecycle():
     assert [one.name for one in lifecycles(prepared).types] == ["ordine · attivita", "Fattura", "Fornitore"]
 
 
-def test_cases_with_thousands_of_steps_are_drawn_in_a_bounded_time(monkeypatch):
-    tried = Counter()
-    monkeypatch.setattr("backend.eventlog.balance._TOUCH_UP_EVENTS", 40_000)
-    monkeypatch.setattr("backend.eventlog.balance.touch_ups", lambda block: _counted(block, tried))
+def test_cases_with_thousands_of_steps_are_read_a_few_times(monkeypatch):
+    measured = Counter()
+    trial = balance._trial
+    monkeypatch.setattr(balance, "_trial", lambda *args, **kwargs: measured.update(["viste"]) or trial(*args, **kwargs))
     long = Counter({tuple("abc" * 300 + "d" * n): 1 for n in range(1, 21)})
-    assert discover_balanced(long).steps()
-    # 20 casi da 900 passi: due ritocchi bastano a rileggere 36.000 eventi.
-    assert tried.total() <= 4
-
-
-def _counted(block, tried):
-    from backend.eventlog.touch_up import touch_ups
-
-    for one in touch_ups(block):
-        tried["ritocchi"] += 1
-        yield one
+    assert view_of(discover_adaptive(long), long, "balanced").steps()
+    # Ogni misura rilegge tutti i casi: le viste da provare sono contate, qualunque sia il log.
+    assert 0 < measured["viste"] <= 120
 
 
 # --------------------------------------------------------------------------- #

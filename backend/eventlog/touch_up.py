@@ -1,7 +1,7 @@
 """Ritocchi di un disegno: lo stesso, con un pezzo solo cambiato.
 
 Chi ricava i blocchi decide un taglio alla volta e non torna indietro. Qui si guarda il disegno finito:
-togliere un passo, renderlo facoltativo o ripetibile, mettere due passi vicini insieme invece che in fila.
+renderlo facoltativo o ripetibile, mettere due passi vicini insieme invece che in fila.
 Chi chiama tiene il ritocco solo se la sua misura migliora.
 """
 
@@ -10,16 +10,11 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import replace
-from itertools import chain, pairwise
+from itertools import pairwise
 
 from backend.eventlog.discovery import Block, Trace, project, split_choice, split_order, split_together
 
 _NOTHING = Block("nothing", 0)
-
-
-def touch_ups(block: Block) -> Iterator[Block]:
-    """Ogni disegno a un ritocco da questo. I passaggi vanno ricontati (``recounted``)."""
-    return anywhere(block, lambda piece: chain(_removed(piece), loosened(piece), reshaped(piece)))
 
 
 def anywhere(block: Block, changes: Callable[[Block], Iterable[Block]]) -> Iterator[Block]:
@@ -30,11 +25,6 @@ def anywhere(block: Block, changes: Callable[[Block], Iterable[Block]]) -> Itera
             if touched.kind == "nothing" and block.kind in ("flow", "loop"):
                 continue  # Un nodo vuoto in un percorso: si toglie il percorso, non si svuota.
             yield replace(block, children=(*block.children[:at], touched, *block.children[at + 1:]))
-
-
-def _removed(block: Block) -> Iterator[Block]:
-    if block.kind != "nothing":
-        yield _NOTHING
 
 
 def loosened(block: Block) -> Iterator[Block]:
@@ -61,7 +51,7 @@ def reshaped(block: Block) -> Iterator[Block]:
     if kind == "flow":
         for at in range(len(block.links)):
             links = block.links[:at] + block.links[at + 1:]
-            if _joined(links, len(children)):
+            if joined([(begin, end) for begin, end, _ in links], len(children)):
                 yield replace(block, links=links)
 
 
@@ -82,15 +72,12 @@ def tightened(block: Block) -> Iterator[Block]:
                 yield replace(block, children=(*children[:at], joined, *children[at + 2:]))
 
 
-def _joined(links: Sequence[tuple[int | None, int | None, int]], nodes: int) -> bool:
+def joined(links: Sequence[tuple[int | None, int | None]], nodes: int) -> bool:
     """Se da ogni nodo si arriva dall'inizio e si va alla fine: altrimenti resterebbe un'attivita' scollegata."""
-    onward = [(begin, end) for begin, end, _ in links]
-    return all(
-        len(_met(ways)) == nodes for ways in (onward, [(end, begin) for begin, end in onward])
-    )
+    return all(len(_met(ways)) == nodes for ways in (links, [(end, begin) for begin, end in links]))
 
 
-def _met(ways: list[tuple[int | None, int | None]]) -> set[int]:
+def _met(ways: Sequence[tuple[int | None, int | None]]) -> set[int]:
     found: set[int] = set()
     pending: list[int | None] = [None]
     while pending:
