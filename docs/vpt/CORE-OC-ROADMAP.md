@@ -26,7 +26,7 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | **OC-M4** Interviste e Knowledge Graph | tipi, cardinalità dichiarate e regole con la frase che le prova; contraddizioni col log visibili | casi sintetici con verità a parte, poi un consulente | costruita; restano la misura con il modello vero (limite di spesa OpenAI) e la prova con un consulente |
 | **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | fatta 2026-12-25 |
 | **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | fatta 2026-12-25 |
-| **OC-M7** Tempi a oggetti, cambiamenti nel tempo | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma. Più i criteri 7.a–7.c | Order Management, Camunda | da fare |
+| **OC-M7** Tempi a oggetti, cambiamenti nel tempo | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma. Più i criteri 7.a–7.c | Order Management, Camunda | in corso |
 | **OC-M8** Anomalie e cause possibili | associazione separata da causa; tasso di falsi allarmi misurato | dati con anomalie note | da fare |
 | **OC-M9** Simulazione a oggetti | confronto fra Prosimos e SimOC; il motore cambia solo con prove | Order Management | da fare |
 | **OC-M10** Previsioni (riprende CORE-M9) | dati senza fughe, addestramento, validazione e prova separati; MAE, RMSE, F1, PR-AUC, calibrazione, tempo. Più i criteri 10.a–10.c | BPI 2027 parte senza fughe | da fare |
@@ -188,6 +188,27 @@ Scritti prima di misurare. Dati: Order Management, Procure-to-Pay, BPI 2019, log
 
 **Esito** (numeri in [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 10): 1–9 raggiunti. Le regole fra oggetti si compongono dal modulo o dalle quantità
 dichiarate; l'interpretazione del testo resta alle regole su un oggetto solo.
+
+## OC-M7, criteri di accettazione
+
+Scritti prima di misurare. Dati: Order Management, Procure-to-Pay, Camunda Modeler, BPI 2017, BPI 2019, log generati. Due parti, due PR: i tempi (1–10),
+poi i cambiamenti nel tempo (7.a–7.c, sopra).
+
+1. **Ogni tempo dice da dove viene**: misurato (il file scrive inizio e fine), dedotto (ricavato dall'evento precedente dello stesso oggetto), non
+   misurabile. Un tempo che manca non diventa mai zero.
+2. **Per tipo di oggetto**: quanti ne iniziano e se ne concludono nel tempo, durata, attesa, lavorazione. Dell'attesa si dice quanta è per aspettare altri
+   oggetti.
+3. **Per attività condivisa**: sincronizzazione (dal primo oggetto pronto all'ultimo), raccolta (lo stesso fra oggetti di un tipo), quale tipo arriva per
+   ultimo e quanto fa aspettare gli altri.
+4. **Fra oggetti collegati**: tempo da un'attività di un oggetto a un'attività di quelli collegati, con le coppie che non ci arrivano e quelle in ordine
+   inverso contate a parte.
+5. **Ogni evento una volta**: un'attività su dieci articoli è un lavoro solo. Il report dice gli eventi e quante ripetizioni un conto per oggetto avrebbe sommato.
+6. **Risorse**: ore occupate senza contare due volte i lavori sovrapposti; l'utilizzo solo con un orario di lavoro dichiarato, altrimenti non misurabile.
+7. **SLA per tipo**: entro il limite, oltre, non determinabile. Un oggetto aperto già oltre il limite è in ritardo; uno aperto entro il limite non è conforme.
+8. **Correttezza**: stessi numeri di una seconda versione in SQL sui log pubblici e su almeno 200 log casuali; sincronizzazione e raccolta uguali a ocpa dove
+   le definizioni coincidono; con il caso come oggetto, stessi numeri del motore dei KPI. 10 motori con le stesse risposte sulle baseline.
+9. **Schermata**: il consulente sceglie oggetti, attività conclusive, limiti e orario; da ogni numero in ritardo apre gli oggetti e i loro eventi.
+10. **Tempo**: tutto il report sul log più grande che si carica (150.283 eventi) entro 60 s a file chiuso.
 
 ## Riferimenti
 
