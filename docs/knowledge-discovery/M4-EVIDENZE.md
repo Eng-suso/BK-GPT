@@ -150,8 +150,16 @@ quelle fra due attività riconosciute sono 12 in tutto.
 **Il disegno migliora poco.** Il prodotto di oggi (correzione dei pool e KD-M4) disegna tutti e 42 i processi di PMo, contro 35. Attività 0,56 → 0,61, ordine
 0,26 → 0,27: differenze provate, ma vengono quasi tutte dai 7 disegni che prima non c'erano. Resta sotto ProMoAI (0,75 e 0,43).
 
-**Che cosa manca allo schema.** Un'attività che ne riunisce tre dice solo un nome e una descrizione libera. Le azioni che contiene, il loro ordine e le loro
-parole non sono prove: nessun algoritmo le può usare. È la perdita più grande: almeno 123 delle 260 attività mancanti,
-fino a 173. Il piano ha bisogno di due livelli: le azioni come
-le racconta la fonte, e il raggruppamento che il consulente vede. Tocca l'estrazione e il disegno che vede il cliente, quindi **la scelta è di Sohayb** e la
-misura si fa in KD-M5, con una corsa nuova.
+### Terza passata: le singole azioni — scritta, non ancora misurata
+
+Un'attività che ne riuniva tre diceva solo un nome e una descrizione libera. È la perdita più grande: almeno 123 delle 260 attività mancanti, fino a 173.
+Sohayb ha scelto il 2026-12-26 di tenere anche le singole azioni, **se migliorano il prodotto**.
+
+- `steps[].actions`: nome e parole della fonte di ogni azione, nell'ordine raccontato. Vuoto quando l'azione è una sola. Il disegno non cambia.
+- Le istruzioni di estrazione le chiedono; il raggruppamento resta quello di prima. A differenza degli altri campi di KD-M4, questo il modello lo vede.
+- Le prove le leggono come attività con `part_of`, in fila con `precedes`.
+- Il motore di misura `azioni` le disegna una per una: dice se il piano le conosce.
+
+**Regola di accettazione, scritta prima della corsa.** Stesso modello, stessi processi di sviluppo, con e senza la modifica. Si tiene solo se con `azioni` le attività
+riconosciute salgono in modo provato e il disegno di `oggi` non peggiora in modo provato su attività, ordine e disegni riusciti. Poi si conferma sulla convalida.
+Finché la corsa non c'è, la modifica **non va su `main`**.
