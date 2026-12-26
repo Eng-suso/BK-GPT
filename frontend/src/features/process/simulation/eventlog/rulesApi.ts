@@ -4,7 +4,7 @@ import { http } from "@/lib/http";
 
 const BASE = "/v1/workspace";
 
-export const RULE_KINDS = ["before", "after", "must_happen", "must_not_happen", "at_most", "different_people", "not_together", "right_after", "not_while", "linked_count", "with_all", "linked_amount"] as const;
+export const RULE_KINDS = ["before", "after", "must_happen", "must_not_happen", "at_most", "different_people", "not_together", "right_after", "not_while", "linked_count", "with_all", "linked_amount", "completed_within"] as const;
 export type RuleKind = (typeof RULE_KINDS)[number];
 export const NUMBER_OPERATORS = ["at_least", "more_than", "at_most", "less_than"] as const;
 export const VALUE_OPERATORS = ["is", "is_not"] as const;
@@ -50,6 +50,10 @@ export type RuleSource = z.infer<typeof sourceSchema>;
 
 export const savedRuleSchema = z.object({ id: z.string(), text: z.string(), rule: ruleSchema, sources: z.array(sourceSchema).optional() });
 export type SavedRule = z.infer<typeof savedRuleSchema>;
+
+/** L'orario di lavoro dichiarato: giorni da lunedì (0), minuti dalla mezzanotte. */
+export const hoursSchema = z.object({ days: z.array(z.number()), opens: z.number(), closes: z.number() });
+export type WorkingHours = z.infer<typeof hoursSchema>;
 
 const rulesSchema = z.object({ revision: z.number(), closed_by: z.array(z.string()), endings: z.record(z.string(), z.array(z.string())).optional(), rules: z.array(savedRuleSchema) });
 
@@ -148,13 +152,13 @@ export async function interpretRule(eventLogId: string, sentence: string): Promi
   return interpretedSchema.parse(await http<unknown>(logPath(eventLogId, "compliance/interpret"), { method: "POST", body: { sentence } }));
 }
 
-/** `closedBy` ed `endings` null lasciano i finali gia' scelti. */
-export type RulesInput = { revision: number; closedBy: string[] | null; endings: Record<string, string[]> | null; rules: SavedRule[] };
+/** `closedBy`, `endings` e `hours` assenti lasciano ciò che è salvato; un orario senza giorni lo toglie. */
+export type RulesInput = { revision: number; closedBy: string[] | null; endings: Record<string, string[]> | null; hours?: WorkingHours | null; rules: SavedRule[] };
 
 export async function saveRules(processId: string, input: RulesInput) {
   const raw = await http<unknown>(`${BASE}/processes/${encodeURIComponent(processId)}/compliance-rules`, {
     method: "PUT",
-    body: { revision: input.revision, closed_by: input.closedBy, endings: input.endings, rules: input.rules.map(({ id, text, rule, sources }) => ({ id, text, rule, sources: sources ?? [] })) },
+    body: { revision: input.revision, closed_by: input.closedBy, endings: input.endings, hours: input.hours ?? null, rules: input.rules.map(({ id, text, rule, sources }) => ({ id, text, rule, sources: sources ?? [] })) },
   });
   return rulesSchema.parse(raw);
 }

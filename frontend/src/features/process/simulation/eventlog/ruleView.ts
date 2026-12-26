@@ -7,6 +7,8 @@ const TWO_STEPS: readonly RuleKind[] = ["before", "after", "different_people", "
 /** Le forme in cui l'altra attività può stare sugli oggetti collegati, e quelle che senza non hanno senso (backend: eventlog.rules). */
 const MAY_LINK: readonly RuleKind[] = ["before", "after", "different_people", "not_together", "not_while"];
 const MUST_LINK: readonly RuleKind[] = ["linked_count", "with_all", "linked_amount"];
+/** Le forme che non parlano di un'attività. */
+export const NO_STEP: readonly RuleKind[] = ["linked_amount", "completed_within"];
 
 export const needsTwoSteps = (kind: RuleKind) => TWO_STEPS.includes(kind);
 export const mayLink = (kind: RuleKind) => MAY_LINK.includes(kind);
@@ -20,6 +22,8 @@ export function ruleSentence(t: TFunction<"process">, rule: Rule, locale: string
   let sentence: string;
   if (rule.kind === "after" && rule.within_days !== null) {
     sentence = t(`${KEY}.sentence.afterWithin`, { ...names, count: rule.within_days, value: number(rule.within_days) });
+  } else if (rule.kind === "completed_within") {
+    sentence = t(`${KEY}.sentence.completed_within`, { count: rule.within_days ?? 0, value: number(rule.within_days ?? 0) });
   } else if (rule.kind === "linked_count") {
     const { minimum, times: maximum } = rule;
     const extent = !maximum ? "atLeast" : !minimum ? "atMost" : minimum === maximum ? "exactly" : "between";
@@ -162,12 +166,13 @@ export function ruleFromDraft(draft: RuleDraft): Rule | null {
   const two = needsTwoSteps(draft.kind);
   const objects = objectsFromDraft(draft);
   if (!objects) return null;
-  const step = draft.kind === "linked_amount" ? null : draft.step || null;
-  if (!step && draft.kind !== "linked_amount" && draft.kind !== "linked_count") return null;
+  const step = NO_STEP.includes(draft.kind) ? null : draft.step || null;
+  if (!step && !NO_STEP.includes(draft.kind) && draft.kind !== "linked_count") return null;
   // La stessa attività due volte ha senso solo su due oggetti diversi.
   if (two && (!draft.other || (draft.other === draft.step && !objects.linked))) return null;
-  const days = draft.kind === "after" && draft.withinDays.trim() ? positive(draft.withinDays) : null;
-  if (draft.kind === "after" && draft.withinDays.trim() && days === null) return null;
+  const timed = draft.kind === "after" || draft.kind === "completed_within";
+  const days = timed && draft.withinDays.trim() ? positive(draft.withinDays) : null;
+  if (timed && days === null && (draft.withinDays.trim() || draft.kind === "completed_within")) return null;
   const times = draft.kind === "at_most" || draft.kind === "linked_count" ? positive(draft.times) : null;
   if (draft.kind === "at_most" && (times === null || !Number.isInteger(times))) return null;
   const conditions: RuleCondition[] = [];

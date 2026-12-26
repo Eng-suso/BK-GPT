@@ -252,3 +252,8 @@
 .sim-lifecycle-step { min-height: 28px; color: var(--primary); text-align: start; text-decoration: underline; text-underline-offset: 2px; }
 .sim-lifecycle-touches button:focus-visible, .sim-lifecycle-step:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (max-width: 820px) { .sim-lifecycle-touches button, .sim-lifecycle-step { min-height: 44px; } }
+
+/* OC-M7: tempi a oggetti. */
+.sim-performance-objects { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--font-size-200); }
+.sim-performance-objects label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+@media (max-width: 820px) { .sim-performance-objects label { min-height: 44px; } }
