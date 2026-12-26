@@ -13,6 +13,7 @@ Risultati in ``docs/vpt/bench-oc/changes.json``: solo conteggi.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import os
 import random
@@ -382,13 +383,121 @@ def periods(_: Path) -> dict[str, Any]:
     }
 
 
+# --------------------------------------------------------------------------- #
+# Chi esegue, in SQL
+# --------------------------------------------------------------------------- #
+
+#: Gli eventi del file con i valori di chi ha lavorato (``who``, in ordine, separati da «|») e il loro tipo.
+WORK = """
+CREATE TABLE work AS SELECT e.id, e.activity, e.end, w.who, CASE WHEN w.who IS NULL THEN 'nobody' WHEN w.kinds > 1 OR w.kind IS NULL THEN 'unknown' ELSE w.kind END AS kind
+FROM event e LEFT JOIN (
+  SELECT event, GROUP_CONCAT(value, '|') AS who, COUNT(DISTINCT COALESCE(kind, '?')) AS kinds, MIN(kind) AS kind
+  FROM (SELECT DISTINCT d.event, d.value, k.kind FROM done d LEFT JOIN kinds k USING (value) ORDER BY d.event, d.value) GROUP BY event
+) w ON w.event=e.id;
+"""
+PASSED = """
+WITH line AS (
+  SELECT w.id, w.kind, w.who, w.end, LAG(w.id) OVER turn AS before,
+         MAX(w.end) OVER (turn ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS ready
+  FROM touch t JOIN work w ON w.id=t.event WINDOW turn AS (PARTITION BY t.object ORDER BY w.end, w.id)
+)
+SELECT b.kind, l.kind, l.end - l.ready FROM line l JOIN work b ON b.id=l.before WHERE b.who IS NOT NULL AND l.who IS NOT NULL AND b.who<>l.who
+GROUP BY b.id, l.id
+"""
+
+
+def _by_modeler(base: sqlite3.Connection, path: Path) -> None:
+    """Camunda Modeler, dalle tabelle del suo file: gli utenti di ogni evento e il loro tipo."""
+    base.execute("ATTACH DATABASE ? AS source", (f"{path.as_uri()}?mode=ro",))
+    tables = base.execute("SELECT ocel_type, ocel_type_map FROM source.event_map_type").fetchall()
+    base.execute("CREATE TEMP TABLE told (code TEXT, activity TEXT, end REAL)")
+    for name, table in tables:
+        base.execute(f'INSERT INTO told SELECT ocel_id, ?, unixepoch(ocel_time) FROM source."event_{table}"', (name,))  # noqa: S608 - nomi del dataset verificato
+    base.execute("INSERT INTO event SELECT e.rowid, t.activity, t.end FROM source.event e JOIN told t ON t.code=e.ocel_id")
+    base.execute("CREATE TEMP TABLE number AS SELECT ocel_id AS code, rowid AS id FROM source.event")
+    base.execute("CREATE INDEX temp.by_code ON number (code)")
+    base.execute("INSERT INTO touch SELECT DISTINCT n.id, r.ocel_object_id FROM source.event_object r JOIN number n ON n.code=r.ocel_event_id JOIN source.object o ON o.ocel_id=r.ocel_object_id WHERE o.ocel_type='pull_request'")
+    base.execute("INSERT INTO done SELECT DISTINCT n.id, u.type FROM source.event_object r JOIN number n ON n.code=r.ocel_event_id JOIN source.object_user u ON u.ocel_id=r.ocel_object_id WHERE u.type<>''")
+
+
+def _by_xes(base: sqlite3.Connection, path: Path) -> None:
+    from xml.etree.ElementTree import iterparse
+
+    number = 0
+    with gzip.open(path) as source:
+        code, held = "", []
+        for _, node in iterparse(source):  # noqa: S314 - dataset pubblico con impronta verificata
+            tag = node.tag.rpartition("}")[2]
+            if tag == "event":
+                held.append({one.get("key"): one.get("value") for one in node})
+                node.clear()
+            elif tag == "trace":
+                code = next(one.get("value") for one in node if one.get("key") == "concept:name")
+                for one in held:
+                    number += 1
+                    base.execute("INSERT INTO event VALUES (?, ?, ?)", (number, one["concept:name"], datetime.fromisoformat(one["time:timestamp"]).timestamp()))
+                    base.execute("INSERT INTO touch VALUES (?, ?)", (number, code))
+                    if one.get("org:resource"):
+                        base.execute("INSERT INTO done VALUES (?, ?)", (number, one["org:resource"]))
+                held = []
+                node.clear()
+
+
+def _numbers(rows: Any) -> dict[tuple[Any, ...], int]:
+    return {tuple(key): count for *key, count in rows}
+
+
+def performers_again(_: Path) -> dict[str, Any]:
+    from backend.eventlog.performers import Performers, performers
+    from scripts.fetch_datasets import dataset_path, load_manifest
+
+    config: dict[str, tuple[str | None, dict[str, Any], Callable[[sqlite3.Connection, Path], None]]] = {
+        "camunda-modeler": ("user · type", {"User": "person", "Bot": "bot"}, _by_modeler),
+        # Tipi messi qui solo per provare il conto: il log non dice chi e' un bot.
+        "bpic2017": (None, {"User_1": "bot", "User_2": "person", "User_3": "person"}, _by_xes),
+    }
+    found = {}
+    for name, (column, kinds, fill) in config.items():
+        item = next(one for one in json.loads(PERFORMANCE.read_text(encoding="utf-8"))["logs"] if one["name"] == name)
+        path = dataset_path(load_manifest()[item["dataset"]]) / item["file"]
+        base = sqlite3.connect("file::memory:", uri=True)
+        base.executescript("CREATE TABLE event (id INTEGER PRIMARY KEY, activity TEXT, end REAL); CREATE TABLE touch (event INT, object TEXT); CREATE TABLE done (event INT, value TEXT); CREATE TABLE kinds (value TEXT, kind TEXT);")
+        fill(base, path)
+        base.executemany("INSERT INTO kinds VALUES (?, ?)", kinds.items())
+        base.executescript(WORK)
+        content = path.read_bytes()
+        table = read_table(path.name.removesuffix(".gz"), gzip.decompress(content) if path.suffix == ".gz" else content)
+        mapping = ColumnMapping.model_validate(item["mapping"])
+        prepared = Prepared(table, mapping, *apply_mapping(table, mapping))
+        began = time.monotonic()
+        report = performers(prepared, chosen=Performers(column, kinds))
+        seconds = time.monotonic() - began
+        waits: dict[tuple[str, str], list[float]] = defaultdict(list)
+        for before, after, wait in base.execute(PASSED):
+            waits[before, after].append(wait)
+        mine: dict[Any, Any] = {("kind", one.who): one.events for one in report.kinds}
+        theirs: dict[Any, Any] = {("kind", kind): count for (kind,), count in _numbers(base.execute("SELECT kind, COUNT(*) FROM work GROUP BY kind")).items()}
+        mine |= {(one.who, activity): count for one in report.kinds for activity, count in one.activities}
+        whole = _numbers(base.execute("SELECT kind, activity, COUNT(*) FROM work GROUP BY kind, activity"))
+        theirs |= {key: whole.get(key) for key in mine if key[0] != "kind"}
+        mine |= {("passed", one.before, one.after): (one.times, round(one.waiting.typical, 3) if one.waiting else None) for one in report.handovers}
+        theirs |= {("passed", *key): (len(some), round(median(some), 3)) for key, some in waits.items()}
+        months = _numbers(base.execute("SELECT strftime('%Y-%m-01', end, 'unixepoch'), kind, COUNT(*) FROM work GROUP BY 1, 2"))
+        mine |= {("month", one.since.isoformat(), kind): count for one in report.periods for kind, count in one.events.items()}
+        theirs |= {("month", *key): count for key, count in months.items()}
+        apart = {key: (mine.get(key), theirs.get(key)) for key in mine.keys() | theirs.keys() if mine.get(key) != theirs.get(key)}
+        print(name, list(apart.items())[:8])
+        found[name] = {"events": report.events, "numbers": len(theirs), "different": len(apart), "whole": sum(one.events for one in report.kinds) == report.events, "seconds": round(seconds, 1)}
+    return found
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("what", choices=("known", "still", "shuffled", "one", "periods"))
+    parser.add_argument("what", choices=("known", "still", "shuffled", "one", "periods", "performers"))
     parser.add_argument("archive", nargs="?", type=Path)
     parser.add_argument("--write", action="store_true")
     options = parser.parse_args()
-    result = {"known": known, "still": still, "shuffled": shuffled, "one": one, "periods": periods}[options.what](options.archive)
+    result = {"known": known, "still": still, "shuffled": shuffled, "one": one, "periods": periods, "performers": performers_again}[options.what](options.archive)
     print(result)
     if options.write:
         saved = json.loads(RESULT.read_text(encoding="utf-8")) if RESULT.exists() else {}

@@ -35,6 +35,8 @@ WHO: tuple[Who, ...] = ("person", "bot", "ai", "unknown", "nobody")
 MAX_VALUES, MAX_ACTIVITIES = 200, 10
 #: Una colonna puo' dire chi ha lavorato se riempie almeno questa parte degli eventi e i suoi valori si ripetono.
 _MIN_FILLED, _MIN_REPEATS, _MAX_COLUMNS = 0.2, 5, 40
+#: Eventi guardati per scegliere le colonne, presi a distanza regolare.
+_LOOKED = 5_000
 
 _AI = re.compile(r"\b(ai|ia|llm|gpt|chatgpt|openai|copilot|claude|gemini|genai)\b")
 _BOT = re.compile(r"\b(bot|bots|robot|rpa|batch|system|sistema|automatic\w*|automat\w*|scheduler|cron)\b")
@@ -138,8 +140,8 @@ class Reader:
         if self._resource and self._table.linked is None:
             name = person(event)
             return (name,) if name else ()
-        found = (code.strip() for code in self._table.codes(event, self._position))
-        return tuple(dict.fromkeys(code for code in found if code and not self._is_nobody(code)))
+        found = (code.strip() for code in self._table.each(event, self._position))
+        return tuple(sorted({code for code in found if code and not self._is_nobody(code)}))
 
     def who(self, values: tuple[str, ...]) -> Who:
         """Esecutori di tipi diversi insieme non fanno un tipo: l'evento resta non determinato."""
@@ -176,7 +178,10 @@ def _report(prepared: Prepared, reader: Reader, chosen: Performers) -> Performer
     zone = ZoneInfo(mapping.timestamps.timezone)
     views = Views(prepared, (), {})
     # Ogni evento del file una volta, anche se non riguarda il caso scelto.
-    rows = {event.source_row: event for name in object_names(prepared) if (view := views.of(name)) for event in view.log_events}
+    rows: dict[int | None, CanonicalEvent] = {}
+    for name in object_names(prepared):
+        if len(rows) < len(prepared.table.rows) and (view := views.of(name)) is not None:
+            rows |= {event.source_row: event for event in view.log_events}
     values = {row: reader.values(event) for row, event in rows.items()}
     who = {row: reader.who(names) for row, names in values.items()}
 
@@ -249,6 +254,7 @@ def _columns(prepared: Prepared, events: Iterable[CanonicalEvent]) -> tuple[str,
         return prepared.answers[key]
     _, mapping, _ = prepared.mapped()
     table, rows = prepared.table, list(events)
+    rows = rows[::max(1, len(rows) // _LOOKED)]
     used = mapping.structure()
     found: list[tuple[bool, int, int, str]] = []
     for position, name in enumerate(table.header):
@@ -257,7 +263,7 @@ def _columns(prepared: Prepared, events: Iterable[CanonicalEvent]) -> tuple[str,
         counts: Counter[str] = Counter()
         limit = max(10, len(rows) // _MIN_REPEATS)
         for event in rows:
-            counts.update({code.strip() for code in table.codes(event, position)} - {""})
+            counts.update({code.strip() for code in table.each(event, position)} - {""})
             if len(counts) > limit:
                 break
         else:

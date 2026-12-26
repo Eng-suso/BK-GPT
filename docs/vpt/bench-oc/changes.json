@@ -24,5 +24,21 @@
     },
     "numbers": 3279,
     "different": 0
+  },
+  "performers": {
+    "camunda-modeler": {
+      "events": 134883,
+      "numbers": 497,
+      "different": 0,
+      "whole": true,
+      "seconds": 8.7
+    },
+    "bpic2017": {
+      "events": 1202267,
+      "numbers": 81,
+      "different": 0,
+      "whole": true,
+      "seconds": 6.6
+    }
   }
 }
