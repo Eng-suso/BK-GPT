@@ -119,5 +119,17 @@
         "wrong_performer": "37/54"
       }
     }
+  },
+  "counts": {
+    "bpic2017": {
+      "numbers": 292,
+      "different": 0
+    },
+    "generated": {
+      "logs": 60,
+      "numbers": 1120,
+      "different": 0
+    },
+    "first_seed": 0
   }
 }
