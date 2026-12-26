@@ -39,9 +39,13 @@ RARE = 0.02
 RARE_FOR_PERSON = 0.05
 #: Il 95% di confidenza, da un lato solo.
 _Z = 1.645
-#: Quante volte la distanza fra il 75% e il 95% dei valori, oltre il 95%, sui logaritmi: una coda lunga ma regolare resta
-#: dentro. Si guarda solo la parte alta: le attese quasi nulle sono spesso un'altra specie di attesa.
+#: Fin dove arriva una coda regolare, sui logaritmi: oltre il 95% dei valori, tante volte la distanza fra il 75% e il 95%.
+#: Vale circa 3,8 deviazioni di una lognormale. Si guarda solo la parte alta: le attese quasi nulle sono spesso un'altra
+#: specie di attesa; e non il 99%, che poche anomalie bastano a spostare.
 _FAR = 2.2
+#: Un'attesa piu' corta di questa quota della durata solita non interessa a nessuno.
+_WORTH = 0.05
+#: Quanti oggetti possono avere una misura fuori scala, prima che siano semplicemente di due specie.
 _FEW = 0.05
 #: Sotto questi confronti una misura non ha un «solito».
 MIN_MEASURES = 30
@@ -231,11 +235,15 @@ def _waits(view: Checker) -> list[tuple[str, Reason]]:
             if previous is not None and ready is not None:
                 taken[previous, event.activity].append((max(0.0, (begin(event) - ready).total_seconds()), one, event))
             previous, ready = event.activity, event.end if ready is None else max(ready, event.end)
+    lasting = [(max(event.end for event in events) - begin(events[0])).total_seconds() for one, events in view.cases.items() if one in view.concluded]
+    worth = _WORTH * float(np.median(lasting)) if lasting else 0.0
     found = []
     for (before, activity), waits in taken.items():
-        far = _far([wait for wait, _, _ in waits], RARE / 2)
+        far = _far([wait for wait, _, _ in waits], RARE)
         for index in far:
             wait, one, event = waits[index]
+            if wait < worth:
+                continue
             usual = float(np.median([item[0] for item in waits]))
             found.append((one, Reason("wait", activity, before, len(far), len(waits), wait, usual, event.source_row)))
     return found

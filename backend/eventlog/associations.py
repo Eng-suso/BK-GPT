@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 from collections import Counter, defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 import numpy as np
@@ -49,12 +49,13 @@ _BEFORE = 0.9
 MAX_POSSIBLE = 6
 MAX_PERFORMERS, MAX_EXAMPLES = 50, 5
 _Z = 1.959964
+_DAY = 86_400.0
 
 
 @dataclass(frozen=True, slots=True)
 class Outcome:
     kind: OutcomeKind
-    #: Solo ``duration``: oltre quanti secondi.
+    #: Solo ``duration``: oltre quanti secondi; senza, la durata superata da un oggetto concluso su quattro.
     seconds: float | None = None
     #: Solo ``activity``.
     activity: str | None = None
@@ -99,6 +100,8 @@ class Associations:
     object_type: str
     choices: tuple[str, ...]
     outcome: Outcome
+    #: Le attivita' che si possono scegliere come esito.
+    steps: tuple[str, ...]
     #: Oggetti giudicati, quelli con l'esito, e quelli di cui non si puo' ancora dire.
     objects: int
     with_outcome: int
@@ -121,6 +124,8 @@ def associations(
         view = views.of(name)
         if view is None:
             raise UnknownObjectType(f"Il log non contiene oggetti di tipo «{name}».")
+        if outcome.kind == "duration" and outcome.seconds is None:
+            outcome = replace(outcome, seconds=_slow(view))
         judged = _judge(prepared, views, view, name, outcome, closed_by, endings)
         others = {kind: other for kind in object_names(prepared) if kind != name and (other := views.of(kind)) is not None}
         objects = [one for one in view.cases if one in judged]
@@ -129,7 +134,7 @@ def associations(
         own = outcome.activity if outcome.kind == "activity" else None
         factors = _factors(view, others, objects, own)
         prepared.answers[key] = Associations(
-            object_type=name, choices=tuple(object_names(prepared)), outcome=outcome, objects=len(objects), with_outcome=int(happened.sum()),
+            object_type=name, choices=tuple(object_names(prepared)), outcome=outcome, steps=view.steps, objects=len(objects), with_outcome=int(happened.sum()),
             unknown=len(view.cases) - len(objects), looked_at=len(factors), found=_weigh(factors, objects, happened, when),
         )
     return prepared.answers[key]
@@ -166,6 +171,15 @@ def _judge(
     ends = {event.source_row: event.end.timestamp() for event in view.log_events}
     odd = {one.object: min((ends[reason.row] for reason in one.reasons if reason.row in ends), default=None) for one in report.found}
     return {one: (one in odd, odd.get(one)) for one in view.cases if one in odd or one in view.concluded}
+
+
+def _slow(view: Checker) -> float:
+    lasting = [end - (view.cases[one][0].start or view.cases[one][0].end).timestamp() for one in view.concluded if (end := _closed(view, one)) is not None]
+    if not lasting:
+        raise UnknownChoice("Nessun oggetto risulta concluso: scegli l'attività conclusiva.")
+    usual = float(np.quantile(lasting, 0.75))
+    # Un limite che si legge: giorni interi, o centesimi di giorno se il processo e' breve.
+    return max(1.0, round(usual / _DAY) * _DAY if usual >= 2 * _DAY else round(usual / _DAY, 2) * _DAY)
 
 
 def _closed(view: Checker, one: str) -> float | None:
