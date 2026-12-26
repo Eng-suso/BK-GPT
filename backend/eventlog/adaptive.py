@@ -52,6 +52,7 @@ from backend.eventlog.passes import passes
 from backend.eventlog.refine import refined
 from backend.eventlog.roles import Role, likely_roles, role_of, together
 from backend.eventlog.slips import without_slips
+from backend.eventlog.touch_up import recounted
 from backend.eventlog.trial import Trial, held_out
 from backend.eventlog.unfinished import finished
 
@@ -79,7 +80,7 @@ def discover_adaptive(variants: Variants) -> Block:
 
     Lo stesso log da' sempre lo stesso disegno.
     """
-    log = finished(Counter(dict(sorted((trace, times) for trace, times in variants.items() if times))))
+    log = everyone = finished(Counter(dict(sorted((trace, times) for trace, times in variants.items() if times))))
     trial = held_out(log)
     if trial is None:
         return adaptive_with(log, SHARES[0])
@@ -89,13 +90,16 @@ def discover_adaptive(variants: Variants) -> Block:
         other = _searched(trial, clean)
         if other.worth > found.worth and other.among(trial.wider) > found.among(trial.wider):
             found, log = other, without_slips(log)
+    counted_apart = log is not everyone
     for role in found.roles:
-        log = role.apart(log)
+        log, everyone = role.apart(log), role.apart(everyone)
     drawing = adaptive_with(log, found.share, memory=found.cases.memory)
     # Con i casi tenuti da parte di nuovo nel log il disegno puo' cambiare forma: se peggiora vale quello provato.
     if trial.worth(together(drawing)) < found.distinguishes - _WORSE:
         drawing, log = adaptive_with(found.cases.log, found.share, memory=found.cases.memory), found.cases.log
-    return together(refined(drawing, trial, log))
+    drawing = refined(drawing, trial, log)
+    # Le percentuali sulle strade sono di tutti i casi, anche di quelli lasciati da parte per trovare la forma.
+    return together(recounted(drawing, everyone) if counted_apart else drawing)
 
 
 def _searched(trial: Trial, log: Counter[Trace]) -> _Found:
