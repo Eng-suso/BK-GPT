@@ -257,3 +257,12 @@
 .sim-performance-objects { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--font-size-200); }
 .sim-performance-objects label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
 @media (max-width: 820px) { .sim-performance-objects label { min-height: 44px; } }
+
+/* Cambiamenti nel tempo: la data e la prima differenza si leggono anche da chiusi. */
+.sim-change > summary > strong { margin-inline-end: 8px; }
+.sim-change > summary > span { font-weight: 400; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.sim-change-table th > .ui-button { display: flex; margin-inline-start: -12px; }
+.sim-change-table .sim-change-proof { text-align: left; }
+.sim-change-period { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.sim-change-period > legend { padding: 0; font-size: var(--font-size-100); font-weight: 600; }
+.sim-change-result { display: grid; gap: 8px; min-width: 0; }

@@ -7,6 +7,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from backend.eventlog.performers import Performer
 from backend.eventlog.rules import MAX_RULES, Outcome, ProblemCode, Reason, Rule
 
 MAX_RULE_TEXT = 400
@@ -56,6 +57,15 @@ class WorkingHours(BaseModel):
         return tuple((day * 86_400.0 + self.opens * 60, day * 86_400.0 + self.closes * 60) for day in sorted(set(self.days)))
 
 
+class SavedPerformers(BaseModel):
+    """Di che tipo e' chi esegue: la colonna che lo dice (vuota: la risorsa) e il tipo di ogni suo valore."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    column: str | None = Field(default=None, max_length=500)
+    kinds: dict[Annotated[str, Field(min_length=1, max_length=500)], Performer] = Field(default_factory=dict, max_length=2000)
+
+
 class SaveComplianceRulesRequest(BaseModel):
     """Tutte le regole del processo. ``revision`` e' quella da cui si e' partiti (0 = nessuna regola salvata)."""
 
@@ -70,6 +80,8 @@ class SaveComplianceRulesRequest(BaseModel):
     )
     #: Con cui si misura l'utilizzo delle persone; ``None`` lascia quello salvato.
     hours: WorkingHours | None = None
+    #: ``None`` lascia quelli salvati.
+    performers: SavedPerformers | None = None
     rules: list[SavedRule] = Field(max_length=MAX_RULES)
 
 
@@ -78,6 +90,7 @@ class ComplianceRulesResponse(BaseModel):
     closed_by: list[str]
     endings: dict[str, list[str]] = Field(default_factory=dict)
     hours: WorkingHours | None = None
+    performers: SavedPerformers = Field(default_factory=SavedPerformers)
     rules: list[SavedRule]
 
 
