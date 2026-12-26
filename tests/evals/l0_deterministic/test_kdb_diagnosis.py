@@ -6,11 +6,11 @@ from itertools import pairwise
 
 import pytest
 
-from backend.process_understanding import ProcessFlowEdge, ProcessLoop, ProcessStep, ProcessUnderstanding
+from backend.process_understanding import ProcessFlowEdge, ProcessLoop, ProcessStep, ProcessUnderstanding, StepAction
 from scripts.benchmark_kdb import main
 from tests.evals.kdb.baselines import BASES, ENGINES, MILESTONES
 from tests.evals.kdb.diagnosis import lost_activities, order_kept, proven_after, recognised, told_after
-from tests.evals.kdb.engines import CURRENT, structure
+from tests.evals.kdb.engines import ACTIONS, CURRENT, structure
 from tests.evals.kdb.reading import read_model
 
 TEXT = "The clerk checks the invoice and stamps the folder. Then the manager pays the supplier. The archive closes the case."
@@ -58,6 +58,17 @@ def test_l_ordine_detto_si_confronta_con_quello_vero() -> None:
 def test_il_prodotto_di_oggi_disegna_il_piano_senza_cambiarlo() -> None:
     plan = _plan(("s1", "s2"))
     assert structure(plan, CURRENT) is plan
+
+
+def test_le_azioni_si_disegnano_una_per_una_dove_stava_l_attivita() -> None:
+    plan = _plan(("s1", "s2"), ("s2", "s1"))
+    plan.main_success_path = ["s1", "s2"]
+    plan.steps[0].actions = [StepAction(label="Controllare la fattura"), StepAction(label="Timbrare la cartella")]
+    drawn = structure(plan, ACTIONS)
+    assert [step.label for step in drawn.steps] == ["Controllare la fattura", "Timbrare la cartella", "Pagare il fornitore"]
+    assert {(edge.source_id, edge.target_id) for edge in drawn.flow_edges} == {("s1", "s1__2"), ("s1__2", "s2"), ("s2", "s1")}
+    assert drawn.main_success_path == ["s1", "s1__2", "s2"]
+    assert structure(_plan(("s1", "s2")), ACTIONS) == _plan(("s1", "s2"))
 
 
 def test_due_ordini_opposti_senza_un_giro_non_ne_dicono_nessuno() -> None:

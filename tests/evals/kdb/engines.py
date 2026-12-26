@@ -10,6 +10,7 @@ tutti nello stesso compilatore. Cambia solo chi decide la struttura:
 | `B2` | gli stessi legami letti dal miner di `main` al commit `MAIN_MINER` come casi raccontati |
 | `B3` | come B2, col miner del ramo PDC al commit `PDC_MINER` |
 | `oggi` | il piano cosi' com'e', col compilatore di questo checkout: non e' congelato |
+| `azioni` | come `oggi`, con ogni azione raccontata disegnata da sola: dice se il piano la conosce |
 
 `B1` e `B2` vengono dall'esperimento `experiments/miner_interviste/prova.py`
 (commit 31a31bbd) e ne riproducono i numeri. `B3` e' lo stesso codice di `B2`:
@@ -37,7 +38,8 @@ MAIN_MINER = "05fc9fd2"
 PDC_MINER = "10529f20"
 MINERS = {"B2": MAIN_MINER, "B3": PDC_MINER}
 CURRENT = "oggi"
-AS_PLANNED = {"B0", CURRENT}
+ACTIONS = "azioni"
+AS_PLANNED = {"B0", CURRENT, ACTIONS}
 
 
 def use_miner(eventlog: Path) -> None:
@@ -265,8 +267,39 @@ def joined_plan(told: Told) -> ProcessUnderstanding:
     })
 
 
+def action_by_action(plan: ProcessUnderstanding) -> ProcessUnderstanding:
+    """Lo stesso piano, con le azioni al posto dell'attivita' che le riunisce. La prima tiene l'id dell'attivita'."""
+    chains = {step.id: [step.id, *(f"{step.id}__{n}" for n in range(2, len(step.actions) + 1))] for step in plan.steps}
+
+    def spread(refs: list[str]) -> list[str]:
+        return [one for ref in refs for one in chains.get(ref, [ref])]
+
+    steps = [
+        step.model_copy(update={"id": ref, "label": action.label, "source_evidence": action.source_evidence, "actions": []})
+        for step in plan.steps if step.actions
+        for ref, action in zip(chains[step.id], step.actions, strict=True)
+    ]
+    single = [step for step in plan.steps if not step.actions]
+    order = {ref: place for place, ref in enumerate(spread([step.id for step in plan.steps]))}
+    inside = [
+        ProcessFlowEdge(id=f"{after}__in", source_id=one, target_id=after, label="")
+        for chain in chains.values() for one, after in pairwise(chain)
+    ]
+    leaving = [edge.model_copy(update={"source_id": chains.get(edge.source_id, [edge.source_id])[-1]}) for edge in plan.flow_edges]
+    return plan.model_copy(update={
+        "steps": sorted([*single, *steps], key=lambda step: order[step.id]),
+        "flow_edges": [*leaving, *inside],
+        "sequence": spread(plan.sequence),
+        "main_success_path": spread(plan.main_success_path),
+        "alternative_paths": [path.model_copy(update={"sequence": spread(path.sequence)}) for path in plan.alternative_paths],
+        "loops": [loop.model_copy(update={"repeated_steps": spread(loop.repeated_steps)}) for loop in plan.loops],
+    })
+
+
 def structure(plan: ProcessUnderstanding, engine: str) -> ProcessUnderstanding:
     """Il piano con la struttura decisa da quel motore."""
+    if engine == ACTIONS:
+        return action_by_action(plan)
     if engine in AS_PLANNED:
         return plan
     told = Told(plan)

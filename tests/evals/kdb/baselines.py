@@ -16,14 +16,14 @@ from collections.abc import Iterable, Iterator, Mapping
 from backend.process_understanding import ProcessUnderstanding
 from tests.evals.kdb import corpus
 from tests.evals.kdb.corpus import Instance
-from tests.evals.kdb.engines import CURRENT, draw
+from tests.evals.kdb.engines import ACTIONS, CURRENT, draw
 from tests.evals.kdb.evaluate import Outcome, Report, score
 from tests.evals.kdb.live import TITLE, file_name
 from tests.evals.kdb.scores import paired_difference, percentile
 
 FROZEN = corpus.ROOT / "tests" / "fixtures" / "kdb"
 PUBLISHED = "S1"
-ENGINES = ("B0", "B1", "B2", "B3", PUBLISHED, CURRENT)
+ENGINES = ("B0", "B1", "B2", "B3", PUBLISHED, CURRENT, ACTIONS)
 MILESTONES = ("KD-M4",)
 # I termini di paragone: il prodotto di partenza, il metodo pubblicato, l'ultima milestone chiusa.
 BASES = ("B0", PUBLISHED, *MILESTONES[-1:])
