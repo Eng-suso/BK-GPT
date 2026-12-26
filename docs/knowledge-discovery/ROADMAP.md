@@ -10,7 +10,7 @@ modello linguistico. Roadmap di Sohayb del 2026-12-25, da KD-M0 a KD-M10.
 | KD-M2 | benchmark KDB: metriche, comportamento, test dell'evaluator | fatto: [M2-KDB.md](./M2-KDB.md) |
 | KD-M3 | baseline congelate del prodotto e dello stato dell'arte | fatto: [M3-BASELINE.md](./M3-BASELINE.md) |
 | KD-M4 | evidenze comportamentali in `ProcessUnderstanding` | si rinforza (giri, singole azioni): [M4-EVIDENZE.md](./M4-EVIDENZE.md) |
-| KD-M5 | miner sui vincoli dichiarati | da fare |
+| KD-M5 | miner sui vincoli dichiarati | prima versione misurata, non nel prodotto: [M5-MINER.md](./M5-MINER.md) |
 | KD-M6 | riconciliazione e conflitti | da fare |
 | KD-M7 | qualità strutturale del BPMN | da fare |
 | KD-M8 | generalizzazione su processi mai visti | da fare |
@@ -23,20 +23,13 @@ Da KD-M4 in poi non si costruisce un secondo miner: si estende quello dei log. U
 
 | Pezzo | Dai log | Dai racconti |
 | --- | --- | --- |
-| Relazioni fra attività | contate sui casi (`Follows.of`) | dalle prove di KD-M4 (`backend/behaviour`), con chi le sostiene: **da costruire in KD-M5** |
+| Relazioni fra attività | contate sui casi (`Follows.of`) | dalle prove di KD-M4 (`backend/behaviour`), con chi le sostiene (`backend/eventlog/told.py`) |
 | Scelta, sequenza | `discovery.alternatives`, `in_order` | gli stessi: leggono solo il grafo |
 | Parallelo, ciclo | frequenze (`_evidence_of_order`) | relazioni dichiarate; se mancano, una domanda e non un'ipotesi muta |
 | Struttura e disegno | `Block`, `tidy`, `drawing.plan_of` | gli stessi |
 | Quote, casi tenuti da parte, abitudini | sì | no: un racconto non ha frequenze |
 
-**L'innesto è provato in piccolo** (31 processi di sviluppo, 211 passi, 2026-12-26). Riempiendo `Follows` con le prove di KD-M4 invece che con i casi, e usando
-`alternatives` e `in_order` senza cambiarli, 197 passi su 211 trovano posto in sequenze e rami. Dice che la struttura si trova, non che sia quella giusta: quello
-lo misura KD-M5. Che cosa manca:
-
-1. **Dividere il grafo e non i casi.** `split_choice`, `split_order` e `split_together` lavorano sulle tracce: serve la stessa divisione sulle relazioni.
-2. **Scelta o parallelo.** Nel solo ordine sono uguali: due rami scollegati. `alternatives` li chiamerebbe tutti scelte. Su 29 diramazioni le prove dicono
-   «scelta» in 10 e «insieme» in 4; per 15 oggi non dicono niente. Lì serve la prova o una domanda al consulente.
-3. **Pezzi che non si dividono**: 2, con 14 passi. Per i log c'è `_path`; per i racconti è da decidere.
+L'estensione è `backend/eventlog/told.py`: come decide, che cosa misura e che cosa manca sono in [M5-MINER.md](./M5-MINER.md).
 
 Dare i racconti al miner come casi di log non basta: sull'ordine è alla pari su A e perde su B, 174 contro 270 (`M4-EVIDENZE.md`).
 Il ramo PDC lavora sulla colonna di mezzo; qui si aggiunge quella di destra. Un cambio a `discovery.py` si misura **anche** sui log, che devono dare lo stesso disegno.
