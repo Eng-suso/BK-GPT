@@ -1,0 +1,3419 @@
+{
+ "engine": "KD-M4",
+ "commit": "b27079e69b356065d1f2a644d238fe67ebcdf928",
+ "miner": null,
+ "missing": [],
+ "splits": [
+  "A",
+  "B"
+ ],
+ "summary": {
+  "instances": 37,
+  "failed": 0,
+  "dimensions": {
+   "activity": {
+    "micro": {
+     "p": 0.8779,
+     "r": 0.5665,
+     "f1": 0.6886,
+     "right": 230,
+     "produced": 262,
+     "expected": 406
+    },
+    "macro_f1": 0.6873,
+    "processes": 37
+   },
+   "actor": {
+    "micro": {
+     "p": 0.641,
+     "r": 0.7576,
+     "f1": 0.6944,
+     "right": 100,
+     "produced": 156,
+     "expected": 132
+    },
+    "macro_f1": 0.6958,
+    "processes": 37
+   },
+   "business_rule": {
+    "micro": {
+     "p": 0.283,
+     "r": 0.8036,
+     "f1": 0.4186,
+     "right": 45,
+     "produced": 159,
+     "expected": 56
+    },
+    "macro_f1": 0.2987,
+    "processes": 32
+   },
+   "control_flow": {
+    "micro": {
+     "p": 0.3122,
+     "r": 0.2745,
+     "f1": 0.2921,
+     "right": 143,
+     "produced": 458,
+     "expected": 521
+    },
+    "macro_f1": 0.3116,
+    "processes": 37
+   },
+   "object_relation": {
+    "micro": {
+     "p": 0.2129,
+     "r": 0.319,
+     "f1": 0.2554,
+     "right": 119,
+     "produced": 559,
+     "expected": 373
+    },
+    "macro_f1": 0.2666,
+    "processes": 37
+   },
+   "object_type": {
+    "micro": {
+     "p": 0.4659,
+     "r": 0.7977,
+     "f1": 0.5882,
+     "right": 205,
+     "produced": 440,
+     "expected": 257
+    },
+    "macro_f1": 0.562,
+    "processes": 37
+   }
+  },
+  "behaviour": {},
+  "undecided": 0,
+  "similarity": null,
+  "quality": {
+   "omg_valid": 1.0,
+   "omg_issues": 0.0,
+   "sound": 0.8571,
+   "unreachable": 0.0,
+   "dead_ends": 0.0541,
+   "deadlocks": 0.027,
+   "livelocks": 0.0,
+   "unsynchronized": 0.2162,
+   "gateways": 2.8919,
+   "gateways_1_1": 0.2432,
+   "gateways_redundant": 0.1351,
+   "isolated": 0.027,
+   "duplicated_activities": 0.1622,
+   "nodes": 16.1622,
+   "subprocesses": 0.2432,
+   "cfc": 3.027,
+   "q_syn": 0.8331,
+   "q_prag": 0.8563
+  },
+  "knowledge": {
+   "assumptions": 4.3784,
+   "evidence_coverage": 0.9774,
+   "hallucinated_steps": 0.0,
+   "provenance_literal": 0.939,
+   "provenance_supported": 0.939,
+   "steps": 7.1622,
+   "steps_lost": 0.4054,
+   "told_edges": 2.7297,
+   "told_edges_kept": 2.5946,
+   "unknowns": 4.6486,
+   "unsupported": 0.0599
+  }
+ },
+ "processes": [
+  {
+   "instance": "pet:doc-8.3",
+   "family": "pet:doc-8.1",
+   "domain": "pet",
+   "seconds": 674.2,
+   "counts": {
+    "activity": {
+     "p": 0.375,
+     "r": 0.5,
+     "f1": 0.4286,
+     "right": 3,
+     "produced": 8,
+     "expected": 6
+    },
+    "control_flow": {
+     "p": 0.1333,
+     "r": 0.25,
+     "f1": 0.1739,
+     "right": 2,
+     "produced": 15,
+     "expected": 8
+    },
+    "actor": {
+     "p": 0.3333,
+     "r": 1.0,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 3,
+     "expected": 1
+    },
+    "object_type": {
+     "p": 0.3,
+     "r": 0.75,
+     "f1": 0.4286,
+     "right": 3,
+     "produced": 10,
+     "expected": 4
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.1765,
+     "r": 0.5,
+     "f1": 0.2609,
+     "right": 3,
+     "produced": 17,
+     "expected": 6
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 1,
+    "duplicated_activities": 0,
+    "nodes": 19,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.6632,
+    "q_prag": 0.85
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9783,
+    "provenance_supported": 0.9783,
+    "unsupported": 0.0217,
+    "unknowns": 4,
+    "assumptions": 5,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-3.7",
+   "family": "pmo:50",
+   "domain": "pet",
+   "seconds": 138.81,
+   "counts": {
+    "activity": {
+     "p": 0.8,
+     "r": 0.6667,
+     "f1": 0.7273,
+     "right": 4,
+     "produced": 5,
+     "expected": 6
+    },
+    "control_flow": {
+     "p": 0.375,
+     "r": 0.4286,
+     "f1": 0.4,
+     "right": 3,
+     "produced": 8,
+     "expected": 7
+    },
+    "actor": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 3,
+     "produced": 6,
+     "expected": 3
+    },
+    "object_type": {
+     "p": 0.4444,
+     "r": 0.8,
+     "f1": 0.5714,
+     "right": 4,
+     "produced": 9,
+     "expected": 5
+    },
+    "business_rule": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.2308,
+     "r": 0.5,
+     "f1": 0.3158,
+     "right": 3,
+     "produced": 13,
+     "expected": 6
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 0,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 9,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 0.8906,
+    "q_prag": 0.9
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9,
+    "provenance_literal": 0.8214,
+    "provenance_supported": 0.8214,
+    "unsupported": 0.1786,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-3.3",
+   "family": "pmo:50",
+   "domain": "pet",
+   "seconds": 92.91999999999996,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.2857,
+     "f1": 0.4444,
+     "right": 2,
+     "produced": 2,
+     "expected": 7
+    },
+    "control_flow": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 9
+    },
+    "actor": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 2,
+     "produced": 2,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.6667,
+     "r": 0.6667,
+     "f1": 0.6667,
+     "right": 2,
+     "produced": 3,
+     "expected": 3
+    },
+    "business_rule": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 2,
+     "produced": 2,
+     "expected": 2
+    },
+    "object_relation": {
+     "p": 0.5,
+     "r": 0.2857,
+     "f1": 0.3636,
+     "right": 2,
+     "produced": 4,
+     "expected": 7
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 6,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.8438,
+    "q_prag": 0.9333
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9375,
+    "provenance_supported": 0.9375,
+    "unsupported": 0.0625,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 2,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-1.4",
+   "family": "pmo:20",
+   "domain": "pet",
+   "seconds": 965.5400000000001,
+   "counts": {
+    "activity": {
+     "p": 0.7778,
+     "r": 0.6364,
+     "f1": 0.7,
+     "right": 7,
+     "produced": 9,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.125,
+     "r": 0.1538,
+     "f1": 0.1379,
+     "right": 2,
+     "produced": 16,
+     "expected": 13
+    },
+    "actor": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 3,
+     "produced": 6,
+     "expected": 3
+    },
+    "object_type": {
+     "p": 0.4,
+     "r": 0.75,
+     "f1": 0.5217,
+     "right": 6,
+     "produced": 15,
+     "expected": 8
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 9,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.2273,
+     "r": 0.5556,
+     "f1": 0.3226,
+     "right": 5,
+     "produced": 22,
+     "expected": 9
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 1,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 5,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 22,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.7625,
+    "q_prag": 0.75
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9444,
+    "provenance_supported": 0.9444,
+    "unsupported": 0.037,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 9,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.8",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 414.46000000000004,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.875,
+     "f1": 0.9333,
+     "right": 7,
+     "produced": 7,
+     "expected": 8
+    },
+    "control_flow": {
+     "p": 0.2727,
+     "r": 0.3,
+     "f1": 0.2857,
+     "right": 3,
+     "produced": 11,
+     "expected": 10
+    },
+    "actor": {
+     "p": 0.5,
+     "r": 0.5,
+     "f1": 0.5,
+     "right": 2,
+     "produced": 4,
+     "expected": 4
+    },
+    "object_type": {
+     "p": 0.5714,
+     "r": 0.8,
+     "f1": 0.6667,
+     "right": 4,
+     "produced": 7,
+     "expected": 5
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.2727,
+     "r": 0.4286,
+     "f1": 0.3333,
+     "right": 3,
+     "produced": 11,
+     "expected": 7
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 14,
+    "subprocesses": 0,
+    "cfc": 3.0,
+    "q_syn": 0.8281,
+    "q_prag": 0.8333
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9643,
+    "provenance_supported": 0.9643,
+    "unsupported": 0.0357,
+    "unknowns": 5,
+    "assumptions": 4,
+    "steps": 6,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-9.3",
+   "family": "pet:doc-9.1",
+   "domain": "pet",
+   "seconds": 277.96999999999997,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.5556,
+     "f1": 0.7143,
+     "right": 5,
+     "produced": 5,
+     "expected": 9
+    },
+    "control_flow": {
+     "p": 0.4286,
+     "r": 0.3,
+     "f1": 0.3529,
+     "right": 3,
+     "produced": 7,
+     "expected": 10
+    },
+    "actor": {
+     "p": 0.75,
+     "r": 1.0,
+     "f1": 0.8571,
+     "right": 3,
+     "produced": 4,
+     "expected": 3
+    },
+    "object_type": {
+     "p": 0.6,
+     "r": 0.5,
+     "f1": 0.5455,
+     "right": 3,
+     "produced": 5,
+     "expected": 6
+    },
+    "business_rule": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.2,
+     "r": 0.2857,
+     "f1": 0.2353,
+     "right": 2,
+     "produced": 10,
+     "expected": 7
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 1,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 10,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.85
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.913,
+    "provenance_supported": 0.913,
+    "unsupported": 0.087,
+    "unknowns": 3,
+    "assumptions": 4,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-9.5",
+   "family": "pet:doc-9.1",
+   "domain": "pet",
+   "seconds": 181.95999999999998,
+   "counts": {
+    "activity": {
+     "p": 0.8571,
+     "r": 0.6,
+     "f1": 0.7059,
+     "right": 6,
+     "produced": 7,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.1538,
+     "r": 0.1429,
+     "f1": 0.1481,
+     "right": 2,
+     "produced": 13,
+     "expected": 14
+    },
+    "actor": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 2,
+     "produced": 4,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.3333,
+     "r": 1.0,
+     "f1": 0.5,
+     "right": 7,
+     "produced": 21,
+     "expected": 7
+    },
+    "business_rule": {
+     "p": 0.8333,
+     "r": 0.8333,
+     "f1": 0.8333,
+     "right": 5,
+     "produced": 6,
+     "expected": 6
+    },
+    "object_relation": {
+     "p": 0.1667,
+     "r": 0.3333,
+     "f1": 0.2222,
+     "right": 3,
+     "produced": 18,
+     "expected": 9
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 5,
+    "gateways": 3,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 16,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.817,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9268,
+    "provenance_supported": 0.9268,
+    "unsupported": 0.0732,
+    "unknowns": 7,
+    "assumptions": 5,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.2",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 260.91999999999996,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.9444,
+     "f1": 0.9714,
+     "right": 17,
+     "produced": 17,
+     "expected": 18
+    },
+    "control_flow": {
+     "p": 0.3333,
+     "r": 0.6087,
+     "f1": 0.4308,
+     "right": 14,
+     "produced": 42,
+     "expected": 23
+    },
+    "actor": {
+     "p": 0.6,
+     "r": 0.6,
+     "f1": 0.6,
+     "right": 3,
+     "produced": 5,
+     "expected": 5
+    },
+    "object_type": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 14,
+     "produced": 28,
+     "expected": 14
+    },
+    "business_rule": {
+     "p": 0.375,
+     "r": 1.0,
+     "f1": 0.5455,
+     "right": 3,
+     "produced": 8,
+     "expected": 3
+    },
+    "object_relation": {
+     "p": 0.1875,
+     "r": 0.3529,
+     "f1": 0.2449,
+     "right": 6,
+     "produced": 32,
+     "expected": 17
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 11,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 46,
+    "subprocesses": 3,
+    "cfc": 4.0,
+    "q_syn": 0.8875,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9559,
+    "provenance_supported": 0.9559,
+    "unsupported": 0.0441,
+    "unknowns": 7,
+    "assumptions": 5,
+    "steps": 16,
+    "steps_lost": 0,
+    "told_edges": 7,
+    "told_edges_kept": 7,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-1.3",
+   "family": "pmo:20",
+   "domain": "pet",
+   "seconds": 261.70000000000005,
+   "counts": {
+    "activity": {
+     "p": 0.7778,
+     "r": 0.6364,
+     "f1": 0.7,
+     "right": 7,
+     "produced": 9,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.2857,
+     "r": 0.2857,
+     "f1": 0.2857,
+     "right": 4,
+     "produced": 14,
+     "expected": 14
+    },
+    "actor": {
+     "p": 1.0,
+     "r": 0.8571,
+     "f1": 0.9231,
+     "right": 6,
+     "produced": 6,
+     "expected": 7
+    },
+    "object_type": {
+     "p": 0.2941,
+     "r": 0.7143,
+     "f1": 0.4167,
+     "right": 5,
+     "produced": 17,
+     "expected": 7
+    },
+    "business_rule": {
+     "p": 0.1,
+     "r": 1.0,
+     "f1": 0.1818,
+     "right": 1,
+     "produced": 10,
+     "expected": 1
+    },
+    "object_relation": {
+     "p": 0.0476,
+     "r": 0.1,
+     "f1": 0.0645,
+     "right": 1,
+     "produced": 21,
+     "expected": 10
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": null,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 6,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 19,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.7812,
+    "q_prag": 0.6833
+   },
+   "knowledge": {
+    "evidence_coverage": 0.8889,
+    "provenance_literal": 0.9024,
+    "provenance_supported": 0.9024,
+    "unsupported": 0.0976,
+    "unknowns": 3,
+    "assumptions": 4,
+    "steps": 9,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-3.5",
+   "family": "pmo:50",
+   "domain": "pet",
+   "seconds": 189.60000000000002,
+   "counts": {
+    "activity": {
+     "p": 0.875,
+     "r": 0.4118,
+     "f1": 0.56,
+     "right": 7,
+     "produced": 8,
+     "expected": 17
+    },
+    "control_flow": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 12,
+     "expected": 20
+    },
+    "actor": {
+     "p": 0.8571,
+     "r": 1.0,
+     "f1": 0.9231,
+     "right": 6,
+     "produced": 7,
+     "expected": 6
+    },
+    "object_type": {
+     "p": 0.3529,
+     "r": 1.0,
+     "f1": 0.5217,
+     "right": 6,
+     "produced": 17,
+     "expected": 6
+    },
+    "business_rule": {
+     "p": 0.25,
+     "r": 1.0,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 4,
+     "expected": 1
+    },
+    "object_relation": {
+     "p": 0.2105,
+     "r": 0.2667,
+     "f1": 0.2353,
+     "right": 4,
+     "produced": 19,
+     "expected": 15
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 14,
+    "subprocesses": 0,
+    "cfc": 3.0,
+    "q_syn": 0.7292,
+    "q_prag": 0.7833
+   },
+   "knowledge": {
+    "evidence_coverage": 0.963,
+    "provenance_literal": 0.9487,
+    "provenance_supported": 0.9487,
+    "unsupported": 0.0513,
+    "unknowns": 6,
+    "assumptions": 6,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-9.1",
+   "family": "pet:doc-9.1",
+   "domain": "pet",
+   "seconds": 259.41,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.9,
+     "f1": 0.9474,
+     "right": 9,
+     "produced": 9,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.375,
+     "r": 0.3158,
+     "f1": 0.3429,
+     "right": 6,
+     "produced": 16,
+     "expected": 19
+    },
+    "actor": {
+     "p": 0.4,
+     "r": 1.0,
+     "f1": 0.5714,
+     "right": 2,
+     "produced": 5,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.4375,
+     "r": 1.0,
+     "f1": 0.6087,
+     "right": 7,
+     "produced": 16,
+     "expected": 7
+    },
+    "business_rule": {
+     "p": 0.5,
+     "r": 0.5714,
+     "f1": 0.5333,
+     "right": 4,
+     "produced": 8,
+     "expected": 7
+    },
+    "object_relation": {
+     "p": 0.4,
+     "r": 0.8,
+     "f1": 0.5333,
+     "right": 8,
+     "produced": 20,
+     "expected": 10
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 5,
+    "gateways_1_1": 1,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 23,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.8094,
+    "q_prag": 0.7833
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9062,
+    "provenance_literal": 0.8696,
+    "provenance_supported": 0.8696,
+    "unsupported": 0.1087,
+    "unknowns": 7,
+    "assumptions": 6,
+    "steps": 9,
+    "steps_lost": 0,
+    "told_edges": 5,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.1",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 185.32,
+   "counts": {
+    "activity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 4
+    },
+    "control_flow": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 6
+    },
+    "actor": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 2,
+     "produced": 2,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 1
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 4
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 6,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 1.0,
+    "q_prag": 0.9
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 3,
+    "assumptions": 4,
+    "steps": 2,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-1.1",
+   "family": "pmo:20",
+   "domain": "pet",
+   "seconds": 304.71000000000004,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.5455,
+     "f1": 0.7059,
+     "right": 6,
+     "produced": 6,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.5455,
+     "r": 0.4,
+     "f1": 0.4615,
+     "right": 6,
+     "produced": 11,
+     "expected": 15
+    },
+    "actor": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 4,
+     "produced": 4,
+     "expected": 4
+    },
+    "object_type": {
+     "p": 0.2,
+     "r": 0.6,
+     "f1": 0.3,
+     "right": 3,
+     "produced": 15,
+     "expected": 5
+    },
+    "business_rule": {
+     "p": 0.2222,
+     "r": 0.6667,
+     "f1": 0.3333,
+     "right": 2,
+     "produced": 9,
+     "expected": 3
+    },
+    "object_relation": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 14,
+     "expected": 8
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 5,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 14,
+    "subprocesses": 0,
+    "cfc": 7.0,
+    "q_syn": 0.8438,
+    "q_prag": 0.8167
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 3,
+    "assumptions": 3,
+    "steps": 6,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.13",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 234.97999999999996,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 3,
+     "produced": 3,
+     "expected": 3
+    },
+    "control_flow": {
+     "p": 0.5,
+     "r": 0.75,
+     "f1": 0.6,
+     "right": 3,
+     "produced": 6,
+     "expected": 4
+    },
+    "actor": {
+     "p": 0.5,
+     "r": 0.5,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 2,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.25,
+     "r": 0.5,
+     "f1": 0.3333,
+     "right": 1,
+     "produced": 4,
+     "expected": 2
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.25,
+     "r": 0.6667,
+     "f1": 0.3636,
+     "right": 2,
+     "produced": 8,
+     "expected": 3
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 8,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.7812,
+    "q_prag": 0.9
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9444,
+    "provenance_supported": 0.9444,
+    "unsupported": 0.0556,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 3,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.6",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 468.30000000000007,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 4,
+     "produced": 4,
+     "expected": 4
+    },
+    "control_flow": {
+     "p": 0.3333,
+     "r": 0.3333,
+     "f1": 0.3333,
+     "right": 2,
+     "produced": 6,
+     "expected": 6
+    },
+    "actor": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 2,
+     "produced": 2,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.25,
+     "r": 1.0,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 4,
+     "expected": 1
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.2857,
+     "r": 0.5,
+     "f1": 0.3636,
+     "right": 2,
+     "produced": 7,
+     "expected": 4
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 8,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.875,
+    "q_prag": 0.9333
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9091,
+    "provenance_literal": 0.9444,
+    "provenance_supported": 0.9444,
+    "unsupported": 0.0556,
+    "unknowns": 3,
+    "assumptions": 3,
+    "steps": 4,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-9.4",
+   "family": "pet:doc-9.1",
+   "domain": "pet",
+   "seconds": 314.28,
+   "counts": {
+    "activity": {
+     "p": 0.5714,
+     "r": 0.4,
+     "f1": 0.4706,
+     "right": 4,
+     "produced": 7,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.125,
+     "r": 0.0909,
+     "f1": 0.1053,
+     "right": 1,
+     "produced": 8,
+     "expected": 11
+    },
+    "actor": {
+     "p": 0.6,
+     "r": 0.75,
+     "f1": 0.6667,
+     "right": 3,
+     "produced": 5,
+     "expected": 4
+    },
+    "object_type": {
+     "p": 0.5714,
+     "r": 1.0,
+     "f1": 0.7273,
+     "right": 8,
+     "produced": 14,
+     "expected": 8
+    },
+    "business_rule": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.1765,
+     "r": 0.3333,
+     "f1": 0.2308,
+     "right": 3,
+     "produced": 17,
+     "expected": 9
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 0,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 10,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 1.0,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 6,
+    "assumptions": 4,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 5,
+    "told_edges_kept": 5,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-3.6",
+   "family": "pmo:50",
+   "domain": "pet",
+   "seconds": 157.04000000000002,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.7778,
+     "f1": 0.875,
+     "right": 7,
+     "produced": 7,
+     "expected": 9
+    },
+    "control_flow": {
+     "p": 0.5385,
+     "r": 0.5833,
+     "f1": 0.56,
+     "right": 7,
+     "produced": 13,
+     "expected": 12
+    },
+    "actor": {
+     "p": 0.3333,
+     "r": 1.0,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 3,
+     "expected": 1
+    },
+    "object_type": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 4,
+     "produced": 8,
+     "expected": 4
+    },
+    "business_rule": {
+     "p": 0.3333,
+     "r": 1.0,
+     "f1": 0.5,
+     "right": 2,
+     "produced": 6,
+     "expected": 2
+    },
+    "object_relation": {
+     "p": 0.2,
+     "r": 0.375,
+     "f1": 0.2609,
+     "right": 3,
+     "produced": 15,
+     "expected": 8
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 1,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 18,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.7411,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9268,
+    "provenance_supported": 0.9268,
+    "unsupported": 0.0732,
+    "unknowns": 5,
+    "assumptions": 4,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-9.2",
+   "family": "pet:doc-9.1",
+   "domain": "pet",
+   "seconds": 161.37,
+   "counts": {
+    "activity": {
+     "p": 0.8,
+     "r": 0.4,
+     "f1": 0.5333,
+     "right": 4,
+     "produced": 5,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.0909,
+     "r": 0.0769,
+     "f1": 0.0833,
+     "right": 1,
+     "produced": 11,
+     "expected": 13
+    },
+    "actor": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 3,
+     "produced": 3,
+     "expected": 3
+    },
+    "object_type": {
+     "p": 0.3077,
+     "r": 0.6667,
+     "f1": 0.4211,
+     "right": 4,
+     "produced": 13,
+     "expected": 6
+    },
+    "business_rule": {
+     "p": 0.8,
+     "r": 1.0,
+     "f1": 0.8889,
+     "right": 4,
+     "produced": 5,
+     "expected": 4
+    },
+    "object_relation": {
+     "p": 0.1429,
+     "r": 0.2857,
+     "f1": 0.1905,
+     "right": 2,
+     "produced": 14,
+     "expected": 7
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 16,
+    "subprocesses": 0,
+    "cfc": 5.0,
+    "q_syn": 0.7688,
+    "q_prag": 0.8333
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9524,
+    "provenance_literal": 0.8824,
+    "provenance_supported": 0.8824,
+    "unsupported": 0.1176,
+    "unknowns": 4,
+    "assumptions": 5,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.5",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 372.40999999999997,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.6,
+     "f1": 0.75,
+     "right": 3,
+     "produced": 3,
+     "expected": 5
+    },
+    "control_flow": {
+     "p": 0.5,
+     "r": 0.3333,
+     "f1": 0.4,
+     "right": 2,
+     "produced": 4,
+     "expected": 6
+    },
+    "actor": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 2,
+     "produced": 2,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.8,
+     "r": 1.0,
+     "f1": 0.8889,
+     "right": 4,
+     "produced": 5,
+     "expected": 4
+    },
+    "business_rule": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.4286,
+     "r": 0.6,
+     "f1": 0.5,
+     "right": 3,
+     "produced": 7,
+     "expected": 5
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 0,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 5,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 1.0,
+    "q_prag": 0.9
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 3,
+    "assumptions": 3,
+    "steps": 3,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-3.1",
+   "family": "pmo:50",
+   "domain": "pet",
+   "seconds": 156.79000000000002,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.3636,
+     "f1": 0.5333,
+     "right": 4,
+     "produced": 4,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.4,
+     "r": 0.1538,
+     "f1": 0.2222,
+     "right": 2,
+     "produced": 5,
+     "expected": 13
+    },
+    "actor": {
+     "p": 0.8,
+     "r": 1.0,
+     "f1": 0.8889,
+     "right": 4,
+     "produced": 5,
+     "expected": 4
+    },
+    "object_type": {
+     "p": 0.8333,
+     "r": 0.8333,
+     "f1": 0.8333,
+     "right": 5,
+     "produced": 6,
+     "expected": 6
+    },
+    "business_rule": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.125,
+     "r": 0.0909,
+     "f1": 0.1053,
+     "right": 1,
+     "produced": 8,
+     "expected": 11
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 0,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 7,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 0.9583,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 4,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-8.1",
+   "family": "pet:doc-8.1",
+   "domain": "pet",
+   "seconds": 120.36000000000001,
+   "counts": {
+    "activity": {
+     "p": 0.5,
+     "r": 0.4,
+     "f1": 0.4444,
+     "right": 2,
+     "produced": 4,
+     "expected": 5
+    },
+    "control_flow": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 7,
+     "expected": 6
+    },
+    "actor": {
+     "p": 0.3333,
+     "r": 0.5,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 3,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 3,
+     "produced": 6,
+     "expected": 3
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.25,
+     "r": 0.5,
+     "f1": 0.3333,
+     "right": 2,
+     "produced": 8,
+     "expected": 4
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 8,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.8281,
+    "q_prag": 0.9
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9231,
+    "provenance_literal": 0.8571,
+    "provenance_supported": 0.8571,
+    "unsupported": 0.1429,
+    "unknowns": 4,
+    "assumptions": 3,
+    "steps": 4,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.9",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 297.84,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.5,
+     "f1": 0.6667,
+     "right": 4,
+     "produced": 4,
+     "expected": 8
+    },
+    "control_flow": {
+     "p": 0.5,
+     "r": 0.3333,
+     "f1": 0.4,
+     "right": 4,
+     "produced": 8,
+     "expected": 12
+    },
+    "actor": {
+     "p": 0.5,
+     "r": 0.5,
+     "f1": 0.5,
+     "right": 1,
+     "produced": 2,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.6,
+     "r": 1.0,
+     "f1": 0.75,
+     "right": 6,
+     "produced": 10,
+     "expected": 6
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.125,
+     "r": 0.125,
+     "f1": 0.125,
+     "right": 1,
+     "produced": 8,
+     "expected": 8
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 13,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.7031,
+    "q_prag": 0.9
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9259,
+    "provenance_supported": 0.9259,
+    "unsupported": 0.0741,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 4,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-2.1",
+   "family": "pet:doc-2.1",
+   "domain": "pet",
+   "seconds": 1065.06,
+   "counts": {
+    "activity": {
+     "p": 0.9444,
+     "r": 0.4048,
+     "f1": 0.5667,
+     "right": 17,
+     "produced": 18,
+     "expected": 42
+    },
+    "control_flow": {
+     "p": 0.125,
+     "r": 0.102,
+     "f1": 0.1124,
+     "right": 5,
+     "produced": 40,
+     "expected": 49
+    },
+    "actor": {
+     "p": 0.8571,
+     "r": 0.8571,
+     "f1": 0.8571,
+     "right": 6,
+     "produced": 7,
+     "expected": 7
+    },
+    "object_type": {
+     "p": 0.7097,
+     "r": 0.8148,
+     "f1": 0.7586,
+     "right": 22,
+     "produced": 31,
+     "expected": 27
+    },
+    "business_rule": {
+     "p": 0.6,
+     "r": 1.0,
+     "f1": 0.75,
+     "right": 9,
+     "produced": 15,
+     "expected": 9
+    },
+    "object_relation": {
+     "p": 0.25,
+     "r": 0.2927,
+     "f1": 0.2697,
+     "right": 12,
+     "produced": 48,
+     "expected": 41
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 2,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 17,
+    "gateways_1_1": 5,
+    "gateways_redundant": 3,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 49,
+    "subprocesses": 3,
+    "cfc": 3.0,
+    "q_syn": 0.8438,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9899,
+    "provenance_supported": 0.9899,
+    "unsupported": 0.0101,
+    "unknowns": 6,
+    "assumptions": 7,
+    "steps": 23,
+    "steps_lost": 5,
+    "told_edges": 8,
+    "told_edges_kept": 6,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-3.8",
+   "family": "pmo:50",
+   "domain": "pet",
+   "seconds": 259.62,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.7,
+     "f1": 0.8235,
+     "right": 7,
+     "produced": 7,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.6364,
+     "r": 0.5833,
+     "f1": 0.6087,
+     "right": 7,
+     "produced": 11,
+     "expected": 12
+    },
+    "actor": {
+     "p": 0.8,
+     "r": 1.0,
+     "f1": 0.8889,
+     "right": 4,
+     "produced": 5,
+     "expected": 4
+    },
+    "object_type": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 6,
+     "produced": 12,
+     "expected": 6
+    },
+    "business_rule": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 1,
+     "produced": 2,
+     "expected": 1
+    },
+    "object_relation": {
+     "p": 0.2667,
+     "r": 0.4444,
+     "f1": 0.3333,
+     "right": 4,
+     "produced": 15,
+     "expected": 9
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": null,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 13,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.7619,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9412,
+    "provenance_supported": 0.9412,
+    "unsupported": 0.0588,
+    "unknowns": 6,
+    "assumptions": 4,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 5,
+    "told_edges_kept": 5,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.12",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 115.92000000000002,
+   "counts": {
+    "activity": {
+     "p": 0.8,
+     "r": 0.8,
+     "f1": 0.8,
+     "right": 4,
+     "produced": 5,
+     "expected": 5
+    },
+    "control_flow": {
+     "p": 0.5,
+     "r": 0.5714,
+     "f1": 0.5333,
+     "right": 4,
+     "produced": 8,
+     "expected": 7
+    },
+    "actor": {
+     "p": 0.3333,
+     "r": 0.3333,
+     "f1": 0.3333,
+     "right": 1,
+     "produced": 3,
+     "expected": 3
+    },
+    "object_type": {
+     "p": 0.2222,
+     "r": 1.0,
+     "f1": 0.3636,
+     "right": 2,
+     "produced": 9,
+     "expected": 2
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 10,
+     "expected": 4
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 10,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.8125,
+    "q_prag": 0.9333
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9583,
+    "provenance_supported": 0.9583,
+    "unsupported": 0.0417,
+    "unknowns": 3,
+    "assumptions": 4,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.11",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 534.44,
+   "counts": {
+    "activity": {
+     "p": 0.8182,
+     "r": 1.0,
+     "f1": 0.9,
+     "right": 9,
+     "produced": 11,
+     "expected": 9
+    },
+    "control_flow": {
+     "p": 0.75,
+     "r": 1.0,
+     "f1": 0.8571,
+     "right": 12,
+     "produced": 16,
+     "expected": 12
+    },
+    "actor": {
+     "p": 0.3333,
+     "r": 0.3333,
+     "f1": 0.3333,
+     "right": 1,
+     "produced": 3,
+     "expected": 3
+    },
+    "object_type": {
+     "p": 0.4545,
+     "r": 1.0,
+     "f1": 0.625,
+     "right": 5,
+     "produced": 11,
+     "expected": 5
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.2778,
+     "r": 0.5556,
+     "f1": 0.3704,
+     "right": 5,
+     "produced": 18,
+     "expected": 9
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 2,
+    "nodes": 21,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.8021,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9459,
+    "provenance_supported": 0.9459,
+    "unsupported": 0.0541,
+    "unknowns": 5,
+    "assumptions": 4,
+    "steps": 9,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.10",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 429.0799999999999,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.6,
+     "f1": 0.75,
+     "right": 6,
+     "produced": 6,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.625,
+     "r": 0.3846,
+     "f1": 0.4762,
+     "right": 5,
+     "produced": 8,
+     "expected": 13
+    },
+    "actor": {
+     "p": 0.75,
+     "r": 0.75,
+     "f1": 0.75,
+     "right": 3,
+     "produced": 4,
+     "expected": 4
+    },
+    "object_type": {
+     "p": 0.75,
+     "r": 0.6,
+     "f1": 0.6667,
+     "right": 3,
+     "produced": 4,
+     "expected": 5
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.7143,
+     "r": 0.5556,
+     "f1": 0.625,
+     "right": 5,
+     "produced": 7,
+     "expected": 9
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 1,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 12,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.7344,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9677,
+    "provenance_supported": 0.9677,
+    "unsupported": 0.0323,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 6,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-1.2",
+   "family": "pmo:20",
+   "domain": "pet",
+   "seconds": 304.43000000000006,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.4,
+     "f1": 0.5714,
+     "right": 4,
+     "produced": 4,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.375,
+     "r": 0.2308,
+     "f1": 0.2857,
+     "right": 3,
+     "produced": 8,
+     "expected": 13
+    },
+    "actor": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 2,
+     "produced": 2,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.6667,
+     "r": 0.5714,
+     "f1": 0.6154,
+     "right": 4,
+     "produced": 6,
+     "expected": 7
+    },
+    "business_rule": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 2,
+     "produced": 4,
+     "expected": 2
+    },
+    "object_relation": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 7,
+     "expected": 9
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 2,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 13,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.8854,
+    "q_prag": 0.85
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9091,
+    "provenance_supported": 0.9091,
+    "unsupported": 0.0909,
+    "unknowns": 5,
+    "assumptions": 6,
+    "steps": 3,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-7.1",
+   "family": "pet:doc-7.1",
+   "domain": "pet",
+   "seconds": 460.4800000000001,
+   "counts": {
+    "activity": {
+     "p": 0.8,
+     "r": 0.5714,
+     "f1": 0.6667,
+     "right": 4,
+     "produced": 5,
+     "expected": 7
+    },
+    "control_flow": {
+     "p": 0.4286,
+     "r": 0.3333,
+     "f1": 0.375,
+     "right": 3,
+     "produced": 7,
+     "expected": 9
+    },
+    "actor": {
+     "p": 0.6667,
+     "r": 1.0,
+     "f1": 0.8,
+     "right": 2,
+     "produced": 3,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.7143,
+     "r": 0.7143,
+     "f1": 0.7143,
+     "right": 5,
+     "produced": 7,
+     "expected": 7
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 1
+    },
+    "object_relation": {
+     "p": 0.2727,
+     "r": 0.4286,
+     "f1": 0.3333,
+     "right": 3,
+     "produced": 11,
+     "expected": 7
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 11,
+    "subprocesses": 0,
+    "cfc": 3.0,
+    "q_syn": 0.7375,
+    "q_prag": 0.85
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9375,
+    "provenance_literal": 0.88,
+    "provenance_supported": 0.88,
+    "unsupported": 0.12,
+    "unknowns": 4,
+    "assumptions": 3,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-2.2",
+   "family": "pet:doc-2.1",
+   "domain": "pet",
+   "seconds": 1427.19,
+   "counts": {
+    "activity": {
+     "p": 0.85,
+     "r": 0.5484,
+     "f1": 0.6667,
+     "right": 17,
+     "produced": 20,
+     "expected": 31
+    },
+    "control_flow": {
+     "p": 0.1905,
+     "r": 0.2051,
+     "f1": 0.1975,
+     "right": 8,
+     "produced": 42,
+     "expected": 39
+    },
+    "actor": {
+     "p": 0.6667,
+     "r": 1.0,
+     "f1": 0.8,
+     "right": 6,
+     "produced": 9,
+     "expected": 6
+    },
+    "object_type": {
+     "p": 0.3415,
+     "r": 0.9333,
+     "f1": 0.5,
+     "right": 14,
+     "produced": 41,
+     "expected": 15
+    },
+    "business_rule": {
+     "p": 0.2727,
+     "r": 0.5,
+     "f1": 0.3529,
+     "right": 3,
+     "produced": 11,
+     "expected": 6
+    },
+    "object_relation": {
+     "p": 0.15,
+     "r": 0.2143,
+     "f1": 0.1765,
+     "right": 6,
+     "produced": 40,
+     "expected": 28
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 10,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 3,
+    "nodes": 59,
+    "subprocesses": 3,
+    "cfc": 4.0,
+    "q_syn": 0.8281,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9239,
+    "provenance_supported": 0.9239,
+    "unsupported": 0.0761,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 18,
+    "steps_lost": 4,
+    "told_edges": 6,
+    "told_edges_kept": 5,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.14",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 531.81,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.2,
+     "f1": 0.3333,
+     "right": 2,
+     "produced": 2,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.6667,
+     "r": 0.1111,
+     "f1": 0.1905,
+     "right": 2,
+     "produced": 3,
+     "expected": 18
+    },
+    "actor": {
+     "p": 0.75,
+     "r": 0.5,
+     "f1": 0.6,
+     "right": 3,
+     "produced": 4,
+     "expected": 6
+    },
+    "object_type": {
+     "p": 0.2,
+     "r": 0.2,
+     "f1": 0.2,
+     "right": 1,
+     "produced": 5,
+     "expected": 5
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 8,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 12,
+     "expected": 10
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 1,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 5,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 0.8333,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 4,
+    "assumptions": 3,
+    "steps": 8,
+    "steps_lost": 6,
+    "told_edges": 0,
+    "told_edges_kept": 0,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-4.1",
+   "family": "pet:doc-4.1",
+   "domain": "pet",
+   "seconds": 455.93,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.3429,
+     "f1": 0.5106,
+     "right": 12,
+     "produced": 12,
+     "expected": 35
+    },
+    "control_flow": {
+     "p": 0.1667,
+     "r": 0.0769,
+     "f1": 0.1053,
+     "right": 3,
+     "produced": 18,
+     "expected": 39
+    },
+    "actor": {
+     "p": 0.6,
+     "r": 0.5,
+     "f1": 0.5455,
+     "right": 6,
+     "produced": 10,
+     "expected": 12
+    },
+    "object_type": {
+     "p": 0.7143,
+     "r": 0.6667,
+     "f1": 0.6897,
+     "right": 20,
+     "produced": 28,
+     "expected": 30
+    },
+    "business_rule": {
+     "p": 0.2,
+     "r": 0.3333,
+     "f1": 0.25,
+     "right": 1,
+     "produced": 5,
+     "expected": 3
+    },
+    "object_relation": {
+     "p": 0.1176,
+     "r": 0.129,
+     "f1": 0.1231,
+     "right": 4,
+     "produced": 34,
+     "expected": 31
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 23,
+    "subprocesses": 0,
+    "cfc": 3.0,
+    "q_syn": 0.8281,
+    "q_prag": 0.7333
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9206,
+    "provenance_supported": 0.9206,
+    "unsupported": 0.0794,
+    "unknowns": 5,
+    "assumptions": 7,
+    "steps": 12,
+    "steps_lost": 0,
+    "told_edges": 5,
+    "told_edges_kept": 5,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.4",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 464.17999999999995,
+   "counts": {
+    "activity": {
+     "p": 0.75,
+     "r": 0.6,
+     "f1": 0.6667,
+     "right": 6,
+     "produced": 8,
+     "expected": 10
+    },
+    "control_flow": {
+     "p": 0.4,
+     "r": 0.3333,
+     "f1": 0.3636,
+     "right": 4,
+     "produced": 10,
+     "expected": 12
+    },
+    "actor": {
+     "p": 0.75,
+     "r": 0.6,
+     "f1": 0.6667,
+     "right": 3,
+     "produced": 4,
+     "expected": 5
+    },
+    "object_type": {
+     "p": 0.6,
+     "r": 0.3,
+     "f1": 0.4,
+     "right": 3,
+     "produced": 5,
+     "expected": 10
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.6,
+     "r": 0.3,
+     "f1": 0.4,
+     "right": 3,
+     "produced": 5,
+     "expected": 10
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 1,
+    "nodes": 11,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.8984,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 3,
+    "assumptions": 3,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 6,
+    "told_edges_kept": 5,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.3",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 388.22999999999996,
+   "counts": {
+    "activity": {
+     "p": 0.9167,
+     "r": 1.0,
+     "f1": 0.9565,
+     "right": 11,
+     "produced": 12,
+     "expected": 11
+    },
+    "control_flow": {
+     "p": 0.5,
+     "r": 0.5714,
+     "f1": 0.5333,
+     "right": 8,
+     "produced": 16,
+     "expected": 14
+    },
+    "actor": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 5,
+     "expected": 4
+    },
+    "object_type": {
+     "p": 0.5833,
+     "r": 1.0,
+     "f1": 0.7368,
+     "right": 7,
+     "produced": 12,
+     "expected": 7
+    },
+    "business_rule": {
+     "p": 0.25,
+     "r": 1.0,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 4,
+     "expected": 1
+    },
+    "object_relation": {
+     "p": 0.3889,
+     "r": 0.7,
+     "f1": 0.5,
+     "right": 7,
+     "produced": 18,
+     "expected": 10
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 20,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.8594,
+    "q_prag": 0.8167
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9767,
+    "provenance_supported": 0.9767,
+    "unsupported": 0.0233,
+    "unknowns": 5,
+    "assumptions": 4,
+    "steps": 11,
+    "steps_lost": 0,
+    "told_edges": 7,
+    "told_edges_kept": 7,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-8.2",
+   "family": "pet:doc-8.1",
+   "domain": "pet",
+   "seconds": 181.93,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.5556,
+     "f1": 0.7143,
+     "right": 5,
+     "produced": 5,
+     "expected": 9
+    },
+    "control_flow": {
+     "p": 0.3,
+     "r": 0.2308,
+     "f1": 0.2609,
+     "right": 3,
+     "produced": 10,
+     "expected": 13
+    },
+    "actor": {
+     "p": 0.5,
+     "r": 1.0,
+     "f1": 0.6667,
+     "right": 1,
+     "produced": 2,
+     "expected": 1
+    },
+    "object_type": {
+     "p": 0.5556,
+     "r": 1.0,
+     "f1": 0.7143,
+     "right": 5,
+     "produced": 9,
+     "expected": 5
+    },
+    "business_rule": {
+     "p": 0.75,
+     "r": 1.0,
+     "f1": 0.8571,
+     "right": 3,
+     "produced": 4,
+     "expected": 3
+    },
+    "object_relation": {
+     "p": 0.3636,
+     "r": 0.5,
+     "f1": 0.4211,
+     "right": 4,
+     "produced": 11,
+     "expected": 8
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 13,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.85,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9375,
+    "provenance_literal": 0.8929,
+    "provenance_supported": 0.8929,
+    "unsupported": 0.1071,
+    "unknowns": 5,
+    "assumptions": 4,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-3.2",
+   "family": "pmo:50",
+   "domain": "pet",
+   "seconds": 180.71,
+   "counts": {
+    "activity": {
+     "p": 0.8333,
+     "r": 0.8333,
+     "f1": 0.8333,
+     "right": 5,
+     "produced": 6,
+     "expected": 6
+    },
+    "control_flow": {
+     "p": 0.3636,
+     "r": 0.4,
+     "f1": 0.381,
+     "right": 4,
+     "produced": 11,
+     "expected": 10
+    },
+    "actor": {
+     "p": 0.4,
+     "r": 1.0,
+     "f1": 0.5714,
+     "right": 2,
+     "produced": 5,
+     "expected": 2
+    },
+    "object_type": {
+     "p": 0.3077,
+     "r": 1.0,
+     "f1": 0.4706,
+     "right": 4,
+     "produced": 13,
+     "expected": 4
+    },
+    "business_rule": {
+     "p": 0.25,
+     "r": 1.0,
+     "f1": 0.4,
+     "right": 1,
+     "produced": 4,
+     "expected": 1
+    },
+    "object_relation": {
+     "p": 0.3077,
+     "r": 0.6667,
+     "f1": 0.4211,
+     "right": 4,
+     "produced": 13,
+     "expected": 6
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 3,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 14,
+    "subprocesses": 0,
+    "cfc": 3.0,
+    "q_syn": 0.8646,
+    "q_prag": 0.8167
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9474,
+    "provenance_literal": 0.8889,
+    "provenance_supported": 0.8889,
+    "unsupported": 0.1111,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 6,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1,
+    "hallucinated_steps": 0
+   }
+  },
+  {
+   "instance": "pet:doc-10.7",
+   "family": "pmo:52",
+   "domain": "pet",
+   "seconds": 285.52000000000004,
+   "counts": {
+    "activity": {
+     "p": 1.0,
+     "r": 0.75,
+     "f1": 0.8571,
+     "right": 6,
+     "produced": 6,
+     "expected": 8
+    },
+    "control_flow": {
+     "p": 0.5556,
+     "r": 0.5,
+     "f1": 0.5263,
+     "right": 5,
+     "produced": 9,
+     "expected": 10
+    },
+    "actor": {
+     "p": 0.6,
+     "r": 0.6,
+     "f1": 0.6,
+     "right": 3,
+     "produced": 5,
+     "expected": 5
+    },
+    "object_type": {
+     "p": 0.4,
+     "r": 1.0,
+     "f1": 0.5714,
+     "right": 4,
+     "produced": 10,
+     "expected": 4
+    },
+    "business_rule": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    },
+    "object_relation": {
+     "p": 0.2308,
+     "r": 0.375,
+     "f1": 0.2857,
+     "right": 3,
+     "produced": 13,
+     "expected": 8
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 1,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 13,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.8063,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9,
+    "provenance_literal": 0.9062,
+    "provenance_supported": 0.9062,
+    "unsupported": 0.0938,
+    "unknowns": 6,
+    "assumptions": 4,
+    "steps": 6,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3,
+    "hallucinated_steps": 0
+   }
+  }
+ ]
+}
