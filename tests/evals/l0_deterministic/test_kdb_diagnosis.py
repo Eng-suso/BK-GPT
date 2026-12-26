@@ -6,7 +6,7 @@ from itertools import pairwise
 
 import pytest
 
-from backend.process_understanding import ProcessFlowEdge, ProcessStep, ProcessUnderstanding
+from backend.process_understanding import ProcessFlowEdge, ProcessLoop, ProcessStep, ProcessUnderstanding
 from scripts.benchmark_kdb import main
 from tests.evals.kdb.baselines import BASES, ENGINES, MILESTONES
 from tests.evals.kdb.diagnosis import lost_activities, order_kept, proven_after, recognised, told_after
@@ -63,6 +63,13 @@ def test_il_prodotto_di_oggi_disegna_il_piano_senza_cambiarlo() -> None:
 def test_due_ordini_opposti_senza_un_giro_non_ne_dicono_nessuno() -> None:
     plan, reference = _plan(("s1", "s2"), ("s2", "s1")), _reference()
     assert order_kept(proven_after(plan, SOURCES), reference, recognised(plan, reference, GLOSSARY)) == {"silent": 1}
+
+
+def test_dentro_un_giro_vale_il_cammino_senza_il_ritorno() -> None:
+    plan, reference = _plan(("s1", "s2"), ("s2", "s1")), _reference()
+    plan.loops = [ProcessLoop(id="l", label="Si rifa'", repeated_steps=["s1", "s2"])]
+    plan.main_success_path = ["s1", "s2"]
+    assert order_kept(proven_after(plan, SOURCES), reference, recognised(plan, reference, GLOSSARY)) == {"right": 1}
 
 
 def test_un_passo_non_abbinato_puo_essere_l_attivita_stessa_con_altre_parole() -> None:

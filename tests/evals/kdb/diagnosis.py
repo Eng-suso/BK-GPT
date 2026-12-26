@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Set as AbstractSet
 from itertools import combinations
 
+from backend.agents.plan_coherence import reachable
 from backend.agents.plan_provenance import verify_plan_provenance
 from backend.behaviour.described import described
 from backend.process_understanding import ProcessUnderstanding
@@ -60,21 +61,23 @@ def told_after(plan: ProcessUnderstanding) -> dict[str, set[str]]:
 
 
 def proven_after(plan: ProcessUnderstanding, sources: list[dict]) -> dict[str, set[str]]:
-    """Cio' che le prove di KD-M4 mettono dopo ogni passo, anche attraverso eventi e decisioni."""
-    following: defaultdict[str, set[str]] = defaultdict(set)
+    """Cio' che le prove di KD-M4 mettono dopo ogni passo, anche attraverso eventi e decisioni.
+
+    Dentro un giro si passa nei due versi: li' decide il cammino senza i ritorni.
+    """
+    onward: defaultdict[str, set[str]] = defaultdict(set)
+    ahead: defaultdict[str, set[str]] = defaultdict(set)
     for relation in described(plan, sources, verify_plan_provenance(plan, sources)).relations:
         if relation.kind in ("precedes", "next") and relation.standing != "contradicted":
-            following[relation.source].add(relation.target)
-
-    def after(start: str) -> set[str]:
-        seen: set[str] = set()
-        stack = [start]
-        while stack:
-            stack.extend(new := following[stack.pop()] - seen)
-            seen |= new
-        return seen
-
-    return {step.id: after(step.id) for step in plan.steps}
+            onward[relation.source].add(relation.target)
+            if not relation.returns:
+                ahead[relation.source].add(relation.target)
+    steps = [step.id for step in plan.steps]
+    reached = {step: reachable(onward, step) - {step} for step in steps}
+    first = {step: reachable(ahead, step) - {step} for step in steps}
+    return {
+        step: {other for other in steps if other in reached[step] and (step not in reached[other] or other in first[step])} for step in steps
+    }
 
 
 def order_kept(said: Mapping[str, AbstractSet[str]], reference: Model, found: Mapping[str, str]) -> Counter[str]:

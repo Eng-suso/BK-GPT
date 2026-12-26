@@ -1,5 +1,5 @@
 {
- "commit": "7365b2f0c367d8c060684d6e32b26b2136919dd3",
+ "commit": "658ba34dca1eb6a0267d3bd58570e1faaf44651d",
  "activities": {
   "A": {
    "reference": 350,
@@ -23,10 +23,9 @@
  "order": {
   "A": {
    "evidence": {
-    "right": 432,
+    "right": 443,
     "invented": 17,
-    "loop": 15,
-    "reversed": 18,
+    "reversed": 22,
     "left_open": 40,
     "silent": 33
    },
@@ -38,9 +37,8 @@
   },
   "B": {
    "evidence": {
-    "right": 266,
+    "right": 270,
     "invented": 15,
-    "loop": 4,
     "left_open": 38,
     "reversed": 2,
     "silent": 8
