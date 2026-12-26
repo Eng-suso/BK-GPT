@@ -326,8 +326,8 @@ SQL, perché ocpa vi conta anche eventi che non precedono l'attività per quegli
 | 13. Un cambiamento solo, di sei specie | la prima differenza è quella vera ≥ 95% | 240 su 240, trovati al massimo a 0,6 giorni di media; 0 allarmi su 40 senza cambiamento |
 | 14. Due periodi uguali | ≤ 5% con una differenza dichiarata | 8 su 200 (4%) |
 | 14. Due periodi diversi, numeri contro SQL | nessuna differenza | 120 su 120 nominati; 3.279 numeri, 0 diversi |
-| 15. Chi esegue, contro SQL dal file originale | nessuna differenza | @@PERF@@ |
-| 16. Report intero, 150.283 eventi, server appena avviato | ≤ 60 s | @@TIME@@ |
+| 15. Chi esegue, contro SQL dal file originale | nessuna differenza | 585 numeri su Camunda Modeler e BPI 2017 intero, 0 diversi; i totali tornano con gli eventi del log |
+| 16. Report intero, 150.283 eventi, server appena avviato | ≤ 60 s | 25 s dal server appena avviato, con il file da riaprire; Camunda Modeler, 134.883 eventi, 41 s |
 
 **Dove non arriva.** Nove log su 72 stanno sotto 0,9: cinque hanno solo 250 casi fra un cambiamento e l'altro, tre 500 o 750 e cambiano nella frequenza con cui si sceglie una strada
 (`fr`) o si salta un passo (`cb`), uno sposta un pezzo di processo (`cm7.5k`). Lì DeliR trova meno cambiamenti di quelli veri; un solo punto indicato è sbagliato.

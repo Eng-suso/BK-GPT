@@ -28,17 +28,17 @@
   "performers": {
     "camunda-modeler": {
       "events": 134883,
-      "numbers": 497,
+      "numbers": 501,
       "different": 0,
       "whole": true,
-      "seconds": 8.7
+      "seconds": 9.0
     },
     "bpic2017": {
       "events": 1202267,
-      "numbers": 81,
+      "numbers": 84,
       "different": 0,
       "whole": true,
-      "seconds": 6.6
+      "seconds": 6.2
     }
   },
   "known": {
