@@ -49,7 +49,15 @@ def _said(first: str, last: str, kind) -> Relation:
     ("a>b b>c c>d b<c", (), "(a *((b c) -) d)"),
     # Il giro parte da una decisione, e la correzione si fa solo per tornare indietro.
     ("a>b b>D D>e D>c b<c", (), "(a *(b c) e)"),
-    # Eventi e decisioni si attraversano.
+    # Una correzione che torna al controllo: si rifa' finche' serve, poi si esce.
+    ("a>D D?>c D?>e D<c", (), "(a *(- c) e)"),
+    # Un'attesa che si ripete senza dire come finisce non porta via le attivita'.
+    ("a>b b>D D>E D<E", (), "(a b *(- -))"),
+    # La prima attivita' puo' essere facoltativa.
+    ("S>D D?>a D?>b a>b", (), "(X(a -) b)"),
+    # Facoltativo e' solo il ramo che lo dice.
+    ("z>P P>a P>D D?>b D?>J b>J a>J J>c", (_said("a", "b", "parallel"),), "(z +(X(b -) a) c)"),
+    # Eventi e decisioni non restano nel disegno.
     ("a>E E>b", (), "(a b)"),
 ])
 def test_the_evidence_decides_the_structure(arrows, said, drawn):
@@ -63,6 +71,28 @@ def test_a_branching_nobody_explained_is_drawn_and_asked(arrows, drawn_as):
     [asked] = discover_told(_behaviour(arrows)).open
     assert set(asked.parts) == {frozenset("b"), frozenset("c")}
     assert asked.drawn_as == drawn_as
+
+
+def test_a_condition_before_an_event_is_still_a_condition():
+    [asked] = discover_told(_behaviour("a>D D?>V D?>W V>b W>c b>d c>d")).open
+    assert asked.drawn_as == "choice"
+
+
+def test_shortcuts_that_cross_are_declared():
+    told = discover_told(_behaviour("a>b b>c c>d d>e a?>d b?>e"))
+    assert told.undrawn == (("b", "e"),)
+
+
+@pytest.mark.parametrize("against", [Relation("a", "b", "precedes", "described", "contradicted"), _said("a", "b", "parallel")])
+def test_a_path_never_joins_against_a_relation(against):
+    told = discover_told(_behaviour("", against, traces=("ab",)))
+    assert told.block.kind == "parallel"
+
+
+def test_what_no_cut_divides_asks_where_the_sources_say_together():
+    told = discover_told(_behaviour("S>a S>b a>c a>d b>d", _said("a", "b", "parallel")))
+    assert told.block.kind == "flow"
+    assert (frozenset("a"), frozenset("b")) in {one.parts for one in told.open}
 
 
 def test_two_branches_that_exclude_each_other_say_nothing_of_a_third():
@@ -111,6 +141,11 @@ def test_a_partial_path_joins_only_what_nothing_else_joins():
 def test_what_no_cut_divides_is_drawn_as_told_and_loses_nothing():
     told = discover_told(_behaviour("a>c a>d b>d b>e c>f d>f d>g e>g a<g"))
     assert told.block.steps() == set("abcdefg")
+
+
+def test_a_round_around_a_piece_no_cut_divides_leaves_no_dead_end():
+    told = discover_told(_behaviour("a>e a>g b?>d a<c c?>f d?>a b<d c<e f>g d<g"))
+    assert plan_of(told.block, title="Racconto").steps
 
 
 def test_no_activities_no_process():
