@@ -42,7 +42,7 @@
     }
    ],
    "result": {
-    "numbers": 219,
+    "numbers": 222,
     "different": 0,
     "late": {
      "orders": 629,
@@ -91,7 +91,7 @@
     }
    ],
    "result": {
-    "numbers": 577,
+    "numbers": 584,
     "different": 0,
     "late": {
      "purchase_order": 334,
@@ -134,7 +134,15 @@
      "linked_type": "pull_request",
      "then": "merged"
     }
-   ]
+   ],
+   "result": {
+    "numbers": 1110,
+    "different": 0,
+    "late": {
+     "pull_request": 2439,
+     "issue": 3059
+    }
+   }
   },
   {
    "name": "bpic2017",
@@ -170,7 +178,15 @@
     "case:concept:name": 30,
     "Offerta": 30
    },
-   "delays": []
+   "delays": [],
+   "result": {
+    "numbers": 126,
+    "different": 0,
+    "late": {
+     "case:concept:name": 12678,
+     "Offerta": 33551
+    }
+   }
   },
   {
    "name": "bpic2019",
@@ -209,7 +225,15 @@
     "case:concept:name": 90,
     "Ordine": 90
    },
-   "delays": []
+   "delays": [],
+   "result": {
+    "numbers": 422,
+    "different": 0,
+    "late": {
+     "case:concept:name": 140343,
+     "Ordine": 48008
+    }
+   }
   }
  ]
 }
