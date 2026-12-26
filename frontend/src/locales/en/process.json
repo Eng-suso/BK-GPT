@@ -2679,7 +2679,7 @@
         "table": "Groups and models",
         "group": "Group",
         "cases": "Cases",
-        "steps": "Activities in the model",
+        "steps": "Activities in the design",
         "process": "Process",
         "all": "All cases",
         "leftOut_one": "{{count}} not shown",
