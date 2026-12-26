@@ -1,0 +1,1952 @@
+{
+ "engine": "B2",
+ "commit": "c09c3e8387cd0593b2ac0a838739c9a305365221",
+ "miner": "05fc9fd2",
+ "missing": [
+  "ambiguity:50",
+  "ambiguity:53",
+  "ambiguity:56",
+  "ambiguity:57",
+  "ambiguity:60",
+  "ambiguity:61",
+  "ambiguity:62",
+  "ambiguity:63",
+  "ambiguity:64",
+  "ambiguity:65",
+  "ambiguity:66",
+  "ambiguity:67",
+  "ambiguity:68",
+  "ambiguity:69"
+ ],
+ "splits": [
+  "A",
+  "B"
+ ],
+ "summary": {
+  "instances": 39,
+  "failed": 0,
+  "dimensions": {
+   "ambiguity": {
+    "micro": {
+     "p": 0.0977,
+     "r": 0.3125,
+     "f1": 0.1488,
+     "right": 25,
+     "produced": 256,
+     "expected": 80
+    },
+    "macro_f1": 0.1074,
+    "processes": 38
+   }
+  },
+  "behaviour": {},
+  "undecided": 0,
+  "similarity": null,
+  "quality": {
+   "omg_valid": 1.0,
+   "omg_issues": 0.0,
+   "sound": 0.9487,
+   "unreachable": 0.0769,
+   "dead_ends": 0.0,
+   "deadlocks": 0.0,
+   "livelocks": 0.0,
+   "unsynchronized": 0.0,
+   "gateways": 13.3333,
+   "gateways_1_1": 0.1282,
+   "gateways_redundant": 1.0513,
+   "isolated": 0.1026,
+   "duplicated_activities": 0.1538,
+   "nodes": 33.5641,
+   "subprocesses": 1.3077,
+   "cfc": 5.4359,
+   "q_syn": 0.9172,
+   "q_prag": 0.8021
+  },
+  "knowledge": {
+   "assumptions": 5.1795,
+   "evidence_coverage": 0.9677,
+   "provenance_literal": 0.9091,
+   "provenance_supported": 0.9178,
+   "steps": 11.641,
+   "steps_lost": 0.0769,
+   "told_edges": 5.0256,
+   "told_edges_kept": 4.9231,
+   "unknowns": 5.1026,
+   "unsupported": 0.0804
+  }
+ },
+ "processes": [
+  {
+   "instance": "ambiguity:3",
+   "family": "pmo:20",
+   "domain": "ambiguity",
+   "seconds": 1110.23,
+   "counts": {
+    "ambiguity": {
+     "p": 0.6667,
+     "r": 0.5,
+     "f1": 0.5714,
+     "right": 2,
+     "produced": 3,
+     "expected": 4
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 12,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.875,
+    "q_prag": 0.8333
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9231,
+    "provenance_literal": 0.8462,
+    "provenance_supported": 0.8462,
+    "unsupported": 0.1538,
+    "unknowns": 4,
+    "assumptions": 5,
+    "steps": 4,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1
+   }
+  },
+  {
+   "instance": "ambiguity:6",
+   "family": "ambiguity:6",
+   "domain": "ambiguity",
+   "seconds": 554.4,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 7,
+     "expected": 3
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 11,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 1,
+    "duplicated_activities": 0,
+    "nodes": 30,
+    "subprocesses": 0,
+    "cfc": 12.0,
+    "q_syn": 0.8914,
+    "q_prag": 0.6833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9322,
+    "provenance_supported": 0.9322,
+    "unsupported": 0.0678,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 14,
+    "steps_lost": 0,
+    "told_edges": 7,
+    "told_edges_kept": 7
+   }
+  },
+  {
+   "instance": "ambiguity:7",
+   "family": "ambiguity:7",
+   "domain": "ambiguity",
+   "seconds": 246.67,
+   "counts": {
+    "ambiguity": {
+     "p": 0.5,
+     "r": 0.75,
+     "f1": 0.6,
+     "right": 3,
+     "produced": 6,
+     "expected": 4
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 10,
+    "gateways_1_1": 0,
+    "gateways_redundant": 2,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 21,
+    "subprocesses": 0,
+    "cfc": 11.0,
+    "q_syn": 0.8781,
+    "q_prag": 0.7167
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9167,
+    "provenance_literal": 0.898,
+    "provenance_supported": 0.898,
+    "unsupported": 0.102,
+    "unknowns": 4,
+    "assumptions": 3,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4
+   }
+  },
+  {
+   "instance": "ambiguity:9",
+   "family": "ambiguity:30",
+   "domain": "ambiguity",
+   "seconds": 346.80999999999995,
+   "counts": {
+    "ambiguity": {
+     "p": 0.2,
+     "r": 0.4,
+     "f1": 0.2667,
+     "right": 2,
+     "produced": 10,
+     "expected": 5
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 10,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 30,
+    "subprocesses": 0,
+    "cfc": 13.0,
+    "q_syn": 0.8646,
+    "q_prag": 0.65
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9275,
+    "provenance_supported": 0.9275,
+    "unsupported": 0.0725,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 15,
+    "steps_lost": 1,
+    "told_edges": 2,
+    "told_edges_kept": 2
+   }
+  },
+  {
+   "instance": "ambiguity:11",
+   "family": "ambiguity:11",
+   "domain": "ambiguity",
+   "seconds": 259.72,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 6,
+     "expected": 1
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 22,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 48,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.8548,
+    "provenance_supported": 0.9032,
+    "unsupported": 0.0968,
+    "unknowns": 5,
+    "assumptions": 6,
+    "steps": 12,
+    "steps_lost": 0,
+    "told_edges": 5,
+    "told_edges_kept": 5
+   }
+  },
+  {
+   "instance": "ambiguity:12",
+   "family": "ambiguity:12",
+   "domain": "ambiguity",
+   "seconds": 328.18,
+   "counts": {
+    "ambiguity": {
+     "p": 0.2,
+     "r": 0.2,
+     "f1": 0.2,
+     "right": 1,
+     "produced": 5,
+     "expected": 5
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 11,
+    "gateways_1_1": 2,
+    "gateways_redundant": 0,
+    "isolated": 1,
+    "duplicated_activities": 0,
+    "nodes": 27,
+    "subprocesses": 0,
+    "cfc": 9.0,
+    "q_syn": 0.8402,
+    "q_prag": 0.7167
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.8358,
+    "provenance_supported": 0.8657,
+    "unsupported": 0.1045,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 11,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3
+   }
+  },
+  {
+   "instance": "ambiguity:13",
+   "family": "ambiguity:12",
+   "domain": "ambiguity",
+   "seconds": 724.14,
+   "counts": {
+    "ambiguity": {
+     "p": 0.2222,
+     "r": 1.0,
+     "f1": 0.3636,
+     "right": 2,
+     "produced": 9,
+     "expected": 2
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 14,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 37,
+    "subprocesses": 3,
+    "cfc": 0.0,
+    "q_syn": 0.9583,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9737,
+    "provenance_literal": 0.9333,
+    "provenance_supported": 0.9333,
+    "unsupported": 0.0667,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 12,
+    "steps_lost": 0,
+    "told_edges": 6,
+    "told_edges_kept": 6
+   }
+  },
+  {
+   "instance": "ambiguity:14",
+   "family": "ambiguity:14",
+   "domain": "ambiguity",
+   "seconds": 761.26,
+   "counts": {
+    "ambiguity": {
+     "p": 0.25,
+     "r": 0.3333,
+     "f1": 0.2857,
+     "right": 2,
+     "produced": 8,
+     "expected": 6
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 7,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 27,
+    "subprocesses": 0,
+    "cfc": 7.0,
+    "q_syn": 0.8854,
+    "q_prag": 0.7
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9385,
+    "provenance_supported": 0.9385,
+    "unsupported": 0.0615,
+    "unknowns": 5,
+    "assumptions": 4,
+    "steps": 17,
+    "steps_lost": 0,
+    "told_edges": 9,
+    "told_edges_kept": 9
+   }
+  },
+  {
+   "instance": "ambiguity:15",
+   "family": "ambiguity:14",
+   "domain": "ambiguity",
+   "seconds": 564.8100000000001,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 6
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 11,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 29,
+    "subprocesses": 0,
+    "cfc": 16.0,
+    "q_syn": 0.8958,
+    "q_prag": 0.6667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9467,
+    "provenance_supported": 0.9467,
+    "unsupported": 0.0533,
+    "unknowns": 5,
+    "assumptions": 6,
+    "steps": 12,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1
+   }
+  },
+  {
+   "instance": "ambiguity:16",
+   "family": "ambiguity:16",
+   "domain": "ambiguity",
+   "seconds": 842.22,
+   "counts": {
+    "ambiguity": {
+     "p": 0.4,
+     "r": 0.6667,
+     "f1": 0.5,
+     "right": 2,
+     "produced": 5,
+     "expected": 3
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 18,
+    "gateways_1_1": 0,
+    "gateways_redundant": 2,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 47,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9324,
+    "provenance_supported": 0.9459,
+    "unsupported": 0.0541,
+    "unknowns": 6,
+    "assumptions": 7,
+    "steps": 18,
+    "steps_lost": 0,
+    "told_edges": 9,
+    "told_edges_kept": 9
+   }
+  },
+  {
+   "instance": "ambiguity:17",
+   "family": "ambiguity:17",
+   "domain": "ambiguity",
+   "seconds": 1089.25,
+   "counts": {
+    "ambiguity": {
+     "p": 0.4545,
+     "r": 0.3571,
+     "f1": 0.4,
+     "right": 5,
+     "produced": 11,
+     "expected": 14
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 18,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 46,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9583,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9474,
+    "provenance_supported": 0.9474,
+    "unsupported": 0.0526,
+    "unknowns": 7,
+    "assumptions": 6,
+    "steps": 15,
+    "steps_lost": 0,
+    "told_edges": 6,
+    "told_edges_kept": 6
+   }
+  },
+  {
+   "instance": "ambiguity:18",
+   "family": "ambiguity:18",
+   "domain": "ambiguity",
+   "seconds": 544.69,
+   "counts": {
+    "ambiguity": {
+     "p": 0.1429,
+     "r": 0.75,
+     "f1": 0.24,
+     "right": 3,
+     "produced": 21,
+     "expected": 4
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 24,
+    "gateways_1_1": 0,
+    "gateways_redundant": 2,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 59,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9451,
+    "provenance_supported": 0.9451,
+    "unsupported": 0.033,
+    "unknowns": 8,
+    "assumptions": 6,
+    "steps": 20,
+    "steps_lost": 0,
+    "told_edges": 13,
+    "told_edges_kept": 13
+   }
+  },
+  {
+   "instance": "ambiguity:19",
+   "family": "ambiguity:19",
+   "domain": "ambiguity",
+   "seconds": 225.76999999999998,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 5
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 2,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 10,
+    "gateways_1_1": 1,
+    "gateways_redundant": 2,
+    "isolated": 1,
+    "duplicated_activities": 0,
+    "nodes": 25,
+    "subprocesses": 0,
+    "cfc": 8.0,
+    "q_syn": 0.8479,
+    "q_prag": 0.7167
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9259,
+    "provenance_supported": 0.9259,
+    "unsupported": 0.0741,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 12,
+    "steps_lost": 0,
+    "told_edges": 11,
+    "told_edges_kept": 9
+   }
+  },
+  {
+   "instance": "ambiguity:20",
+   "family": "ambiguity:20",
+   "domain": "ambiguity",
+   "seconds": 647.5500000000001,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 8,
+     "expected": 3
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 7,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 22,
+    "subprocesses": 0,
+    "cfc": 8.0,
+    "q_syn": 0.9062,
+    "q_prag": 0.75
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9787,
+    "provenance_supported": 0.9787,
+    "unsupported": 0.0213,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 12,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4
+   }
+  },
+  {
+   "instance": "ambiguity:24",
+   "family": "ambiguity:24",
+   "domain": "ambiguity",
+   "seconds": 261.66999999999996,
+   "counts": {
+    "ambiguity": {
+     "p": 0.1667,
+     "r": 0.5,
+     "f1": 0.25,
+     "right": 1,
+     "produced": 6,
+     "expected": 2
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": false,
+    "unreachable": 1,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 1,
+    "gateways_redundant": 0,
+    "isolated": 1,
+    "duplicated_activities": 0,
+    "nodes": 24,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.7664,
+    "q_prag": 0.8167
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9385,
+    "provenance_supported": 0.9385,
+    "unsupported": 0.0615,
+    "unknowns": 7,
+    "assumptions": 6,
+    "steps": 14,
+    "steps_lost": 0,
+    "told_edges": 9,
+    "told_edges_kept": 7
+   }
+  },
+  {
+   "instance": "ambiguity:25",
+   "family": "ambiguity:25",
+   "domain": "ambiguity",
+   "seconds": 308.57,
+   "counts": {
+    "ambiguity": {
+     "p": 0.1,
+     "r": 1.0,
+     "f1": 0.1818,
+     "right": 1,
+     "produced": 10,
+     "expected": 1
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 8,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 21,
+    "subprocesses": 0,
+    "cfc": 9.0,
+    "q_syn": 0.8958,
+    "q_prag": 0.7167
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.95,
+    "provenance_supported": 0.95,
+    "unsupported": 0.05,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 9,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4
+   }
+  },
+  {
+   "instance": "ambiguity:26",
+   "family": "ambiguity:26",
+   "domain": "ambiguity",
+   "seconds": 169.94999999999996,
+   "counts": {
+    "ambiguity": {
+     "p": 0.2,
+     "r": 0.25,
+     "f1": 0.2222,
+     "right": 1,
+     "produced": 5,
+     "expected": 4
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 24,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 46,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9556,
+    "provenance_supported": 0.9556,
+    "unsupported": 0.0444,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 11,
+    "steps_lost": 0,
+    "told_edges": 7,
+    "told_edges_kept": 7
+   }
+  },
+  {
+   "instance": "ambiguity:27",
+   "family": "ambiguity:27",
+   "domain": "ambiguity",
+   "seconds": 717.57,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 4
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 13,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 42,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.95,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9104,
+    "provenance_supported": 0.9403,
+    "unsupported": 0.0597,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 16,
+    "steps_lost": 0,
+    "told_edges": 15,
+    "told_edges_kept": 15
+   }
+  },
+  {
+   "instance": "ambiguity:28",
+   "family": "ambiguity:28",
+   "domain": "ambiguity",
+   "seconds": 608.54,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 9,
+     "expected": 3
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 12,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 48,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9773,
+    "provenance_literal": 0.8723,
+    "provenance_supported": 0.9043,
+    "unsupported": 0.0957,
+    "unknowns": 6,
+    "assumptions": 7,
+    "steps": 19,
+    "steps_lost": 0,
+    "told_edges": 8,
+    "told_edges_kept": 8
+   }
+  },
+  {
+   "instance": "ambiguity:29",
+   "family": "ambiguity:29",
+   "domain": "ambiguity",
+   "seconds": 379.59,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 6,
+     "expected": 1
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 31,
+    "gateways_1_1": 1,
+    "gateways_redundant": 6,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 61,
+    "subprocesses": 3,
+    "cfc": 8.0,
+    "q_syn": 0.9344,
+    "q_prag": 0.7833
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9268,
+    "provenance_literal": 0.9231,
+    "provenance_supported": 0.9231,
+    "unsupported": 0.0769,
+    "unknowns": 7,
+    "assumptions": 6,
+    "steps": 12,
+    "steps_lost": 0,
+    "told_edges": 6,
+    "told_edges_kept": 6
+   }
+  },
+  {
+   "instance": "ambiguity:30",
+   "family": "ambiguity:30",
+   "domain": "ambiguity",
+   "seconds": 331.51,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 4,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 8,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 26,
+    "subprocesses": 0,
+    "cfc": 12.0,
+    "q_syn": 0.8583,
+    "q_prag": 0.7
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9375,
+    "provenance_supported": 0.9375,
+    "unsupported": 0.0469,
+    "unknowns": 4,
+    "assumptions": 5,
+    "steps": 13,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2
+   }
+  },
+  {
+   "instance": "ambiguity:32",
+   "family": "ambiguity:32",
+   "domain": "ambiguity",
+   "seconds": 229.38,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 1,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 0,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 7,
+    "subprocesses": 0,
+    "cfc": 0.0,
+    "q_syn": 0.9583,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 1.0,
+    "provenance_supported": 1.0,
+    "unsupported": 0.0,
+    "unknowns": 2,
+    "assumptions": 7,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3
+   }
+  },
+  {
+   "instance": "ambiguity:33",
+   "family": "ambiguity:33",
+   "domain": "ambiguity",
+   "seconds": 320.8299999999999,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 12,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 16,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.8594,
+    "q_prag": 0.8
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9459,
+    "provenance_supported": 0.9459,
+    "unsupported": 0.0541,
+    "unknowns": 4,
+    "assumptions": 6,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4
+   }
+  },
+  {
+   "instance": "ambiguity:35",
+   "family": "ambiguity:35",
+   "domain": "ambiguity",
+   "seconds": 491.89,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 6,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 8,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 1,
+    "nodes": 20,
+    "subprocesses": 0,
+    "cfc": 9.0,
+    "q_syn": 0.8802,
+    "q_prag": 0.75
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9545,
+    "provenance_supported": 0.9545,
+    "unsupported": 0.0455,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3
+   }
+  },
+  {
+   "instance": "ambiguity:36",
+   "family": "ambiguity:36",
+   "domain": "ambiguity",
+   "seconds": 276.77,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 4,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 9,
+    "subprocesses": 0,
+    "cfc": 4.0,
+    "q_syn": 0.9062,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 0.8182,
+    "provenance_literal": 0.8125,
+    "provenance_supported": 0.8125,
+    "unsupported": 0.1875,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 2,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0
+   }
+  },
+  {
+   "instance": "ambiguity:37",
+   "family": "ambiguity:37",
+   "domain": "ambiguity",
+   "seconds": 238.20999999999998,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 3,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 6,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 15,
+    "subprocesses": 0,
+    "cfc": 6.0,
+    "q_syn": 0.875,
+    "q_prag": 0.7833
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9474,
+    "provenance_literal": 0.9375,
+    "provenance_supported": 0.9375,
+    "unsupported": 0.0625,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 5,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2
+   }
+  },
+  {
+   "instance": "ambiguity:38",
+   "family": "ambiguity:38",
+   "domain": "ambiguity",
+   "seconds": 663.51,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 5,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 29,
+    "gateways_1_1": 0,
+    "gateways_redundant": 5,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 64,
+    "subprocesses": 3,
+    "cfc": 3.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.8333
+   },
+   "knowledge": {
+    "evidence_coverage": 0.8654,
+    "provenance_literal": 0.8571,
+    "provenance_supported": 0.8571,
+    "unsupported": 0.1429,
+    "unknowns": 6,
+    "assumptions": 6,
+    "steps": 16,
+    "steps_lost": 0,
+    "told_edges": 7,
+    "told_edges_kept": 7
+   }
+  },
+  {
+   "instance": "ambiguity:39",
+   "family": "ambiguity:39",
+   "domain": "ambiguity",
+   "seconds": 210.74,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 6,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 2,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 14,
+    "subprocesses": 0,
+    "cfc": 2.0,
+    "q_syn": 0.9062,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9643,
+    "provenance_literal": 0.9048,
+    "provenance_supported": 0.9048,
+    "unsupported": 0.0952,
+    "unknowns": 6,
+    "assumptions": 6,
+    "steps": 10,
+    "steps_lost": 2,
+    "told_edges": 4,
+    "told_edges_kept": 4
+   }
+  },
+  {
+   "instance": "ambiguity:40",
+   "family": "ambiguity:40",
+   "domain": "ambiguity",
+   "seconds": 984.9200000000001,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 10,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 10,
+    "gateways_1_1": 0,
+    "gateways_redundant": 2,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 27,
+    "subprocesses": 0,
+    "cfc": 10.0,
+    "q_syn": 0.8812,
+    "q_prag": 0.7333
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.8889,
+    "provenance_supported": 0.8889,
+    "unsupported": 0.1111,
+    "unknowns": 5,
+    "assumptions": 4,
+    "steps": 10,
+    "steps_lost": 0,
+    "told_edges": 8,
+    "told_edges_kept": 8
+   }
+  },
+  {
+   "instance": "ambiguity:41",
+   "family": "ambiguity:41",
+   "domain": "ambiguity",
+   "seconds": 487.50000000000006,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 9,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 20,
+    "gateways_1_1": 0,
+    "gateways_redundant": 3,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 55,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.8571,
+    "provenance_supported": 0.9405,
+    "unsupported": 0.0595,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 15,
+    "steps_lost": 0,
+    "told_edges": 4,
+    "told_edges_kept": 4
+   }
+  },
+  {
+   "instance": "ambiguity:42",
+   "family": "ambiguity:42",
+   "domain": "ambiguity",
+   "seconds": 207.42,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 20,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 30,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 55,
+    "subprocesses": 3,
+    "cfc": 0.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.9
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9375,
+    "provenance_supported": 0.9375,
+    "unsupported": 0.0625,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 12,
+    "steps_lost": 0,
+    "told_edges": 1,
+    "told_edges_kept": 1
+   }
+  },
+  {
+   "instance": "ambiguity:44",
+   "family": "ambiguity:44",
+   "domain": "ambiguity",
+   "seconds": 255.88,
+   "counts": {
+    "ambiguity": {
+     "p": 1.0,
+     "r": 1.0,
+     "f1": 1.0,
+     "right": 0,
+     "produced": 0,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 19,
+    "gateways_1_1": 0,
+    "gateways_redundant": 2,
+    "isolated": 0,
+    "duplicated_activities": 5,
+    "nodes": 49,
+    "subprocesses": 3,
+    "cfc": 3.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.8333
+   },
+   "knowledge": {
+    "evidence_coverage": 0.625,
+    "provenance_literal": 0.7119,
+    "provenance_supported": 0.7119,
+    "unsupported": 0.2881,
+    "unknowns": 0,
+    "assumptions": 3,
+    "steps": 18,
+    "steps_lost": 0,
+    "told_edges": 6,
+    "told_edges_kept": 6
+   }
+  },
+  {
+   "instance": "ambiguity:45",
+   "family": "ambiguity:45",
+   "domain": "ambiguity",
+   "seconds": 679.5699999999999,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 5,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 10,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 20,
+    "subprocesses": 0,
+    "cfc": 10.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.7167
+   },
+   "knowledge": {
+    "evidence_coverage": 0.8696,
+    "provenance_literal": 0.878,
+    "provenance_supported": 0.878,
+    "unsupported": 0.122,
+    "unknowns": 5,
+    "assumptions": 6,
+    "steps": 8,
+    "steps_lost": 0,
+    "told_edges": 3,
+    "told_edges_kept": 3
+   }
+  },
+  {
+   "instance": "ambiguity:46",
+   "family": "ambiguity:46",
+   "domain": "ambiguity",
+   "seconds": 311.65999999999997,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 9,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 19,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 46,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9531,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 0.9333,
+    "provenance_literal": 0.9107,
+    "provenance_supported": 0.9107,
+    "unsupported": 0.0893,
+    "unknowns": 4,
+    "assumptions": 4,
+    "steps": 13,
+    "steps_lost": 0,
+    "told_edges": 7,
+    "told_edges_kept": 7
+   }
+  },
+  {
+   "instance": "ambiguity:47",
+   "family": "ambiguity:47",
+   "domain": "ambiguity",
+   "seconds": 281.53999999999996,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 27,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 53,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9583,
+    "q_prag": 0.8833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9298,
+    "provenance_supported": 0.9298,
+    "unsupported": 0.0702,
+    "unknowns": 5,
+    "assumptions": 6,
+    "steps": 11,
+    "steps_lost": 0,
+    "told_edges": 6,
+    "told_edges_kept": 6
+   }
+  },
+  {
+   "instance": "ambiguity:48",
+   "family": "ambiguity:48",
+   "domain": "ambiguity",
+   "seconds": 280.4,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 6,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 8,
+    "gateways_1_1": 0,
+    "gateways_redundant": 0,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 19,
+    "subprocesses": 0,
+    "cfc": 8.0,
+    "q_syn": 0.875,
+    "q_prag": 0.7833
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.8205,
+    "provenance_supported": 0.9231,
+    "unsupported": 0.0769,
+    "unknowns": 6,
+    "assumptions": 5,
+    "steps": 6,
+    "steps_lost": 0,
+    "told_edges": 0,
+    "told_edges_kept": 0
+   }
+  },
+  {
+   "instance": "ambiguity:51",
+   "family": "ambiguity:51",
+   "domain": "ambiguity",
+   "seconds": 372.26,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 6,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 12,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 22,
+    "subprocesses": 0,
+    "cfc": 12.0,
+    "q_syn": 0.8958,
+    "q_prag": 0.7
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9697,
+    "provenance_supported": 0.9697,
+    "unsupported": 0.0303,
+    "unknowns": 7,
+    "assumptions": 4,
+    "steps": 7,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2
+   }
+  },
+  {
+   "instance": "ambiguity:52",
+   "family": "ambiguity:52",
+   "domain": "ambiguity",
+   "seconds": 427.74,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 6,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 22,
+    "gateways_1_1": 0,
+    "gateways_redundant": 1,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 51,
+    "subprocesses": 3,
+    "cfc": 2.0,
+    "q_syn": 0.9583,
+    "q_prag": 0.8667
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.9351,
+    "provenance_supported": 0.9351,
+    "unsupported": 0.0649,
+    "unknowns": 5,
+    "assumptions": 5,
+    "steps": 13,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2
+   }
+  },
+  {
+   "instance": "ambiguity:55",
+   "family": "ambiguity:55",
+   "domain": "ambiguity",
+   "seconds": 177.23000000000002,
+   "counts": {
+    "ambiguity": {
+     "p": 0.0,
+     "r": 0.0,
+     "f1": 0.0,
+     "right": 0,
+     "produced": 2,
+     "expected": 0
+    }
+   },
+   "quality": {
+    "omg_valid": true,
+    "omg_issues": 0,
+    "sound": true,
+    "unreachable": 0,
+    "dead_ends": 0,
+    "deadlocks": 0,
+    "livelocks": 0,
+    "unsynchronized": 0,
+    "gateways": 13,
+    "gateways_1_1": 0,
+    "gateways_redundant": 2,
+    "isolated": 0,
+    "duplicated_activities": 0,
+    "nodes": 39,
+    "subprocesses": 3,
+    "cfc": 0.0,
+    "q_syn": 0.9688,
+    "q_prag": 0.9
+   },
+   "knowledge": {
+    "evidence_coverage": 1.0,
+    "provenance_literal": 0.875,
+    "provenance_supported": 0.875,
+    "unsupported": 0.125,
+    "unknowns": 5,
+    "assumptions": 6,
+    "steps": 11,
+    "steps_lost": 0,
+    "told_edges": 2,
+    "told_edges_kept": 2
+   }
+  }
+ ]
+}

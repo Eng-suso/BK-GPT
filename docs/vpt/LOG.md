@@ -32,6 +32,23 @@ Modello:
   `code-review`, `simplify`, `security-review` (nessun difetto di sicurezza).
 - Prossimo passo: provare con i file veri del pilota, resi anonimi, compresi Word e PDF.
 
+## 2026-12-26 — KD-M3, baseline congelate, e KD-M4 riletta — fatto
+
+- Branch `claude/pensive-noether-ofn1bn`, PR #322. Il motore del prodotto non cambia.
+- Misura: 120 processi dal vivo, 42 di ProMoAI, 118 glossari; tabelle B0-B3 e S1 su PMo, PET, golden e frasi ambigue (`M3-BASELINE.md`).
+- Esito: ProMoAI supera DeliR su attività (0,75 contro 0,61) e ordine (0,43 contro 0,27). Il miner rende i disegni solidi, non più fedeli. La perdita sta nella
+  lettura: 173 delle 260 attività mancanti sono state lette, e almeno 123 unite a un'altra.
+- KD-M4 riletta: le prove danno meno della metà degli ordini sbagliati rispetto al solo ordine del racconto (35 contro 84 su A), ma ritrovano meno ordini veri (87%
+  contro 95%). Manca un livello per le singole azioni.
+- Intoppi: tetto di 20 milioni di token raggiunto, alzato a 25 da Sohayb solo per la corsa; credito Sail finito, 14 testi ambigui non eseguiti; traduzioni
+  passate a OpenAI per scelta di Sohayb, tutte rifatte con un modello solo.
+- Prove: unità `test_kdb_diagnosis.py`; integrazione, sicurezza ed end-to-end `test_kdb_frozen.py` (ogni BPMN rimisurato ridà la tabella; negli archivi né
+  split chiuso né chiavi).
+- Revisione: `code-review`, quattro rilievi corretti (attività unite contate in eccesso, nessun termine di paragone per l'ordine, tabella di KD-M4 sovrascrivibile,
+  disegni solidi senza quelli mancanti). Skill: code-review.
+- Gate UX: non applicabile, nessuna schermata cambiata.
+- Prossimo passo: KD-M5, dopo la scelta di Sohayb sulle singole azioni.
+
 ## 2026-12-25 — OC-M6 conformità a oggetti — fatto
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Le regole valgono per ogni tipo di oggetto e fra oggetti collegati: precedenza, termine, persone diverse,
@@ -59,6 +76,7 @@ Modello:
 - Gate UX: `ux/OC-M6/`, desktop e mobile, aperte e lette.
 - Skill: react-ui-patterns, ui-ux-designer, frontend-dev-guidelines, accessibility-compliance-accessibility-audit, ui-visual-validator, code-review.
 - Prossimo: OC-M7, tempi a oggetti.
+
 ## 2026-12-25 — BENCH-PDC: programma di ricerca, registro dei log e reti generate — in corso
 
 - #313 unita in `main`. Branch `claude/amazing-cerf-r1fvwc`. Obiettivo 98 su tutte le edizioni **non raggiunto**.

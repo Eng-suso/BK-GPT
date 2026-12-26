@@ -13,23 +13,20 @@ Branch `claude/upbeat-brown-drsckp`, PR #321. Piano, stato e prove col modello: 
 - **Prova senza finzioni**: `e2e-fullstack/onboarding.spec.ts`, con i file già letti scritti da `scripts/seed_e2e.py`.
 - **Prossimo passo**: un diario Excel, un Word e un PDF veri del pilota, resi anonimi.
 
-## Knowledge Discovery: KD-M0, M1 e M2 fatte, KD-M3 e KD-M4 in corso (2026-12-25)
+## Knowledge Discovery: KD-M0-M4 fatte, prossima KD-M5 (2026-12-26)
 
-Branch `claude/pensive-noether-ofn1bn`, PR #318 (KD-M4). Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.
+Branch `claude/pensive-noether-ofn1bn`, PR #322 (KD-M3 e rilettura di KD-M4). Ricostruire l'AS-IS da interviste e documenti, misurato contro lo stato dell'arte.
 
-- **Leggere prima**: [`ROADMAP.md`](../knowledge-discovery/ROADMAP.md), [protocollo](../knowledge-discovery/M1-PROTOCOLLO.md),
-  [banco di misura](../knowledge-discovery/M2-KDB.md), [numeri da superare](../knowledge-discovery/SOTA.md).
-- **Codice**: solo `tests/evals/kdb/` e `scripts/{benchmark_kdb,kdb_pm4py,kdb_pace,kdb_promoai}.py`. Le misure non toccano il prodotto.
-- **In corso**: corsa dal vivo del prodotto su A e B, poi traduzione delle etichette e tabelle B0-B3 e ProMoAI. Ricomincia da dove era:
-  `benchmark_kdb live <cartella>`.
-- **KD-M4**: schema, adattatori (`backend/behaviour/`) e revisione fatti, [`M4-EVIDENZE.md`](../knowledge-discovery/M4-EVIDENZE.md). Si rilegge con i numeri di
-  KD-M3, compresa la regola che unisce le azioni consecutive dello stesso ruolo.
-- **Ordine deciso da Sohayb**: finita la corsa di KD-M3 ci si ferma su KD-M4, si chiude KD-M3, poi si rilegge KD-M4.
-- **Attenzione per KD-M3**: le baseline usano il prodotto di `c09c3e83`, ma il `reading.py` corretto in KD-M4 (un sottoprocesso con il solo inizio resta un passo).
-- **Regole che si rompono facilmente**: C e l'Exercise Corpus restano chiusi; B2 e B3 leggono il miner da un worktree al commit
-  scritto in `engines.py`; le tabelle si rifanno col compilatore del commit che portano scritto.
-- **Corretto nel prodotto** (PR #316, dopo #312): il lavoro che passa fra due pool faceva cadere il disegno, ora è un processo con una corsia per parte
-  (`backend/bpmn/topology.py`, `joined_by_sequence`). Le baseline si fanno col prodotto di prima, commit `c09c3e83`.
+- **Leggere prima**: [`ROADMAP.md`](../knowledge-discovery/ROADMAP.md), [numeri da superare](../knowledge-discovery/M3-BASELINE.md),
+  [prove di comportamento](../knowledge-discovery/M4-EVIDENZE.md), [protocollo](../knowledge-discovery/M1-PROTOCOLLO.md).
+- **Dove siamo**: ProMoAI 0,75 sulle attività e 0,43 sull'ordine; DeliR oggi 0,61 e 0,27. Delle 260 attività mancanti, 173 sono state lette: almeno 123 sono unite a un'altra.
+- **Da decidere, Sohayb**: il piano tiene anche le singole azioni, con il raggruppamento solo nel disegno? Senza, KD-M5 lavora sul 60% delle attività.
+- **Come si misura una modifica**: `benchmark_kdb baselines --engine oggi` ridisegna i piani congelati con questo checkout, `compare` la confronta con B0, ProMoAI e KD-M4. Se cambia
+  l'estrazione serve una corsa nuova (`live`, circa 140.000 token per processo).
+- **Fornitori**: credito Sail finito il 25/12, OpenAI risponde. 14 testi ambigui su 53 non eseguiti, dichiarati in `missing`.
+- **Se si riprende una corsa**: accendere prima `scripts/vpt_stack.sh`. Senza database il tetto di spesa non conta i token.
+- **Regole che si rompono facilmente**: C e l'Exercise Corpus restano chiusi; le tabelle B0-B3 e S1 non si rifanno; B2 e B3 leggono il miner da un worktree al
+  commit scritto in `engines.py`.
 - **Da fare a mano**: una persona ricontrolla `calibration.json` (71 abbinamenti letti da Claude).
 
 ## File grandi ed Excel: fatto prima di OC-M3 (2026-12-25)

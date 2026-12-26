@@ -9,6 +9,7 @@ tutti nello stesso compilatore. Cambia solo chi decide la struttura:
 | `B1` | i legami raccontati, ricongiunti e disegnati senza miner |
 | `B2` | gli stessi legami letti dal miner di `main` al commit `MAIN_MINER` come casi raccontati |
 | `B3` | come B2, col miner del ramo PDC al commit `PDC_MINER` |
+| `oggi` | il piano cosi' com'e', col compilatore di questo checkout: non e' congelato |
 
 `B1` e `B2` vengono dall'esperimento `experiments/miner_interviste/prova.py`
 (commit 31a31bbd) e ne riproducono i numeri. `B3` e' lo stesso codice di `B2`:
@@ -35,6 +36,8 @@ from backend.process_understanding import (
 MAIN_MINER = "05fc9fd2"
 PDC_MINER = "10529f20"
 MINERS = {"B2": MAIN_MINER, "B3": PDC_MINER}
+CURRENT = "oggi"
+AS_PLANNED = {"B0", CURRENT}
 
 
 def use_miner(eventlog: Path) -> None:
@@ -264,7 +267,7 @@ def joined_plan(told: Told) -> ProcessUnderstanding:
 
 def structure(plan: ProcessUnderstanding, engine: str) -> ProcessUnderstanding:
     """Il piano con la struttura decisa da quel motore."""
-    if engine == "B0":
+    if engine in AS_PLANNED:
         return plan
     told = Told(plan)
     told.join_by_main_path()
@@ -274,7 +277,7 @@ def structure(plan: ProcessUnderstanding, engine: str) -> ProcessUnderstanding:
 def draw(plan: ProcessUnderstanding, name: str, engine: str) -> str:
     """Il BPMN di quel motore, con il compilatore del prodotto."""
     drawn = structure(plan, engine)
-    if engine == "B0":
+    if engine in AS_PLANNED:
         return _compile(drawn, name)
     # Nato dalle fonti e non da un modello gia' disegnato: corsie e pool come nel prodotto di oggi.
     with patch.object(ProcessUnderstanding, "has_structure", True):
