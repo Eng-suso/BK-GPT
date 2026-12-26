@@ -1,0 +1,139 @@
+{
+  "nothing": {
+    "logs": 240,
+    "with_false": 4,
+    "first_seed": 23000
+  },
+  "causes": {
+    "column": {
+      "logs": 120,
+      "kept": 120,
+      "friend": {
+        "explained": 116,
+        "not_associated": 4
+      },
+      "by_the_cause": 116,
+      "after": 120,
+      "others": {
+        "after": 48,
+        "explained": 2
+      }
+    },
+    "activity": {
+      "logs": 120,
+      "kept": 120,
+      "friend": {
+        "explained": 117,
+        "not_associated": 3
+      },
+      "by_the_cause": 117,
+      "after": 120,
+      "others": {
+        "after": 473,
+        "through": 1
+      }
+    },
+    "first_seed": 24000
+  },
+  "clean": {
+    "logs": 200,
+    "objects": 236354,
+    "flagged": 158,
+    "share": 0.0007,
+    "worst": 0.0055,
+    "why": {
+      "wait": 158
+    },
+    "first_seed": 21000
+  },
+  "planted": {
+    "logs": 120,
+    "f": 0.964,
+    "named": 0.991,
+    "recall": {
+      "foreign": 0.691,
+      "many_linked": 1.0,
+      "moved": 0.999,
+      "repeated": 0.979,
+      "skipped": 0.994,
+      "slow": 0.949,
+      "wrong_performer": 0.978
+    },
+    "false": {
+      "wait": 85
+    },
+    "objects": 146462,
+    "slowest": 1.5,
+    "first_seed": 20000
+  },
+  "real": {
+    "order-management": {
+      "objects": 2000,
+      "already": 0,
+      "why": {},
+      "planted": 100,
+      "found": 87,
+      "share": 0.87,
+      "named": 87,
+      "by_kind": {
+        "foreign": "17/17",
+        "moved": "25/25",
+        "repeated": "20/20",
+        "skipped": "22/22",
+        "slow": "3/16"
+      }
+    },
+    "procure-to-pay": {
+      "objects": 1598,
+      "already": 0,
+      "why": {},
+      "planted": 79,
+      "found": 79,
+      "share": 1.0,
+      "named": 79,
+      "by_kind": {
+        "foreign": "15/15",
+        "moved": "18/18",
+        "repeated": "12/12",
+        "skipped": "17/17",
+        "slow": "17/17"
+      }
+    },
+    "bpic2017": {
+      "objects": 6000,
+      "already": 441,
+      "why": {
+        "missing": 64,
+        "performer": 209,
+        "late": 21,
+        "activity": 78,
+        "wait": 69
+      },
+      "planted": 300,
+      "found": 251,
+      "share": 0.837,
+      "named": 251,
+      "by_kind": {
+        "foreign": "44/44",
+        "moved": "61/61",
+        "repeated": "65/65",
+        "skipped": "22/22",
+        "slow": "23/57",
+        "wrong_performer": "36/51"
+      }
+    },
+    "first_seed": 22000
+  },
+  "counts": {
+    "bpic2017": {
+      "numbers": 292,
+      "different": 0
+    },
+    "generated": {
+      "logs": 60,
+      "numbers": 1230,
+      "different": 0
+    },
+    "first_seed": 25000
+  }
+}

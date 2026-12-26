@@ -183,3 +183,20 @@ colonna dell'esecutore + tipi dichiarati (rules_json) ─► performers.py ─�
 - **Una durata mediana oltre il tempo di osservazione** non è una misura: si dice «oltre».
 - **Il tipo di esecutore non si deduce.** Viene da una colonna o dal consulente, si salva sul processo e vale per ogni suo log. Il nome che lo suggerisce è una proposta. Un
   evento di esecutori di tipi diversi resta «non determinato», e ogni evento sta in un tipo solo.
+
+## 10. Anomalie e possibili cause (OC-M8)
+
+```
+object_rules.Views ─► anomalies.py ─► oggetti rari, con motivo, rarità ed evento
+esito scelto (durata, attività, regola salvata, anomalia) + Views ─► associations.py ─► possibili cause | associate per un altro motivo
+```
+
+- **Raro, non sbagliato.** Un motivo si segnala se lo hanno meno del 2% degli oggetti, con il 95% di confidenza: con pochi oggetti non si segnala niente. Ogni motivo porta quanti fanno
+  così, fra quanti, e la riga del file.
+- **Un oggetto aperto non «salta».** Ciò che manca si guarda solo negli oggetti conclusi e visti dall'inizio.
+- **Un'attesa è anomala** oltre 2,2 volte la distanza fra il 75% e il 95% delle attese uguali, sui logaritmi, sopra il 95%. Una soglia sulla media la sposterebbero le anomalie stesse.
+- **Associata** vuol dire: la differenza fra chi ha la caratteristica e chi no supera il caso, contando quante se ne sono guardate (Holm), ed è di almeno 5 punti.
+- **Possibile causa** vuol dire: compare prima dell'esito in almeno nove oggetti su dieci, e la differenza resta a parità delle altre (Mantel-Haenszel). Se viene prima di quella
+  che la spiega, può agire attraverso di lei: resta fra le possibili e lo dice.
+- **Ciò che segue l'esito, o di cui non si sa quando**, è una possibile conseguenza. Due caratteristiche degli stessi oggetti sono una riga sola.
+- **Il prodotto non dice mai «causa»**: dice «associata» o «possibile causa», e ricorda che ciò che il log non registra non si può escludere.

@@ -57,11 +57,11 @@ const performersSchema = z.object({
 });
 export type Performers = z.infer<typeof performersSchema>;
 
-type LogRef = { id: string; mapped_at: string | null };
+export type LogRef = { id: string; mapped_at: string | null };
 const FRESH = 5 * 60_000;
 
-/** Dipendono da conclusioni ed esecutori salvati con le regole: si rifanno quando cambiano. */
-function useReport<T>(log: LogRef, name: string, asked: Record<string, string>, schema: z.ZodType<T>, enabled = true) {
+/** Dipendono da conclusioni, regole ed esecutori salvati sul processo: si rifanno quando cambiano. */
+export function useReport<T>(log: LogRef, name: string, asked: Record<string, string>, schema: z.ZodType<T>, enabled = true) {
   const query = new URLSearchParams(Object.entries(asked).filter(([, value]) => value !== ""));
   return useQuery({
     queryKey: [...complianceKey, log.id, log.mapped_at, name, asked] as const,

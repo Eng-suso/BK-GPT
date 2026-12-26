@@ -25,7 +25,7 @@ export function RuleCases({ log, revision, rule, outcome }: { log: EventLog; rev
     label={t(`${KEY}.${rule.rule.object_type ? "objectsOf" : "casesOf"}.${outcome}`)} query={query} page={page} onPage={setPage} />;
 }
 
-type CasePage = { total: number; cases: { case_id: string; reason?: string | null; rows: number[]; linked?: string[] }[] };
+type CasePage = { total: number; cases: { case_id: string; reason?: string | null; notes?: string[]; rows: number[]; linked?: string[] }[] };
 
 /** Una pagina di casi; ognuno si apre sulle righe che provano perche' e' nell'elenco. */
 export function CaseList({ log, objectType = null, linkedType = null, label, query, page, onPage }: {
@@ -35,7 +35,7 @@ export function CaseList({ log, objectType = null, linkedType = null, label, que
   /** Il tipo degli oggetti collegati che provano l'esito. */
   linkedType?: string | null;
   label: string;
-  query: Pick<UseQueryResult<CasePage>, "data" | "error" | "isError" | "isFetching" | "refetch">;
+  query: Pick<UseQueryResult<CasePage>, "data" | "error" | "isError" | "isFetching"> & { refetch: () => unknown };
   page: number;
   onPage: (page: number) => void;
 }): React.JSX.Element {
@@ -61,6 +61,7 @@ export function CaseList({ log, objectType = null, linkedType = null, label, que
             <button type="button" aria-expanded={opened === item.case_id} onClick={() => setOpened(opened === item.case_id ? null : item.case_id)}>
               <strong>{item.case_id}</strong>
               {item.reason && <span>{reasonWords(t, item.reason, objectType)}</span>}
+              {item.notes?.map((note) => <span key={note}>{note}</span>)}
             </button>
             {opened === item.case_id && (
               <>

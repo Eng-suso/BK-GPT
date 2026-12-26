@@ -1,11 +1,14 @@
-"""I tempi di ogni tipo di oggetto di un event log, come cambiano, e chi esegue il lavoro."""
+"""I tempi di ogni tipo di oggetto di un event log, come cambiano, chi esegue il lavoro, che cosa e' insolito e a che cosa si accompagna."""
 
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query
 
 from backend.api.routes.eventlog import choices_on_log
-from backend.eventlog import changes_report, performance_report
+from backend.eventlog import anomalies_report, changes_report, performance_report
+from backend.eventlog.anomalies import ReasonKind
+from backend.eventlog.associations import OutcomeKind
+from backend.schemas.anomalies import EventLogAnomaliesResponse, EventLogAssociationsResponse
 from backend.schemas.changes import EventLogChangesResponse, EventLogPerformersResponse, EventLogPeriodsResponse
 from backend.schemas.compliance import MAX_OBJECT_TYPES
 from backend.schemas.performance import EventLogDelaysResponse, EventLogPerformanceResponse
@@ -67,3 +70,30 @@ def get_event_log_performers(
     """Il lavoro di persone, bot e AI: volumi, attivita', tempi, passaggi di mano e andamento."""
     with choices_on_log():
         return changes_report.performers(event_log_id, column=column)
+
+
+@router.get("/event-logs/{event_log_id}/anomalies")
+def get_event_log_anomalies(
+    event_log_id: str,
+    object_type: str | None = Query(None, min_length=1, max_length=200),
+    kind: ReasonKind | None = Query(None, description="Solo gli oggetti con questo motivo."),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+) -> EventLogAnomaliesResponse:
+    """Gli oggetti che non si comportano come gli altri, ognuno con i suoi motivi."""
+    with choices_on_log():
+        return anomalies_report.anomalies(event_log_id, object_type=object_type, kind=kind, offset=offset, limit=limit)
+
+
+@router.get("/event-logs/{event_log_id}/associations")
+def get_event_log_associations(
+    event_log_id: str,
+    outcome: OutcomeKind = Query("duration"),
+    days: float | None = Query(None, gt=0, le=3650, description="Solo ``duration``: oltre quanti giorni. Senza, la durata superata da un oggetto su quattro."),
+    activity: str | None = Query(None, min_length=1, max_length=500),
+    rule_id: str | None = Query(None, min_length=1, max_length=100),
+    object_type: str | None = Query(None, min_length=1, max_length=200),
+) -> EventLogAssociationsResponse:
+    """Le caratteristiche associate a un esito, e quali ne possono essere la causa."""
+    with choices_on_log():
+        return anomalies_report.associations(event_log_id, object_type=object_type, kind=outcome, days=days, activity=activity, rule_id=rule_id)

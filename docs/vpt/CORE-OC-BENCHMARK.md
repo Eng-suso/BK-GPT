@@ -339,7 +339,34 @@ SQL, perché ocpa vi conta anche eventi che non precedono l'attività per quegli
 
 **Che cosa hanno trovato i log.** Le estrazioni per data facevano sembrare un cambiamento il taglio iniziale: 9,7% di falsi allarmi prima di riconoscerlo, 1,4% dopo.
 
-## 13. Limiti
+## 13. Anomalie e possibili cause (OC-M8)
+
+`scripts/anomaly_reference.py`, modi `planted`, `clean`, `real`, `nothing`, `causes`, `counts`. Risultati in `bench-oc/anomalies.json`: solo conteggi. Le soglie sono state
+scelte su altri semi; i numeri qui sotto vengono da log mai guardati prima. Le anomalie sono inserite da noi: log pubblici a oggetti con anomalie segnate non ce ne sono.
+
+| Criterio | Meta | Misura |
+| --- | --- | --- |
+| 1. Anomalie inserite in 120 log generati, 146.462 oggetti | F-score medio ≥ 0,90 | 0,964 |
+| 2. Il primo motivo è quello inserito | ≥ 90% | 99,1% |
+| 3. Falsi allarmi su 200 log senza anomalie | ≤ 1% degli oggetti | 158 su 236.354 (0,07%); nel log peggiore 0,55% |
+| 4. Anomalie inserite in Order Management | ≥ 80% ritrovate | 87 su 100; nessun oggetto segnalato prima |
+| 4. Procure-to-Pay | ≥ 80% | 79 su 79; nessuno prima |
+| 4. BPI 2017, 6.000 pratiche | ≥ 80% | 251 su 300; 441 pratiche (7,4%) già segnalate prima di inserirle |
+| 6. Associazioni contro SQL | nessuna differenza | 292 numeri su BPI 2017 intero e 1.230 su 60 log generati, 0 diversi |
+| 7. Esito che non dipende da nulla | ≤ 5% dei log con un'associazione | 4 su 240 (1,7%) |
+| 8. La causa vera resta fra le possibili | ≥ 95% | 240 su 240 |
+| 8. Chi l'accompagna soltanto è spiegata da lei | ≥ 95% | 233 su 240 (97,1%); nelle altre 7 non risulta associata |
+| 8. Ciò che segue l'esito non è una possibile causa | mai | 240 su 240 |
+| 10. Report intero, 150.283 eventi, server appena avviato | ≤ 60 s | 32 s, con il file da riaprire |
+
+**Dove non arriva.** Nei log veri le attese troppo lunghe si trovano poco: 3 su 16 in Order Management, 23 su 57 in BPI 2017, benché siano il doppio della più lunga del log.
+Lì le attese normali sono già molto diverse fra loro. Le altre specie si ritrovano tutte, tranne l'esecutore insolito in BPI 2017 (36 su 51).
+Nei log generati si trova il 69% delle attività estranee inserite: le altre appartengono a un'altra strada dello stesso processo e da sole non bastano a distinguersi.
+
+## 14. Limiti
+
+- Un'associazione vale per ciò che il log registra. Una causa che non c'è nei dati non si vede, e una che c'è resta una possibilità finché non la conferma chi conosce il processo.
+- Con meno di 30 oggetti giudicati, o meno di 10 con l'esito o con la caratteristica, non si dichiara nessuna associazione.
 
 - Una differenza nelle percentuali può essere l'effetto di un'altra: se un passaggio rallenta, meno oggetti arrivano in fondo entro il tempo osservato.
 - La lavorazione per tipo di esecutore è provata solo con conti a mano: nei due log confrontati con SQL mancano gli inizi.

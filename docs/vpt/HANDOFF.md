@@ -75,12 +75,16 @@ Branch `claude/blissful-ptolemy-pnwde4`. Excel vale come un CSV, il file si cons
 - **BPI 2019 intero** è la prova permanente: `.github/workflows/bpi2019.yml`, ogni domenica e a richiesta. Primo giro su GitHub: verde (2026-12-25).
 - **Regola sui doppioni**: righe uguali restano finché il consulente non sceglie di escluderle, e il report le conta.
 
-## Log a oggetti: OC-M7 fatta, prossima OC-M8 (2026-12-26)
+## Log a oggetti: OC-M8 fatta, prossima OC-M9 (2026-12-26)
 
-Branch `claude/blissful-ptolemy-pnwde4`. Sezioni nuove del registro: «Tempi e prestazioni», «Cambiamenti nel tempo», «Persone, bot e AI».
+Branch `claude/blissful-ptolemy-pnwde4`. Sezioni nuove del registro: «Tempi e prestazioni», «Cambiamenti nel tempo», «Persone, bot e AI», «Anomalie e possibili cause».
 
-- **Prossimo passo, dopo l'unione della PR**: OC-M8. Prima si scrivono i criteri in numeri nella roadmap; si parte da `eventlog/diagnostics.py`.
-- **Codice della seconda parte**: `eventlog/changes.py` (quando, che cosa, due periodi), `performers.py`, `changes_report.py`, rotte `changes`, `periods` e `performers`
+- **Prossimo passo**: OC-M9, solo quando lo dice Sohayb: prima prova il prodotto dall'inizio alla fine. Si comincia scrivendo i criteri in numeri nella roadmap.
+- **Codice di OC-M8**: `eventlog/anomalies.py` (oggetti rari), `associations.py` (esito e possibili cause), `anomalies_report.py`, rotte `anomalies` e `associations` in
+  `api/routes/performance.py`. Schermata `AnomaliesStep.tsx`, `anomaliesApi.ts`. Immagini: `ux/OC-M8/`. Misure: `scripts/anomaly_reference.py <modo>`, risultati in
+  `bench-oc/anomalies.json`.
+- **Attenzione**: le soglie di `anomalies.py` e `associations.py` si provano con `--first 0`; il risultato ufficiale si scrive solo con semi mai usati (`--first`, i prossimi oltre 30000).
+- **Codice della seconda parte di OC-M7**: `eventlog/changes.py` (quando, che cosa, due periodi), `performers.py`, `changes_report.py`, rotte `changes`, `periods` e `performers`
   in `api/routes/performance.py`; tipi di esecutore in `rules_json`. Schermata `ChangesStep.tsx`, `PerformersStep.tsx`, `changesApi.ts`. Misure:
   `scripts/change_reference.py <modo>`, risultati in `bench-oc/changes.json`; il modo `known` vuole il dataset `drift-maaradji`.
 - **Attenzione**: soglie, blocchi e seme di `changes.py` si cambiano solo rifacendo tutti i modi. Le percentuali valgono entro il tempo di osservazione, non per sempre.
@@ -96,8 +100,8 @@ Branch `claude/blissful-ptolemy-pnwde4`. Sezioni nuove del registro: «Tempi e p
   Immagini: `ux/OC-M5/`. Misure: `scripts/lifecycle_reference.py`, risultati in `bench-oc/lifecycles.json`.
 - **Da chiudere di OC-M4, serve Sohayb**: 1) il limite di spesa del progetto OpenAI è raggiunto. Alzato quello, `python -m scripts.concept_truth` misura la lettura
   (meta: precisione 0,90, richiamo 0,80, nessun fatto vietato). 2) La prova con un consulente vero.
-- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, criteri), [`CORE-OC-ARCHITECTURE.md`](./CORE-OC-ARCHITECTURE.md) § 5-9,
-  [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6-12, [ADR-003](../architecture/adr-003-object-centric-log.md).
+- **Leggere prima**: [`CORE-OC-ROADMAP.md`](./CORE-OC-ROADMAP.md) (stato, criteri), [`CORE-OC-ARCHITECTURE.md`](./CORE-OC-ARCHITECTURE.md) § 5-10,
+  [`CORE-OC-BENCHMARK.md`](./CORE-OC-BENCHMARK.md) § 6-13, [ADR-003](../architecture/adr-003-object-centric-log.md).
 - **Codice di OC-M4**: `backend/concepts/` (`facts`, `model`, `reading`, `comparison`, `service`), `memory/knowledge_graph/concepts.py`,
   `eventlog/seen_objects.py`, rotte `object-model`. Migrazione canonica `0024_claim_concepts`: la applica `migrate` al rilascio.
 - **Schermata**: scheda «Modello a oggetti» del progetto, `frontend/src/features/projects/objectModel/`. Immagini: `ux/OC-M4/`.
