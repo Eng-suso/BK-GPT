@@ -15,7 +15,7 @@ Letto sui piani della corsa KD-M3, solo gruppo A (sviluppo).
 
 **Le attività in meno non sono dimenticate.** Le istruzioni dell'estrattore dicono che le azioni consecutive di uno stesso ruolo sono
 una sola attività, con il dettaglio nella descrizione. Così «prova la funzionalità, la sicurezza e il mercato» diventa «Eseguire i test». È
-una scelta di prodotto. Costa nel confronto con PMo, che le disegna separate: si decide con i numeri di KD-M3, non prima.
+una scelta di prodotto. Costa nel confronto con PMo, che le disegna separate: i numeri sono in fondo, «Riletto con KD-M3».
 
 ## Lo schema
 
@@ -99,3 +99,27 @@ contraddette sono un caso vero (`pmo:32`): il piano dice sia «raccogli, poi agg
 - Il confronto fra racconto e log non sta qui: è KD-M6.
 - `presence`, `frequency` e `relations` li riempie solo chi modifica il piano: l'estrattore inizierà a usarli in KD-M5.
 - Il compilatore, quando un piano ha un passo che nessun flusso raggiunge, può perderne altri (`pmo:34`, 3 passi). È nella ROADMAP.
+
+## Riletto con KD-M3 (2026-12-26)
+
+Tutti i piani di PMo, 42 processi, contro i modelli di riferimento. Tabelle in [M3-BASELINE.md](./M3-BASELINE.md), conti in
+[`diagnosi.json`](./results/diagnosi.json).
+
+**Le prove sull'ordine reggono.** Fra le attività riconosciute, seguendo le relazioni anche attraverso eventi e decisioni:
+
+| Coppie ordinate nel riferimento | A | B |
+| --- | --- | --- |
+| Dette nel verso giusto | 432 (87%) | 266 (95%) |
+| Dette al contrario | 18 | 2 |
+| Dentro un giro | 15 | 4 |
+| Taciute | 33 | 8 |
+
+Quindi l'ordine sbagliato delle tabelle non viene da qui: viene dalle attività che mancano fra una e l'altra. KD-M5 parte da prove buone.
+
+**Il disegno migliora poco.** Il prodotto di oggi (correzione dei pool e KD-M4) disegna tutti e 42 i processi di PMo, contro 35. Attività 0,56 → 0,61, ordine
+0,26 → 0,27: differenze provate, ma vengono quasi tutte dai 7 disegni che prima non c'erano. Resta sotto ProMoAI (0,75 e 0,43).
+
+**Che cosa manca allo schema.** Un'attività che ne riunisce tre dice solo un nome e una descrizione libera. Le azioni che contiene, il loro ordine e le loro
+parole non sono prove: nessun algoritmo le può usare. È la perdita più grande, 173 attività su 260 mancanti. Il piano ha bisogno di due livelli: le azioni come
+le racconta la fonte, e il raggruppamento che il consulente vede. Tocca l'estrazione e il disegno che vede il cliente, quindi **la scelta è di Sohayb** e la
+misura si fa in KD-M5, con una corsa nuova.

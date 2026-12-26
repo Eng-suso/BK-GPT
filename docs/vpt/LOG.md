@@ -18,6 +18,20 @@ Modello:
 
 ---
 
+## 2026-12-26 — KD-M3, baseline congelate, e KD-M4 riletta — fatto
+
+- Branch `claude/pensive-noether-ofn1bn`, PR #322. Il motore del prodotto non cambia.
+- Misura: 120 processi dal vivo, 42 di ProMoAI, 118 glossari; tabelle B0-B3 e S1 su PMo, PET, golden e frasi ambigue (`M3-BASELINE.md`).
+- Esito: ProMoAI supera DeliR su attività (0,75 contro 0,61) e ordine (0,43 contro 0,27). Il miner rende i disegni solidi, non più fedeli. La perdita sta nella
+  lettura: 173 delle 260 attività mancanti sono unite a un'altra.
+- KD-M4 riletta: fra le attività riconosciute l'ordine è giusto nell'87% (A) e nel 95% (B) delle coppie. Manca un livello per le singole azioni.
+- Intoppi: tetto di 20 milioni di token raggiunto, alzato a 25 da Sohayb solo per la corsa; credito Sail finito, 14 testi ambigui non eseguiti; traduzioni
+  passate a OpenAI per scelta di Sohayb, tutte rifatte con un modello solo.
+- Prove: unità `test_kdb_diagnosis.py`; integrazione, sicurezza ed end-to-end `test_kdb_frozen.py` (ogni BPMN rimisurato ridà la tabella; negli archivi né
+  split chiuso né chiavi).
+- Gate UX: non applicabile, nessuna schermata cambiata.
+- Prossimo passo: KD-M5, dopo la scelta di Sohayb sulle singole azioni.
+
 ## 2026-12-25 — BENCH-PDC: programma di ricerca, registro dei log e reti generate — in corso
 
 - #313 unita in `main`. Branch `claude/amazing-cerf-r1fvwc`. Obiettivo 98 su tutte le edizioni **non raggiunto**.
