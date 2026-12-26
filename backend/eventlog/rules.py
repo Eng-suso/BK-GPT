@@ -367,8 +367,10 @@ def count_outcomes(log: EventLog, rule: Rule) -> Counter[Outcome]:
 
 class Checker:
     def __init__(
-        self, log: EventLog, table: Table, mapping: ColumnMapping | None, closed_by: Sequence[str], *, whole: bool = False
+        self, log: EventLog, table: Table, mapping: ColumnMapping | None, closed_by: Sequence[str], *, whole: bool = False,
+        until: datetime | None = None,
     ) -> None:
+        """``until``: fin dove arriva il file, se altri eventi lo dicono. Senza, fin dove arrivano questi."""
         self.log = log
         self.log_events = log.events
         self.cases = log.cases()
@@ -385,7 +387,8 @@ class Checker:
         if whole:
             self.concluded = set(self.cases)
         self.cut_at_start = set[str]() if whole else cut_cases(self.cases, period)[0]
-        self._log_end = period[1] if period else max((event.end for event in log.events), default=None)
+        ends = [moment for moment in (until, period[1] if period else max((event.end for event in log.events), default=None)) if moment]
+        self.log_end = max(ends, default=None)
 
     def other_endings(self) -> tuple[tuple[str, int], ...]:
         open_ends = Counter(last_event(events).activity for case, events in self.cases.items() if case not in self.concluded)
@@ -463,7 +466,7 @@ class Checker:
         assert rule.within_days is not None
         concluded = case in self.concluded
         first, last = min(events, key=begin), last_event(events)
-        until = last.end if concluded or self._log_end is None else max(last.end, self._log_end)
+        until = last.end if concluded or self.log_end is None else max(last.end, self.log_end)
         if until - begin(first) > timedelta(days=rule.within_days):
             return Verdict("violated", "late" if concluded else "overdue", rows_of([first, last]))
         return self.unseen(case) or Verdict("respected", rows=rows_of([first, last]))
@@ -534,7 +537,7 @@ class Checker:
         if following is not None:
             return Verdict("violated", "late", rows_of([start, following]))
         # Non e' arrivato. Il termine scaduto basta, anche se il caso e' aperto.
-        if limit is not None and self._log_end is not None and self._log_end > limit:
+        if limit is not None and self.log_end is not None and self.log_end > limit:
             return Verdict("violated", "late" if case not in self.concluded else "missing", rows_of([start]))
         return self.unseen(case, before=False) or Verdict("violated", "missing", rows_of([start]))
 

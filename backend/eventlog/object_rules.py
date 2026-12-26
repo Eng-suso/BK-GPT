@@ -173,7 +173,11 @@ class Views:
         except UnknownObjectType:
             return None
         seen, _ = apply_mapping(table, view)
-        return Checker(seen, table, view, self._endings.get(name) or self._closed_by) if seen.events else None
+        if not seen.events:
+            return None
+        whole = self.of(self._case)
+        # Gli eventi di un tipo raro possono finire prima del file: un termine scaduto lo dicono anche quelli del caso.
+        return Checker(seen, table, view, self._endings.get(name) or self._closed_by, until=whole.log_end if whole else None)
 
     def described(self, name: str) -> ObjectCases:
         view = self.of(name)
