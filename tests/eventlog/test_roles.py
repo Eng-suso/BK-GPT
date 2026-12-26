@@ -116,7 +116,10 @@ def test_far_cases_are_an_estimate_only_when_many_long_branches_share_a_step():
 
     corrections, usual, far = drawn("abcde")
     assert corrections.of(usual) == 0 and corrections.exact
+    # Con pochi passi in comune si prova ogni modo di dividerli: il minimo e' esatto anche con cinque rami.
+    assert corrections.of(far[:-4]) == 54 and corrections.exact
     assert corrections.of(far) >= 5 * 5 * 2 and not corrections.exact
+
 
 def test_a_box_with_the_same_name_is_observed_unless_the_consultant_told_them_apart():
     names = {"uno": "Controlla", "due": "controlla ", "tre": "Firma"}

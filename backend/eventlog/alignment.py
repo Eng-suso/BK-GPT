@@ -29,6 +29,7 @@ from backend.eventlog.discovery import Block, Groups, Kind
 from backend.eventlog.habits import Habits
 from backend.eventlog.model import EventLog
 from backend.eventlog.paths import Paths
+from backend.eventlog.sharing import ways_to_share
 
 Trace = tuple[str, ...]
 _NOTHING = Block("nothing", 0)
@@ -36,8 +37,11 @@ _NOTHING = Block("nothing", 0)
 _MAX_KEPT = 300_000
 #: Situazioni guardate per un caso prima di passare al conto completo, che non dipende da quanto il caso e' lontano.
 _PATIENCE = 10_000
-#: Con un passo in comune fra due rami il conto completo non vale: si guardano piu' situazioni, poi si seguono solo queste.
-_SHARED_PATIENCE, _FOLLOWED = 150_000, 50
+#: Con un passo in comune fra due rami il conto completo non vale. Si guardano piu' situazioni, ma solo per i primi casi
+#: che non finiscono: poi basta la pazienza corta, o un log intero durerebbe ore.
+_SHARED_PATIENCE, _LONG_SEARCHES = 30_000, 50
+#: Se nemmeno dividere i passi in comune basta: situazioni guardate, e quante se ne seguono dopo (conto per eccesso).
+_SHORT_PATIENCE, _FOLLOWED = 3_000, 50
 #: I blocchi in cui il conto si divide fra i figli.
 _DIVIDED = ("choice", "parallel", "sequence")
 
@@ -232,6 +236,8 @@ class Corrections:
         #: Il minimo di ogni caso; se il secondo e' falso, il minimo non e' piu' piccolo di cosi'.
         self._known: dict[Trace, tuple[int, bool]] = {}
         self._estimated = False
+        #: Quanti casi non sono bastati alla ricerca lunga.
+        self._long_searches = 0
 
     @property
     def exact(self) -> bool:
@@ -289,17 +295,32 @@ class Corrections:
             found += child.of(mine, below=below - found)
         return found
 
+    def _shared(self, ways: list[list[Trace]], below: float) -> int:
+        """Il minimo fra tutti i modi di dividersi i passi in comune. Prima si guarda se ne basta uno con poche correzioni:
+        gli altri costano tanto, e di solito non servono."""
+        enough = 1.0
+        while True:
+            limit = found = min(enough, below)
+            for way in ways:
+                found = min(found, self._summed(way, found))
+            if found < limit or limit == below:
+                return int(found)
+            enough *= 2
+
     def _whole(self, elements: Trace, below: float) -> int:
         if self._paths.kept_results() > _MAX_KEPT:
             self._paths = Paths(self._block)
         # Quasi tutti i casi stanno vicino al disegno e si contano in un attimo; per gli altri, tutti i costi.
-        patience = _SHARED_PATIENCE if self._contended else _PATIENCE
+        patience = _PATIENCE if not self._contended else _SHARED_PATIENCE if self._long_searches < _LONG_SEARCHES else _SHORT_PATIENCE
         near = self._paths.corrections(elements, patience=patience, below=below)
         if near is not None:
             return near
         if self._contended:
+            self._long_searches += 1
+            if self._block.kind == "parallel" and (ways := ways_to_share(elements, [child._steps for child in self._children])):
+                return self._shared(list(ways), below)
             self._estimated = True
-            counted = self._paths.corrections(elements, patience=patience, then_only=_FOLLOWED)
+            counted = self._paths.corrections(elements, patience=_SHORT_PATIENCE, then_only=_FOLLOWED)
             # Se le strade seguite non arrivano in fondo resta quella di sempre: togliere tutto e fare la piu' corta.
             return len(elements) + int(self._root.costs(())[-1]) if counted is None else counted
         if self._root.kept_results() > _MAX_KEPT:

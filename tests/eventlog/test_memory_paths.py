@@ -10,6 +10,7 @@ from backend.eventlog.alignment import Corrections
 from backend.eventlog.discovery import Block
 from backend.eventlog.memory_paths import with_memory
 from backend.eventlog.paths import Paths
+from backend.eventlog.sharing import ways_to_share
 from backend.eventlog.trial import alterations
 
 
@@ -65,6 +66,16 @@ def test_every_copy_has_cases_and_every_case_keeps_its_nodes():
 
     assert {copy for copies in on_copies.values() for copy in copies} == set(range(len(node_of)))
     assert all(tuple(node_of[copy] for copy in copies) == walk for walk, copies in on_copies.items())
+
+
+def test_every_way_to_share_a_step_is_tried_once():
+    ways = ways_to_share(("a", "x", "x", "b"), [frozenset("ax"), frozenset("bx")])
+
+    assert ways is not None
+    assert sorted(ways) == sorted([
+        [("a", "x", "x"), ("b",)], [("a", "x"), ("x", "b")], [("a",), ("x", "x", "b")],
+    ])
+    assert ways_to_share(("x",) * 9, [frozenset("x"), frozenset("x")]) is None
 
 
 def test_corrections_are_exact_when_two_branches_share_a_step():
