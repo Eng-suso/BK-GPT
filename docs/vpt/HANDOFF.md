@@ -118,9 +118,10 @@ dettagliato, 4 log alla volta sulla stessa macchina: i secondi sono per eccesso)
   | 2025 | 288 | 99,4 | 99,4 | 99,4 | 91% | 10,9 / 21,1 |
 
 I campioni usati prima davano 98,8 al 2021 e al 2022: erano favorevoli (rilievo di Sohayb). D'ora in poi un'edizione si dichiara solo intera.
-2021: il prodotto teneva al massimo 60 attività per disegno e 40 log ne hanno 63. Al livello dettagliato ora sono 100 (H11): metà A 80,7 → 96,9, metà B 86,8 → 98,4.
+2021: il prodotto teneva al massimo 60 attività per disegno e 40 log ne hanno 63. Al livello dettagliato ora sono 100 se il processo è regolare (H11): metà A 80,7 → 96,9, metà B 86,8 → 98,4.
 2022: con il 20% di errori la ricerca non proponeva il disegno giusto; ora si cerca anche senza i casi che sembrano errori (H12, `slips.py`): metà A
 97,1 → 97,9, metà B 98,0 → 98,5. In corso: le altre edizioni intere con questa versione. **Sotto 98 restano 2017 e 2019**, e i positivi del 2016 (97,0).
+PR #324: revisione fatta, cinque rilievi su log grandi o irregolari corretti; si unisce con la CI verde.
 Poi: livello bilanciato (quello che vede il cliente) sugli stessi log, 2017 e 2019, tempo sotto i 4 s, consegna entro l'8 gennaio (scrive Sohayb a
 Eric Verbeek). Ipotesi: [`DISCOVERY-RESEARCH.md`](./DISCOVERY-RESEARCH.md).
 
