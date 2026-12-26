@@ -39,12 +39,26 @@ Modello:
   7. più consulenti: due salvano conclusioni diverse insieme, ne passa uno e l'altro lo sa; sei letture intanto riescono; dal browser due colleghi vedono lo stesso elenco.
 - Review: `code-review`, 3 rilievi, corretti: la scelta delle cause poteva girare all'infinito, esempi senza l'esito presentati come con l'esito, un esecutore insolito contato due volte.
   Qualità e sicurezza riviste a mano, regole ast-grep pulite.
-- Misure di partenza: dieci motori su dieci uguali su BPI 2019 demo; su BPI 2017 cambia solo l'impronta del disegno, per la correzione `85871948` del disegno per fasi già in `main`
+- Misure di partenza: dieci motori su dieci uguali su BPI 2019, intero e demo; su BPI 2017 cambia solo l'impronta del disegno, per la correzione `85871948` del disegno per fasi già in `main`
   (sul commit prima coincide): ricongelata.
 - Resta aperto: nei log veri le attese troppo lunghe si trovano poco (3 su 16, 23 su 57).
 - Gate UX: `ux/OC-M8/`, desktop e mobile, aperte e lette.
 - Skill: react-ui-patterns, ui-ux-designer, frontend-dev-guidelines, accessibility-compliance-accessibility-audit, ui-visual-validator, code-review, simplify.
 - Prossimo: OC-M9, quando lo dice Sohayb: prima prova il prodotto dall'inizio alla fine.
+
+## 2026-12-26 — KD-M5 chiusa: le diramazioni senza prova diventano domande — fatto
+
+- Branch: `claude/pensive-noether-ofn1bn`, dopo la PR #325.
+- Meta: le cinque regole di chiusura di `M5-MINER.md`, scritte prima. Misura: tutte raggiunte; disegni solidi 42 su 42 tolte le eccezioni di cui nessuno dice la gestione.
+- Domande: `plan_branchings.py`, con lo stesso meccanismo dei pezzi staccati. Da 0 a 3 per un processo normale, 21 su quello da dieci interviste.
+- Code review: 14 rilievi, tutti corretti: giri fra strade, risposte corrette dopo, incontro dei rami paralleli, omonimi, domande superate.
+- Skill: `code-review`, `simplify` e `security-review` letti a mano sul diff (nessuna rotta né permesso toccato).
+- Iterazioni: 1) domande prese dal miner coppia per coppia: 352 sul processo grande, inutilizzabili; 2) una per punto, lette sul piano: tenute.
+- Su richiesta di Sohayb la lingua passa al modello: rilegge le fonti, scrive la domanda, capisce la risposta libera. Corsa vera su 16 punti: 13 li dicono già le fonti, 3 da chiedere; risposte libere 8 su 10.
+- Scelta fra candidati con i sei criteri: provata, nessun guadagno provato, non tenuta.
+- Prove: `test_plan_branchings.py` (unità, disegno), `test_review_answers_change_the_plan.py` (database, risposta che resta dopo una rilettura).
+- Gate UX: `ux/kd-m5/`, desktop e mobile, aperte e lette. La vetrina dei componenti ora carica le traduzioni.
+- Prossimo passo: KD-M6, riconciliazione e conflitti fra fonti.
 
 ## 2026-12-26 — Riordina Excel provato su due diari tenuti male — fatto
 

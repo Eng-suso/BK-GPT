@@ -17,7 +17,6 @@ e che non cambi idea da solo:
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -25,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
+from backend.agents.verdicts import raise_if_not_open
 from backend.bpmn import build_bpmn_semantic_model
 from backend.bpmn.phases import MAX_ELEMENTS_IN_ONE_VIEW, MAX_LANES_IN_ONE_VIEW
 from backend.process_understanding import (
@@ -149,30 +149,10 @@ def llm_plan_structurer(memory: VerdictMemory) -> PlanStructurer | None:
     if not settings.openai_api_key:
         return None
 
-    from langchain_core.messages import HumanMessage, SystemMessage
-
     from backend.llm import LlmTask
-    from backend.llm import run as llm_run
-    from backend.llm.prompts import prompt_version, schema_part
 
     def judge(prompt: str, about: str, question: dict[str, Any], schema: type[Any]) -> Any:
-        version = prompt_version(LlmTask.PLAN_STRUCTURE.value, prompt, schema_part(schema))
-
-        def ask() -> Any:
-            text = json.dumps(question, ensure_ascii=False)
-            raw = llm_run(
-                task=LlmTask.PLAN_STRUCTURE,
-                messages=[SystemMessage(content=prompt), HumanMessage(content=text)],
-                output=schema,
-                input_characters=len(text),
-                prompt_version=version,
-            )
-            return raw if isinstance(raw, schema) else schema.model_validate(raw)
-
-        return memory.recall(
-            task=LlmTask.PLAN_STRUCTURE, about=about, question=question,
-            prompt_version=version, schema=schema, ask=ask,
-        )
+        return memory.judge(task=LlmTask.PLAN_STRUCTURE, prompt=prompt, about=about, question=question, schema=schema)
 
     return PlanStructurer(
         roles=lambda q: judge(
@@ -243,7 +223,7 @@ def decide_roles(
     try:
         verdict = structurer.roles(question)
     except Exception as exc:  # noqa: BLE001 - senza ruoli il piano resta quello raccontato
-        _raise_if_not_open(exc)
+        raise_if_not_open(exc)
         logger.warning("ruoli del processo non decisi", exc_info=True)
         return known
     return _verified_roles(verdict, known, {actor.id: actor.kind for actor in new}, {a.id: a.label for a in new})
@@ -358,7 +338,7 @@ def decide_phases(
     try:
         verdict = structurer.phases(question)
     except Exception as exc:  # noqa: BLE001 - il compilatore divide comunque il disegno
-        _raise_if_not_open(exc)
+        raise_if_not_open(exc)
         logger.warning("fasi del processo non decise", exc_info=True)
         return known
     return _verified_phases(verdict, known, [step_id for step_id in order if step_id in steps])
@@ -399,11 +379,3 @@ def _new_id(kind: str, taken: dict[str, Any]) -> str:
     while f"{kind}_{index}" in taken:
         index += 1
     return f"{kind}_{index}"
-
-
-def _raise_if_not_open(exc: Exception) -> None:
-    """Un punto d'ingresso che non ha aperto il lavoro e' un difetto nostro, non un giudizio mancato."""
-    from backend.llm import OperationNotOpen
-
-    if isinstance(exc, OperationNotOpen):
-        raise exc

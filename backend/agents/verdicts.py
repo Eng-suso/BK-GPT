@@ -100,3 +100,33 @@ class VerdictMemory:
         except Exception:  # noqa: BLE001 - il verdetto e' comunque in mano
             logger.warning("verdetto %s non messo da parte", task.value, exc_info=True)
         return verdict
+
+    def judge(self, *, task: LlmTask, prompt: str, about: str, question: dict[str, Any], schema: type[Verdict]) -> Verdict:
+        """Fa la domanda al modello con quel prompt, o rilegge il verdetto che ha gia' dato."""
+        from langchain_core.messages import HumanMessage, SystemMessage
+
+        from backend.llm import run as llm_run
+        from backend.llm.prompts import prompt_version, schema_part
+
+        version = prompt_version(task.value, prompt, schema_part(schema))
+
+        def ask() -> Verdict:
+            text = json.dumps(question, ensure_ascii=False)
+            raw = llm_run(
+                task=task,
+                messages=[SystemMessage(content=prompt), HumanMessage(content=text)],
+                output=schema,
+                input_characters=len(text),
+                prompt_version=version,
+            )
+            return raw if isinstance(raw, schema) else schema.model_validate(raw)
+
+        return self.recall(task=task, about=about, question=question, prompt_version=version, schema=schema, ask=ask)
+
+
+def raise_if_not_open(exc: Exception) -> None:
+    """Un punto d'ingresso che non ha aperto il lavoro e' un difetto nostro, non un giudizio mancato."""
+    from backend.llm import OperationNotOpen
+
+    if isinstance(exc, OperationNotOpen):
+        raise exc

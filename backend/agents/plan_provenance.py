@@ -170,7 +170,7 @@ class ProvenanceReport(BaseModel):
                     update={
                         "consultant_decision": decision
                         if decision in ("confirmed", "rejected")
-                        else None
+                        else item.consultant_decision
                     }
                 )
             )
@@ -365,6 +365,8 @@ def verify_plan_provenance(
 
     Sola lettura, nessun LLM.
     """
+    from backend.agents.plan_branchings import settled_by_consultant
+
     if understanding is None:
         return ProvenanceReport(sources_checked=0)
 
@@ -393,9 +395,13 @@ def verify_plan_provenance(
     for step in plan.steps:
         add(kind="step", field="steps", element_id=step.id, label=step.label,
             evidence=step.quotes, extra_text=step.description or "")
+    chosen = settled_by_consultant(plan)
     for decision in plan.decisions:
         add(kind="decision", field="decisions", element_id=decision.id, label=decision.label,
             evidence=decision.source_evidence, extra_text=decision.question or "")
+        if decision.id in chosen:
+            # L'ha scelta lui rispondendo: chiedergli di confermarla sarebbe la stessa domanda due volte.
+            elements[-1].consultant_decision = "confirmed"
     for exception in plan.exceptions:
         # Le eccezioni non dichiarano evidenza nello schema: si giudicano da cio'
         # che dicono di se', cioe' etichetta, innesco e gestione.
