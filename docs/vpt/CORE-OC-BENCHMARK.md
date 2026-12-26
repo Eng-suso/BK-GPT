@@ -289,7 +289,36 @@ l'estratto.
 **Tempo.** Con 150.283 eventi e il file da riaprire: 8 s di lettura, 6 s per attività e colonne di ogni tipo, da 2 a 22 s per dieci regole secondo i tipi
 scelti; 561 MB (limite 60 s). Dieci regole su BPI 2019 intero: 83 s, letture comprese.
 
-## 11. Limiti
+## 11. OC-M7: tempi a oggetti
+
+`scripts/performance_reference.py check` rifà ogni numero in SQL, senza usare i motori di DeliR: durata, attesa, lavorazione e attesa di altri oggetti per tipo,
+sincronizzazione e raccolta per attività, ore di ogni risorsa, volumi per periodo, tempi fra oggetti collegati, oggetti oltre lo SLA. Risultati in
+`bench-oc/performance.json`: solo conteggi.
+
+| Log | Tipi misurati | Numeri confrontati | Diversi | Tempo del report |
+| --- | ---: | ---: | ---: | ---: |
+| Order Management | 3 | 222 | 0 | 5 s |
+| Procure-to-Pay | 7 | 584 | 0 | 2 s |
+| Camunda Modeler, 134.883 eventi | 4 | 1.110 | 0 | 22 s |
+| BPI 2017 intero, 1.202.267 eventi | 2 | 126 | 0 | 23 s |
+| BPI 2019 intero, 1.595.923 eventi | 2 | 422 | 0 | 68 s |
+| 300 log casuali, con e senza inizi | 2 | tutti | 0 | — |
+
+**ocpa**, il programma degli autori di OPerA: la sincronizzazione è uguale su 21 attività su 21 di Order Management e Procure-to-Pay. La raccolta è confrontata solo con
+SQL, perché ocpa vi conta anche eventi che non precedono l'attività per quegli oggetti.
+
+**Parità con i motori di prima.** Con il caso come unico oggetto, durata, attesa, lavorazione e conclusioni sono quelle dei KPI e dei confronti su 30 log casuali.
+10 motori con le stesse risposte su BPI 2017, BPI 2019 intero e l'estratto; 16 regole storiche su 16; 38 regole fra oggetti senza differenze.
+
+**Tempo.** 150.283 eventi (156,6 MB), dal server appena avviato e con il file da riaprire: 20 s (limite 60 s). Poi la risposta resta pronta.
+
+**Che cosa hanno trovato i log veri.** BPI 2019 ha ordini con date dal 1948: non entrano nella serie dei volumi, e la schermata dice quanti sono.
+
+## 12. Limiti
+
+- La raccolta e l'utilizzo delle persone non hanno un secondo programma pubblicato con la stessa definizione: li verifica solo la versione in SQL.
+- Lo stesso orario di lavoro vale per tutte le persone. Ferie e turni diversi non si dichiarano ancora.
+- Nessuno dei log pubblici a oggetti scrive l'inizio delle attività: attesa e lavorazione sono provate sui log casuali e su quelli contati a mano.
 
 - La baseline fissa le risposte, non dice che siano giuste. Quelle verificate con un calcolo indipendente sono in `bench-bpic2019/`,
   `bench-storico/` e `tests/eventlog/pm4py_reference.json`.
