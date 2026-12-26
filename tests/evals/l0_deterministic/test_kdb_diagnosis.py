@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from itertools import pairwise
 
+import pytest
+
 from backend.process_understanding import ProcessFlowEdge, ProcessStep, ProcessUnderstanding
-from tests.evals.kdb.baselines import CURRENT
-from tests.evals.kdb.diagnosis import lost_activities, order_kept, recognised
-from tests.evals.kdb.engines import structure
+from scripts.benchmark_kdb import main
+from tests.evals.kdb.baselines import BASES, ENGINES, MILESTONES
+from tests.evals.kdb.diagnosis import lost_activities, order_kept, proven_after, recognised, told_after
+from tests.evals.kdb.engines import CURRENT, structure
 from tests.evals.kdb.reading import read_model
 
 TEXT = "The clerk checks the invoice and stamps the folder. Then the manager pays the supplier. The archive closes the case."
@@ -49,7 +52,7 @@ def test_l_ordine_detto_si_confronta_con_quello_vero() -> None:
     reference = _reference()
     for arrows, verdict in (((("s1", "s2"),), "right"), ((("s2", "s1"),), "reversed"), ((), "silent")):
         plan = _plan(*arrows)
-        assert order_kept(plan, reference, recognised(plan, reference, GLOSSARY), SOURCES) == {verdict: 1}
+        assert order_kept(proven_after(plan, SOURCES), reference, recognised(plan, reference, GLOSSARY)) == {verdict: 1}
 
 
 def test_il_prodotto_di_oggi_disegna_il_piano_senza_cambiarlo() -> None:
@@ -59,4 +62,26 @@ def test_il_prodotto_di_oggi_disegna_il_piano_senza_cambiarlo() -> None:
 
 def test_due_ordini_opposti_senza_un_giro_non_ne_dicono_nessuno() -> None:
     plan, reference = _plan(("s1", "s2"), ("s2", "s1")), _reference()
-    assert order_kept(plan, reference, recognised(plan, reference, GLOSSARY), SOURCES) == {"silent": 1}
+    assert order_kept(proven_after(plan, SOURCES), reference, recognised(plan, reference, GLOSSARY)) == {"silent": 1}
+
+
+def test_un_passo_non_abbinato_puo_essere_l_attivita_stessa_con_altre_parole() -> None:
+    plan = _plan()
+    plan.steps.append(ProcessStep(id="s3", label="Timbrare", source_evidence=["stamps the folder"]))
+    reference = _reference()
+    lost = lost_activities(plan, reference, {"s1": "a", "s2": "c"}, [TEXT])
+    assert (lost["unpaired"], lost["merged"]) == (1, 0)
+
+
+def test_mettere_in_fila_cio_che_e_parallelo_e_inventare() -> None:
+    xml = "".join(f'<task id="{key}" name="{NAMES[key]}"/>' for key in "ac")
+    parallel = read_model(f'<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="P">{xml}</process></definitions>')
+    plan, found = _plan(), {"s1": "a", "s2": "c"}
+    assert order_kept(told_after(plan), parallel, found) == {"invented": 1}
+    assert order_kept(proven_after(plan, SOURCES), parallel, found) == {"left_open": 1}
+
+
+def test_una_milestone_chiusa_non_si_riscrive() -> None:
+    with pytest.raises(SystemExit):
+        main(["baselines", "--engine", "KD-M4"])
+    assert not set(MILESTONES) & set(ENGINES) and MILESTONES[-1] in BASES

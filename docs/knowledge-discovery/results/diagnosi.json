@@ -1,35 +1,55 @@
 {
- "commit": "b27079e69b356065d1f2a644d238fe67ebcdf928",
+ "commit": "7365b2f0c367d8c060684d6e32b26b2136919dd3",
  "activities": {
   "A": {
    "reference": 350,
    "recognised": 177,
-   "merged": 126,
+   "merged": 91,
    "elsewhere": 22,
+   "unpaired": 35,
    "unread": 3,
    "other_words": 22
   },
   "B": {
    "reference": 162,
    "recognised": 75,
-   "merged": 47,
+   "merged": 32,
    "elsewhere": 6,
+   "unpaired": 15,
    "other_words": 27,
    "unread": 7
   }
  },
  "order": {
   "A": {
-   "right": 432,
-   "loop": 15,
-   "reversed": 18,
-   "silent": 33
+   "evidence": {
+    "right": 432,
+    "invented": 17,
+    "loop": 15,
+    "reversed": 18,
+    "left_open": 40,
+    "silent": 33
+   },
+   "told": {
+    "right": 471,
+    "invented": 57,
+    "reversed": 27
+   }
   },
   "B": {
-   "right": 266,
-   "loop": 4,
-   "reversed": 2,
-   "silent": 8
+   "evidence": {
+    "right": 266,
+    "invented": 15,
+    "loop": 4,
+    "left_open": 38,
+    "reversed": 2,
+    "silent": 8
+   },
+   "told": {
+    "right": 276,
+    "invented": 53,
+    "reversed": 4
+   }
   }
  }
 }

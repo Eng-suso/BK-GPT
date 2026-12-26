@@ -3,14 +3,16 @@
 Due conti sui piani congelati, per split e mai per singolo caso (B si misura, non si legge):
 
 - `lost_activities`: che fine ha fatto un'attivita' del riferimento che il piano non ha;
-- `order_kept`: fra le attivita' riconosciute, quante volte le prove di KD-M4 dicono l'ordine vero.
+- `order_kept`: fra le attivita' riconosciute, l'ordine vero si ritrova, e quello che non c'e' resta aperto?
+  Si conta per le prove di KD-M4 e per il solo ordine del racconto, che e' il termine di paragone.
 """
 
 from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Set as AbstractSet
+from itertools import combinations
 
 from backend.agents.plan_provenance import verify_plan_provenance
 from backend.behaviour.described import described
@@ -27,9 +29,15 @@ def recognised(plan: ProcessUnderstanding, reference: Model, glossary: Mapping[s
 
 
 def lost_activities(plan: ProcessUnderstanding, reference: Model, found: Mapping[str, str], texts: list[str]) -> Counter[str]:
-    """Le attivita' del riferimento senza un passo: le sue parole stanno nella citazione di un passo, altrove nel piano, o solo nel testo?"""
+    """Le attivita' del riferimento senza un passo: dove stanno le loro parole?
+
+    `unpaired` viene prima di `merged`: se le cita anche un passo che il
+    confronto non ha abbinato, l'attivita' puo' avere un passo suo con altre
+    parole, e non si conta come unita.
+    """
     places = {
-        "merged": [quote for step in plan.steps for quote in step.source_evidence],
+        "unpaired": [quote for step in plan.steps if step.id not in found for quote in step.source_evidence],
+        "merged": [quote for step in plan.steps if step.id in found for quote in step.source_evidence],
         "elsewhere": [quote for group in (plan.decisions, plan.events) for one in group for quote in one.source_evidence],
         "unread": [sentence for text in texts for sentence in re.split(r"(?<=[.!?;])\s+", text)],
     }
@@ -45,8 +53,14 @@ def lost_activities(plan: ProcessUnderstanding, reference: Model, found: Mapping
     return count
 
 
-def order_kept(plan: ProcessUnderstanding, reference: Model, found: Mapping[str, str], sources: list[dict]) -> Counter[str]:
-    """Le coppie ordinate nel riferimento: dette dalle prove, dette al contrario, dentro un giro o taciute."""
+def told_after(plan: ProcessUnderstanding) -> dict[str, set[str]]:
+    """L'ordine del racconto: ogni passo prima di quelli elencati dopo."""
+    steps = [step.id for step in plan.steps]
+    return {step: set(steps[place + 1 :]) for place, step in enumerate(steps)}
+
+
+def proven_after(plan: ProcessUnderstanding, sources: list[dict]) -> dict[str, set[str]]:
+    """Cio' che le prove di KD-M4 mettono dopo ogni passo, anche attraverso eventi e decisioni."""
     following: defaultdict[str, set[str]] = defaultdict(set)
     for relation in described(plan, sources, verify_plan_provenance(plan, sources)).relations:
         if relation.kind in ("precedes", "next") and relation.standing != "contradicted":
@@ -60,12 +74,22 @@ def order_kept(plan: ProcessUnderstanding, reference: Model, found: Mapping[str,
             seen |= new
         return seen
 
-    said = {step: after(step) for step in found}
+    return {step.id: after(step.id) for step in plan.steps}
+
+
+def order_kept(said: Mapping[str, AbstractSet[str]], reference: Model, found: Mapping[str, str]) -> Counter[str]:
+    """Le coppie di attivita' riconosciute. Dove il riferimento non ha un ordine, darne uno e' `invented`; i giri non si contano."""
     real = {step: reference.reachable(node) for step, node in found.items()}
     count: Counter[str] = Counter()
-    for one, node in found.items():
-        for other, target in found.items():
-            if target in real[one] and node not in real[other]:
-                verdict = {(True, False): "right", (False, True): "reversed", (True, True): "loop"}
-                count[verdict.get((other in said[one], one in said[other]), "silent")] += 1
+    for one, other in combinations(found, 2):
+        forward, back = found[other] in real[one], found[one] in real[other]
+        if forward and back:
+            continue
+        if back:
+            one, other = other, one
+        there, here = other in said[one], one in said[other]
+        if forward or back:
+            count["loop" if there and here else "right" if there else "reversed" if here else "silent"] += 1
+        else:
+            count["invented" if there != here else "left_open"] += 1
     return count

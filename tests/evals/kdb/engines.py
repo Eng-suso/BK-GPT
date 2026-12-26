@@ -9,7 +9,7 @@ tutti nello stesso compilatore. Cambia solo chi decide la struttura:
 | `B1` | i legami raccontati, ricongiunti e disegnati senza miner |
 | `B2` | gli stessi legami letti dal miner di `main` al commit `MAIN_MINER` come casi raccontati |
 | `B3` | come B2, col miner del ramo PDC al commit `PDC_MINER` |
-| `KD-M4` | il piano cosi' com'e', col compilatore di questo checkout: non e' congelato, si rifa' a ogni milestone |
+| `oggi` | il piano cosi' com'e', col compilatore di questo checkout: non e' congelato |
 
 `B1` e `B2` vengono dall'esperimento `experiments/miner_interviste/prova.py`
 (commit 31a31bbd) e ne riproducono i numeri. `B3` e' lo stesso codice di `B2`:
@@ -36,7 +36,7 @@ from backend.process_understanding import (
 MAIN_MINER = "05fc9fd2"
 PDC_MINER = "10529f20"
 MINERS = {"B2": MAIN_MINER, "B3": PDC_MINER}
-CURRENT = "KD-M4"
+CURRENT = "oggi"
 AS_PLANNED = {"B0", CURRENT}
 
 
