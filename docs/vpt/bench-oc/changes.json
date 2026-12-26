@@ -12,5 +12,17 @@
       "logs": 30,
       "with_alarm": 0
     }
+  },
+  "periods": {
+    "same": {
+      "comparisons": 200,
+      "with_difference": 8
+    },
+    "changed": {
+      "comparisons": 120,
+      "named": 120
+    },
+    "numbers": 3279,
+    "different": 0
   }
 }

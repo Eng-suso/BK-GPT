@@ -17,22 +17,24 @@ import json
 import os
 import random
 import re
+import sqlite3
 import sys
 import time
 import zipfile
+from collections import defaultdict
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime, timedelta
 from itertools import groupby
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, median
 from typing import Any
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from backend.eventlog.changes import Changes, changes  # noqa: E402
+from backend.eventlog.changes import Changes, changes, compare_periods  # noqa: E402
 from backend.eventlog.formats import TimestampFormat  # noqa: E402
 from backend.eventlog.mapping import ColumnMapping, apply_mapping  # noqa: E402
 from backend.eventlog.linked import ACTIVITY, TIMESTAMP  # noqa: E402
@@ -298,13 +300,95 @@ def one(_: Path) -> dict[str, Any]:
     return result | {"none": {"logs": len(still_ones), "with_alarm": sum(row[1] > 0 for row in still_ones)}}
 
 
+# --------------------------------------------------------------------------- #
+# Due periodi, e gli stessi numeri in SQL
+# --------------------------------------------------------------------------- #
+
+SIGNS = """
+WITH seen AS (
+  SELECT *, MIN(end) OVER (PARTITION BY object) AS begin FROM event
+), told AS (
+  SELECT *, LAG(activity) OVER w AS previous, MAX(end) OVER (w ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS ready
+  FROM seen WHERE end <= begin + :watched WINDOW w AS (PARTITION BY object ORDER BY end, id)
+), chosen AS (
+  SELECT DISTINCT object, CASE WHEN date(begin, 'unixepoch') BETWEEN :a AND :b THEN 1 ELSE 2 END AS part FROM told
+  WHERE date(begin, 'unixepoch') BETWEEN :a AND :b OR date(begin, 'unixepoch') BETWEEN :c AND :d
+)
+"""
+SHARES = SIGNS + """
+SELECT 'activity', activity, '', part, COUNT(DISTINCT object) FROM told JOIN chosen USING (object) GROUP BY activity, part
+UNION ALL SELECT 'step', COALESCE(previous, ''), activity, part, COUNT(DISTINCT object) FROM told JOIN chosen USING (object) GROUP BY previous, activity, part
+UNION ALL SELECT 'repeat', activity, '', part, COUNT(*) FROM (SELECT activity, part, object FROM told JOIN chosen USING (object) GROUP BY activity, part, object HAVING COUNT(*) > 1)
+  GROUP BY activity, part
+UNION ALL SELECT '', '', '', part, COUNT(*) FROM chosen GROUP BY part
+"""
+WAITS = SIGNS + """
+SELECT activity, part, end - ready FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY object, activity ORDER BY end, id) AS turn FROM told WHERE ready IS NOT NULL
+) JOIN chosen USING (object) WHERE turn = 1
+"""
+
+
+def again(cases: Sequence[Case], days: tuple[Any, ...], watched: float) -> dict[tuple[str, str, str], tuple[float | None, float | None]]:
+    """Quote e mediane dei due periodi, da SQLite."""
+    base = sqlite3.connect(":memory:")
+    base.execute("CREATE TABLE event (id INTEGER PRIMARY KEY, object TEXT, activity TEXT, end REAL)")
+    base.executemany("INSERT INTO event (object, activity, end) VALUES (?, ?, ?)", [
+        # Il file ha i secondi: il conto parte dagli stessi istanti.
+        (code, activity, float(int(when))) for code, events in cases for activity, when in events
+    ])
+    values = dict(zip("abcd", (day.isoformat() for day in days), strict=True)) | {"watched": watched}
+    counts: dict[tuple[str, str, str], dict[int, float]] = defaultdict(dict)
+    for kind, name, then, part, count in base.execute(SHARES, values):
+        counts[kind, name, then][part] = count
+    whole = counts.pop(("", "", ""))
+    found = {key: (both.get(1, 0) / whole[1], both.get(2, 0) / whole[2]) for key, both in counts.items()}
+    waits: dict[str, dict[int, list[float]]] = defaultdict(lambda: {1: [], 2: []})
+    for name, part, wait in base.execute(WAITS, values):
+        waits[name][part].append(wait)
+    return found | {("wait", name, ""): tuple(median(one) if one else None for one in both.values()) for name, both in waits.items()}  # type: ignore[misc]
+
+
+def one_period(job: tuple[int, str | None]) -> tuple[str | None, int, bool, int, int]:
+    """Prima e dopo una data. Quante differenze sostenute, se la prima e' quella vera, numeri confrontati e diversi."""
+    seed, kind = job
+    prepared, turn = generated(seed, kind)
+    log, _, _ = prepared.mapped()
+    begins = sorted(events[0].end.date() for events in log.cases().values())
+    day = turn.date() - timedelta(days=1)
+    days = (begins[0], day, day + timedelta(days=2), begins[-1])
+    answer = compare_periods(prepared, first=days[:2], second=days[2:])  # type: ignore[arg-type]
+    real = [one for one in answer.differences if one.supported]
+    cases = [(code, [(event.activity, event.end.timestamp()) for event in events]) for code, events in log.cases().items()]
+    last = datetime.fromtimestamp(max(event.end.timestamp() for event in log.events) - answer.watched, UTC).date() - timedelta(days=1)
+    # Chi e' iniziato da poco non si confronta: il secondo conto si ferma un giorno intero prima.
+    checked = compare_periods(prepared, first=days[:2], second=(days[2], last))
+    theirs = again(cases, (*days[:3], last), checked.watched)
+    pairs = [(one, theirs[one.sign.kind, one.sign.name, one.sign.then]) for one in checked.differences if one.sign.kind not in ("duration", "linked")]
+    wrong = sum(
+        any((a is None) != (b is None) or (a is not None and b is not None and abs(a - b) > 1e-6 * max(1.0, abs(a))) for a, b in zip((one.before, one.after), other, strict=True))
+        for one, other in pairs
+    )
+    return kind, len(real), bool(real) and kind is not None and names_it(kind, real[0]), len(pairs), wrong
+
+
+def periods(_: Path) -> dict[str, Any]:
+    rows = every(one_period, [(seed, None) for seed in range(200)] + [(seed, kind) for kind in KINDS for seed in range(20)])
+    same = [row for row in rows if row[0] is None]
+    return {
+        "same": {"comparisons": len(same), "with_difference": sum(row[1] > 0 for row in same)},
+        "changed": {"comparisons": len(rows) - len(same), "named": sum(row[2] for row in rows)},
+        "numbers": sum(row[3] for row in rows), "different": sum(row[4] for row in rows),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("what", choices=("known", "still", "shuffled", "one"))
+    parser.add_argument("what", choices=("known", "still", "shuffled", "one", "periods"))
     parser.add_argument("archive", nargs="?", type=Path)
     parser.add_argument("--write", action="store_true")
     options = parser.parse_args()
-    result = {"known": known, "still": still, "shuffled": shuffled, "one": one}[options.what](options.archive)
+    result = {"known": known, "still": still, "shuffled": shuffled, "one": one, "periods": periods}[options.what](options.archive)
     print(result)
     if options.write:
         saved = json.loads(RESULT.read_text(encoding="utf-8")) if RESULT.exists() else {}
