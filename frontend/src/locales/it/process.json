@@ -2528,7 +2528,7 @@
         "inside": "Incluse",
         "outside": "Escluse per bassa frequenza",
         "outsideStep": "{{activity}} ({{cases}})",
-        "outsideNote": "Un modello contiene al massimo 60 attività. Le attività escluse restano nel log e risultano fuori modello nell'analisi di conformità.",
+        "outsideNote": "Un modello contiene al massimo 60 attività, fino a 100 con il livello «Completo» se il processo è regolare. Le attività escluse restano nel log e risultano fuori modello nell'analisi di conformità.",
         "create": "Crea il processo",
         "createLabel": "Crea il processo per {{group}}",
         "createAll": "Crea tutti ({{count}})",

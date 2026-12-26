@@ -15,6 +15,7 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from hashlib import sha256
+from itertools import pairwise
 from typing import Literal
 
 from backend.eventlog.compact import Compact, compacted
@@ -44,8 +45,11 @@ _ESSENTIAL_RARE = 0.40
 _DRAWN: dict[bytes, Block] = {}
 _MAX_DRAWN = 32
 
-#: Oltre, il disegno non si legge piu' e impaginarlo dura minuti: restano i passi piu' frequenti.
+#: Oltre, restano i passi piu' frequenti: il disegno non si legge piu' e impaginarlo dura minuti.
 MAX_STEPS = 60
+#: Il disegno dettagliato si chiede per vedere tutto, e i passi che mancano fanno sembrare irregolari casi normali. Ne tiene di
+#: piu' se il processo e' regolare: quasi tutti i passaggi (``_MOST``) stanno in poche coppie di passi per ognuno.
+MAX_STEPS_WHEN_REGULAR, _PAIRS_EACH, _MOST = 100, 4, 0.95
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,7 +215,10 @@ def sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
     enough = inside.total() * _STEP_SHARE[detail]
     ordered = sorted(having.items(), key=lambda item: (-item[1], item[0]))
     # Tanti passi, tutti rari: meglio il piu' frequente che un foglio vuoto.
-    kept = {step for step, count in ordered[:MAX_STEPS] if count >= enough} or {ordered[0][0]}
+    most = MAX_STEPS
+    if detail == "detailed" and len(ordered) > MAX_STEPS and _regular(variants, {step for step, _ in ordered[:MAX_STEPS_WHEN_REGULAR]}):
+        most = MAX_STEPS_WHEN_REGULAR
+    kept = {step for step, count in ordered[:most] if count >= enough} or {ordered[0][0]}
     block = _drawn(only(variants, kept), detail)
     steps = block.steps()
     return Sketch(
@@ -219,6 +226,14 @@ def sketch(log: EventLog, cases: Iterable[str], detail: Detail) -> Sketch:
         steps=tuple(step for step, _ in ordered if step in steps),
         left_out=tuple(StepCases(step, count) for step, count in ordered if step not in steps),
     )
+
+
+def _regular(variants: Counter[tuple[str, ...]], steps: set[str]) -> bool:
+    pairs: Counter[tuple[str, str]] = Counter()
+    for trace, times in only(variants, steps).items():
+        for pair in pairwise(trace):
+            pairs[pair] += times
+    return sum(times for _, times in pairs.most_common(_PAIRS_EACH * len(steps))) >= _MOST * pairs.total()
 
 
 def _drawn(variants: Counter[tuple[str, ...]], detail: Detail) -> Block:
