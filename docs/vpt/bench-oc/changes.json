@@ -40,5 +40,71 @@
       "whole": true,
       "seconds": 6.6
     }
+  },
+  "known": {
+    "logs": 72,
+    "f": 0.923,
+    "distance": 3.6,
+    "false": 1,
+    "slowest": 3.6,
+    "below": {
+      "IRO2.5k": 0.33,
+      "RIO2.5k": 0.5,
+      "cb2.5k": 0.0,
+      "cb5k": 0.88,
+      "cm2.5k": 0.5,
+      "cm7.5k": 0.71,
+      "fr2.5k": 0.0,
+      "fr5k": 0.0,
+      "fr7.5k": 0.62
+    }
+  },
+  "one": {
+    "activity_added": {
+      "logs": 40,
+      "found": 40,
+      "named": 40,
+      "extra": 0,
+      "days_away": 0.3
+    },
+    "activity_removed": {
+      "logs": 40,
+      "found": 40,
+      "named": 40,
+      "extra": 0,
+      "days_away": 0.0
+    },
+    "activity_moved": {
+      "logs": 40,
+      "found": 40,
+      "named": 40,
+      "extra": 0,
+      "days_away": 0.1
+    },
+    "slower": {
+      "logs": 40,
+      "found": 40,
+      "named": 40,
+      "extra": 0,
+      "days_away": 0.6
+    },
+    "faster": {
+      "logs": 40,
+      "found": 40,
+      "named": 40,
+      "extra": 0,
+      "days_away": 0.3
+    },
+    "more_linked": {
+      "logs": 40,
+      "found": 40,
+      "named": 40,
+      "extra": 0,
+      "days_away": 0.2
+    },
+    "none": {
+      "logs": 40,
+      "with_alarm": 0
+    }
   }
 }
