@@ -624,6 +624,13 @@ class ProcessStructure(BaseModel):
     detail: Literal["phases", "steps"] = "phases"
 
 
+class ToldWays(BaseModel):
+    """Le strade da un passaggio com'erano raccontate, prima che il consulente dicesse come si dividono."""
+
+    edges: list[ProcessFlowEdge] = Field(default_factory=list)
+    events: list[ProcessEvent] = Field(default_factory=list)
+
+
 class ProcessUnderstanding(BaseModel):
     schema_version: str = "process_understanding.v1"
     language: Literal["it", "en"] = "it"
@@ -670,6 +677,8 @@ class ProcessUnderstanding(BaseModel):
     # Il piano ricopia un modello BPMN gia' disegnato (`bpmn/plan_import`): si
     # ridisegna identico, senza dividerlo.
     drawn_elsewhere: SkipJsonSchema[bool] = False
+    # Per passaggio, scritte dal runtime quando il consulente risponde (`plan_branchings`).
+    told_ways: SkipJsonSchema[dict[str, ToldWays]] = Field(default_factory=dict, exclude_if=_unsaid)
     # I rilievi del revisore gia' portati nel piano, per id di fonte. Una nuova
     # ricostruzione li ritrova: senza, integrare un punto farebbe cadere quelli
     # integrati prima.

@@ -7,7 +7,7 @@ from backend.agents.evidence_brief import (
     is_catch_all_question,
     question_is_grounded,
 )
-from backend.agents.plan_branchings import branching_questions, settle_branching
+from backend.agents.plan_branchings import is_about_a_branching, settle_branching, with_branching_questions
 from backend.agents.plan_coherence import link_answered_piece, link_question_ids
 from backend.bpmn import (
     BPMNSemanticModel,
@@ -287,13 +287,10 @@ def build_bpmn_review_draft(
     # una sua decisione, e scartarle la cancellerebbe (L9).
     decided = carry_answered_questions(process_model, answered_questions or [])
     kept_anyway = decided | link_question_ids(process_model)
-    branchings = {} if process_model.drawn_elsewhere else {item.question_id: item for item in branching_questions(process_model)}
-    kept_anyway |= set(branchings)
     if not judged:
         # Un pezzo, o un altro modo di mostrare il piano, tiene le domande che ha: non se ne aggiungono.
-        fresh = [item for question_id, item in branchings.items() if question_id not in decided]
-        process_model.unknowns = [item for item in process_model.unknowns if item.question_id not in branchings or item.question_id in decided]
-        process_model.unknowns += fresh
+        process_model.unknowns = with_branching_questions(process_model)
+    kept_anyway |= {item.question_id for item in process_model.unknowns if is_about_a_branching(item)}
     process_model.unknowns, answered_unknowns = partition_answered_unknowns(process_model)
     kept_unknowns, ungrounded_unknowns = partition_grounded_unknowns(
         process_model, source_text
@@ -306,7 +303,11 @@ def build_bpmn_review_draft(
     answered_unknowns = [item for item in answered_unknowns if item not in spared]
     ungrounded_unknowns = [item for item in ungrounded_unknowns if item not in spared]
     process_model.unknowns = [*kept_unknowns, *spared]
-    process_model = apply_link_answers(process_model) or process_model
+    if (changed := apply_link_answers(process_model)) is not None:
+        process_model = changed
+        if not judged:
+            # Una risposta sposta frecce: le strade da chiedere sono quelle di adesso.
+            process_model.unknowns = with_branching_questions(process_model)
     bpmn_semantic_model = build_bpmn_semantic_model(
         process_id=bpmn_process_id,
         process_name=process_name,
