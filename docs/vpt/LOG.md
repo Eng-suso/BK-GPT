@@ -32,8 +32,8 @@ Modello:
 - Decisioni (Sohayb): tenere le azioni se migliorano il prodotto; un solo miner, esteso; tetto a 35 milioni di token solo per questa corsa.
 - Prove: `tests/behaviour`, `test_discovery_from_told_evidence.py`, `test_process_phases.py`, `test_kdb_diagnosis.py`; integrazione, sicurezza ed end-to-end
   `test_kdb_frozen.py`. Gate UX: non applicabile, nessuna schermata cambiata.
-- Revisione: tre rilievi sul miner esteso, corretti: attività perse o arresto su racconti contorti, giri scartati in silenzio, scelta data per certa con la prova
-  su due rami soli di tre.
+- Revisione (`code-review`): 14 rilievi, tutti corretti: 8 sul miner esteso, 2 sulla misura, ordine delle azioni unite, descrizioni perse, fonti dette non usate, divisione
+  in più processi. Skill: code-review.
 - Prossimo passo: KD-M5, le domande sulle diramazioni senza prova e la scelta fra disegni candidati.
 
 ## 2026-12-26 — KD-M3, baseline congelate, e KD-M4 riletta — fatto

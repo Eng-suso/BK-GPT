@@ -1,5 +1,5 @@
 {
- "commit": "5a2908487d3366f29c62c4ee5346b125834d3fe8",
+ "commit": "56d635f8fe923b8b285149afae9f86241ab5061a",
  "activities": {
   "A": {
    "reference": 350,
@@ -69,12 +69,12 @@
     "unread": 1
    },
    "vincoli": {
-    "kept": 109,
-    "unread": 5
-   },
-   "vincoli+percorsi": {
     "kept": 106,
     "unread": 8
+   },
+   "vincoli+percorsi": {
+    "kept": 103,
+    "unread": 11
    }
   },
   "B": {
@@ -96,7 +96,8 @@
     "kept": 45
    },
    "vincoli+percorsi": {
-    "kept": 45
+    "kept": 39,
+    "unread": 6
    }
   }
  }

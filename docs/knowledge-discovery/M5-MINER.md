@@ -6,7 +6,7 @@ Stato al 2026-12-26: **prima versione scritta e misurata; non è nel prodotto**.
 
 - `backend/eventlog/told.py` dà ai racconti la stessa struttura dei log: stessi tagli (`alternatives`, `in_order`), stessi blocchi (`Block`, `tidy`), stesso
   disegno (`drawing.plan_of`). Non è un secondo miner. `discovery.py` non è cambiato, quindi i disegni dai log restano identici.
-- **Rispetta ciò che le fonti dicono.** Su 159 relazioni fra attività ne rispetta 151, non ne nega nessuna, e 8 stanno in un pezzo indivisibile. Il miner dei
+- **Rispetta ciò che le fonti dicono.** Su 159 relazioni fra attività ne rispetta 142, non ne nega nessuna, e 17 stanno in un pezzo indivisibile. Il miner dei
   log, con lo stesso racconto, ne nega 14 e non sa dirne 37.
 - **Rispetto al prodotto di oggi** le scelte e i paralleli sono più giusti (differenza provata su sviluppo e convalida) e i disegni solidi salgono da 26 a 38 su
   42. Attività e ordine non cambiano.
@@ -16,13 +16,13 @@ Stato al 2026-12-26: **prima versione scritta e misurata; non è nel prodotto**.
 
 | Domanda | Risposta |
 | --- | --- |
-| Che cosa viene dopo | le relazioni `precedes` di KD-M4; eventi e decisioni si attraversano |
+| Che cosa viene dopo | le relazioni `precedes` di KD-M4; eventi e decisioni sono punti del percorso, e alla fine si tolgono |
 | Una freccia che salta un passo | è una scorciatoia solo se ha una condizione: «prima di» non vuol dire «subito prima» |
 | Scelta o insieme | lo dice la prova (`exclusive`, `parallel`), non una frequenza; e deve parlare di ogni coppia di rami |
 | Nessuna prova, o prove opposte | si disegna un'ipotesi e la si mette in `Told.open`: diventa una domanda. L'ipotesi è «scelta» se un ramo ha una condizione, «insieme» se no |
-| Un ritorno | apre un giro; ciò che si fa solo per tornare indietro è il suo rifacimento. Un giro che il disegno non può contenere finisce in `Told.undrawn` |
+| Un ritorno | apre un giro; ciò che si fa solo per tornare indietro è il suo rifacimento. Giri e scorciatoie che il disegno non può contenere finiscono in `Told.undrawn` |
 | Pezzi che nessuna relazione unisce | li unisce un percorso raccontato, se c'è; mai contro una relazione |
-| Un pezzo che nessun taglio divide | si disegna com'è raccontato, freccia per freccia |
+| Un pezzo che nessun taglio divide | si disegna com'è raccontato, freccia per freccia, e si chiede dove la prova non dice «scelta» |
 | Una relazione contraddetta | non entra nel disegno: la contraddizione resta nelle prove (la riconciliazione è KD-M6) |
 
 ## Gli esperimenti
@@ -35,18 +35,18 @@ Stessi 42 piani congelati di PMo (31 di sviluppo A, 11 di convalida B), stesso c
 | `casi`: miner dei log senza estensione | 0,27 / 0,22 | 0,27 / 0,23 | 0,39 / 0,23 | 31 / 11 | 12 / 2 |
 | `frequenze`: con quote inventate (controllo) | 0,27 / 0,22 | 0,27 / 0,21 | 0,37 / 0,23 | 31 / 11 | 12 / 2 |
 | `percorsi`: solo percorsi parziali | 0,19 / 0,19 | 0,10 / 0,09 | 0,07 / 0,00 | 31 / 11 | 23 / 8 |
-| `vincoli`: miner esteso | 0,26 / 0,26 | 0,28 / 0,26 | 0,39 / 0,24 | 28 / 8 | 0 / 0 |
-| `vincoli+percorsi` | 0,27 / 0,26 | 0,28 / 0,26 | 0,39 / 0,24 | 30 / 8 | 0 / 0 |
+| `vincoli`: miner esteso | 0,27 / 0,26 | 0,29 / 0,25 | 0,42 / 0,24 | 28 / 8 | 0 / 0 |
+| `vincoli+percorsi` | 0,28 / 0,26 | 0,30 / 0,25 | 0,42 / 0,24 | 30 / 8 | 0 / 0 |
 | ProMoAI (altro estrattore) | 0,47 / 0,34 | 0,47 / 0,46 | 0,54 / 0,44 | 30 / 10 | – |
 
 Che cosa dicono:
 
-- **Vincoli contro oggi**: tipo di gateway +0,07 su A e +0,09 su B, ruolo +0,09 e +0,11: provate. Il resto non è provato in nessun verso.
-- **Vincoli contro miner dei log**: alla pari sulla forma del disegno, e il miner dei log ha più disegni solidi (42 contro 38). Il guadagno è la fedeltà alle fonti.
+- **Vincoli contro oggi**: tipo di gateway +0,08 su A e +0,08 su B, ruolo +0,10 e +0,10: provate. Il resto non è provato in nessun verso.
+- **Vincoli contro miner dei log**: giri migliori in modo provato su A (+0,16), il resto alla pari; il miner dei log ha più disegni solidi (42 contro 38). Il guadagno è la fedeltà alle fonti.
 - **Le quote inventate non servono**: nessun miglioramento provato. Restano fuori dal prodotto.
 - **I percorsi parziali da soli non bastano**: provato su ordine e gateway. Insieme ai vincoli aiutano solo dove il racconto è spezzato (5 processi su 42).
 - **Contraddizioni**: in PMo ce ne sono 2, ogni processo ha una sola fonte. Il comportamento è coperto da test, l'effetto **non è misurabile qui**: serve KD-M6.
-- **Separare estrazione, ricongiungimento e miner**: a parità di estrazione l'ordine resta fra 0,25 e 0,27 con quasi ogni motore. ProMoAI, che estrae da sé,
+- **Separare estrazione, ricongiungimento e miner**: a parità di estrazione l'ordine resta fra 0,22 e 0,28 con quasi ogni motore. ProMoAI, che estrae da sé,
   arriva a 0,47 su A. Da qui la scelta di lavorare sull'estrazione (terza passata di KD-M4).
 
 Il controllo sulle relazioni negate non usa il riferimento: `evidence_kept` in `tests/evals/kdb/diagnosis.py`, numeri in `results/diagnosi.json`.
@@ -60,7 +60,7 @@ indipendente. Quella è C, ancora sigillata.
 - Gli esiti di una scelta non si escludevano se il primo elemento era un evento o un'altra decisione. Corretto in `backend/behaviour/described.py`.
 
 - La prima stesura perdeva attività o si fermava su racconti contorti (giri incrociati, processi che non finiscono mai). Trovato in revisione con migliaia di
-  racconti a caso; un test ora ne prova 600 a ogni giro.
+  racconti a caso; un test ora ne prova 600 a ogni giro. La causa comune: attraversava decisioni ed eventi invece di tenerli nel percorso.
 
 ## Che cosa dice la letteratura
 

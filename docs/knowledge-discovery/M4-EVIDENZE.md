@@ -183,4 +183,7 @@ Limiti da tenere accanto al numero:
   bracci** e non con le tabelle di KD-M3;
 - i 27 processi hanno piani nuovi: i piani congelati di KD-M3 restano quelli di prima.
 
+- dopo la corsa l'istruzione è cambiata in un punto, **non rimisurato**: chiede di nuovo una descrizione per ogni attività. Senza, i passi con una descrizione erano scesi
+  da 193 su 200 a 98 su 202. Va ricontrollato alla prossima corsa.
+
 Piani, glossario e punteggi: `results/azioni/`. Il prodotto conserva le azioni ma disegna ancora l'attività che le riunisce; come mostrarle è KD-M7.
