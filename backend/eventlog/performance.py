@@ -24,7 +24,7 @@ from statistics import median
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from backend.eventlog.comparisons import Spread, spread_of
+from backend.eventlog.comparisons import Spread, UnknownChoice, spread_of
 from backend.eventlog.coverage import usual_period
 from backend.eventlog.kpi import case_durations
 from backend.eventlog.lifecycles import object_names
@@ -472,17 +472,17 @@ def delays(prepared: Prepared, *, object_type: str, first: str, linked_type: str
 
     Raises:
         UnknownObjectType: il log non ha oggetti di uno dei tipi.
-        ValueError: i tipi sono uguali, o l'attivita' non riguarda quegli oggetti.
+        UnknownChoice: i tipi sono uguali, o l'attivita' non riguarda quegli oggetti.
     """
     if object_type == linked_type:
-        raise ValueError("Scegli due tipi di oggetto diversi.")
+        raise UnknownChoice("Scegli due tipi di oggetto diversi.")
     views = Views(prepared, (), {})
     mine, theirs = views.of(object_type), views.of(linked_type)
     for name, view, step in ((object_type, mine, first), (linked_type, theirs, then)):
         if view is None:
             raise UnknownObjectType(f"Il log non contiene oggetti di tipo «{name}».")
         if step not in view.steps:
-            raise ValueError(f"L'attività «{step}» non riguarda gli oggetti di tipo «{name}».")
+            raise UnknownChoice(f"L'attività «{step}» non riguarda gli oggetti di tipo «{name}».")
     assert mine is not None and theirs is not None
     pair = linked_objects(prepared).pair(object_type, linked_type)
     ends = {code: sorted(event.end for event in events if event.activity == then) for code, events in theirs.cases.items()}

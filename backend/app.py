@@ -43,6 +43,7 @@ from backend.api.routes.simulation_scenarios import router as simulation_scenari
 from backend.api.routes.compliance import router as compliance_router
 from backend.api.routes.eventlog import router as eventlog_router
 from backend.api.routes.financial_impact import router as financial_impact_router
+from backend.api.routes.performance import router as performance_router
 from backend.api.routes.shared import router as shared_router
 from backend.api.routes.workspace import router as workspace_router
 from backend.llm.egress import assert_egress_is_defensible
@@ -517,6 +518,7 @@ app.include_router(simulation_router)
 app.include_router(simulation_scenarios_router)
 app.include_router(eventlog_router)
 app.include_router(compliance_router)
+app.include_router(performance_router)
 app.include_router(financial_impact_router)
 app.include_router(memory_router)
 app.include_router(usage_router)
