@@ -29,12 +29,12 @@ const diary = (): Row[] => [
   })),
 ].map((row, index) => ({ ...row, number: index + 1, removed: false, edited: false }) as Row);
 
-/** Il backend della prova: la coda finisce alla seconda lettura, le correzioni restano. */
-async function open(page: Page, info: TestInfo) {
+/** Il backend della prova: la coda finisce alla seconda lettura, le correzioni restano. Con `tidied` la tabella c'e' gia'. */
+async function open(page: Page, info: TestInfo, { tidied = false } = {}) {
   const calls: { method: string; path: string; body: unknown }[] = [];
-  let status = "none";
+  let status = tidied ? "done" : "none";
   let reads = 0;
-  let rows: Row[] = [];
+  let rows: Row[] = tidied ? diary() : [];
   await page.addInitScript(() => {
     Object.assign(window, { DELIR_API_BASE: "http://127.0.0.1:8000" });
     localStorage.setItem("delir-language", "it");
@@ -89,8 +89,12 @@ async function accessible(page: Page) {
   expect(found.violations.map(one => `${one.id}: ${one.nodes.map(node => node.html).join(" | ")}`)).toEqual([]);
 }
 
-test("a diary becomes a table that is checked, corrected and downloaded", async ({ page }, info) => {
-  const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled" });
+const shooting = (page: Page, info: TestInfo) => (name: string) =>
+  page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled" });
+
+// Tre prove e non una: su webkit il percorso intero arrivava al limite di tempo.
+test("a diary becomes a table with the columns that were asked for", async ({ page }, info) => {
+  const shot = shooting(page, info);
   const { card, calls } = await open(page, info);
   await card.getByRole("button", { name: "Riordina in tabella" }).click();
   const ask = page.getByRole("dialog", { name: "Riordina in tabella" });
@@ -112,6 +116,14 @@ test("a diary becomes a table that is checked, corrected and downloaded", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await table.getByRole("button", { name: "2", exact: true }).click();
   await expect(table.getByText("4629")).toBeVisible();
+  expect(calls).toEqual([{ method: "POST", path: "", body: { titles: ["Ore perse"] } }]);
+});
+
+test("values to check are confirmed by reason or corrected in their row", async ({ page }, info) => {
+  const shot = shooting(page, info);
+  const { card, calls } = await open(page, info, { tidied: true });
+  await card.getByRole("button", { name: "Apri tabella" }).click();
+  const table = page.getByRole("dialog", { name: "Tabella ordinata" });
 
   // Da verificare: una data confermata per motivo, un numero corretto nella sua riga.
   await table.getByRole("combobox", { name: "Righe mostrate" }).click();
@@ -128,19 +140,22 @@ test("a diary becomes a table that is checked, corrected and downloaded", async 
   await shot("riordina-riga");
   await row.getByRole("button", { name: "Salva modifiche" }).click();
   await expect(table.getByText("Nessun valore da verificare.")).toBeVisible();
+  expect(calls).toEqual([
+    { method: "POST", path: "/confirm", body: { doubt: "date_completed" } },
+    { method: "PUT", path: "/rows/3", body: { values: { c1: "2026-10-12", c2: "4510", c3: "", c4: "tornato indietro, misure sbagliate", c5: "1.5", color: "" } } },
+  ]);
+});
 
+test("cells left out are listed and the table is downloaded", async ({ page }, info) => {
+  const { card } = await open(page, info, { tidied: true });
+  await card.getByRole("button", { name: "Apri tabella" }).click();
+  const table = page.getByRole("dialog", { name: "Tabella ordinata" });
   await table.getByRole("combobox", { name: "Righe mostrate" }).click();
   await page.getByRole("option", { name: "Celle non riportate (2)" }).click();
   await expect(table.getByText("sentire il commerciale")).toBeVisible();
   const [file] = await Promise.all([page.waitForEvent("download"), table.getByRole("button", { name: "Scarica Excel" }).click()]);
   expect(file.suggestedFilename()).toBe("diario-produzione-2026-riordinato.xlsx");
   expect(await readFile(await file.path(), "utf8")).toBe("PK-tabella");
-
-  expect(calls).toEqual([
-    { method: "POST", path: "", body: { titles: ["Ore perse"] } },
-    { method: "POST", path: "/confirm", body: { doubt: "date_completed" } },
-    { method: "PUT", path: "/rows/3", body: { values: { c1: "2026-10-12", c2: "4510", c3: "", c4: "tornato indietro, misure sbagliate", c5: "1.5", color: "" } } },
-  ]);
 });
 
 test("a removed row can be restored, all from the keyboard", async ({ page }, info) => {
