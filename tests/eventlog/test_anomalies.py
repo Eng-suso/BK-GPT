@@ -57,6 +57,11 @@ def test_one_unusual_object_and_the_event_that_shows_it(story, kind, name, event
     assert (shown.case_id, shown.activity) == ("c200", event)
 
 
+def test_an_unusual_performer_is_one_signal_even_when_it_happens_twice():
+    twice = [("Apri", 0.0, "Anna"), ("Controlla", 5.0, "Dora"), ("Approva", 5.0, "Dora"), ("Controlla", 5.0, "Dora"), ("Invia", 5.0, "Anna"), ("Chiudi", 5.0, "Anna")]
+    assert [reason.kind for reason in _reasons(_log({200: twice}), "c200")].count("performer") == 1
+
+
 def test_an_open_object_did_not_skip_anything():
     prepared = _log({399: _told("Apri", "Controlla")})
     assert questions.anomalies(prepared).found == () and questions.anomalies(prepared).concluded == 399

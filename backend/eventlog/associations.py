@@ -397,7 +397,10 @@ def _select(traits: list[_Trait], happened: np.ndarray, looked_at: int) -> list[
     """Quelle la cui differenza resta a parita' di tutte le altre: una alla volta, la piu' netta."""
     selected: list[_Trait] = []
     limit = ALPHA / max(1, looked_at)
-    while len(selected) < MAX_POSSIBLE:
+    # Chi esce puo' rientrare: tre che si spiegano a vicenda girerebbero in tondo.
+    for _ in range(4 * MAX_POSSIBLE):
+        if len(selected) == MAX_POSSIBLE:
+            break
         left = [trait for trait in traits if all(trait is not one for one in selected)]
         if not left:
             break

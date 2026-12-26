@@ -272,9 +272,14 @@ def _people(view: Checker) -> list[tuple[str, Reason]]:
     for name, activity in seldom:
         by_them[activity] += pair[name, activity]
     odd = {key for key in seldom if rare(by_them[key[1]], done[key[1]])}
+    # Una volta per oggetto, sul primo evento: se la ripete e' lo stesso segnale.
+    first: dict[tuple[str, str, str], CanonicalEvent] = {}
+    for event, name in who:
+        if (name, event.activity) in odd:
+            first.setdefault((event.case_id, event.activity, name), event)
     return [
-        (event.case_id, Reason("performer", event.activity, name, pair[name, event.activity], works[name], row=event.source_row))
-        for event, name in who if (name, event.activity) in odd
+        (one, Reason("performer", activity, name, pair[name, activity], works[name], row=event.source_row))
+        for (one, activity, name), event in first.items()
     ]
 
 
