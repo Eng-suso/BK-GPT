@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import uuid
 from typing import Any
 
@@ -56,6 +57,10 @@ class Office:
         self.call("POST", body={"titles": titles or []})
         self.work()
         return self.call("GET")
+
+    def segments(self, source: str) -> list[dict]:
+        with acting_as(self.tenant):
+            return wd.list_evidence_segments(source)
 
     def rows(self, only: str = "kept") -> list[dict]:
         return self.call("GET", f"/rows?only={only}&limit=100")["rows"]
@@ -184,7 +189,22 @@ def test_only_a_sheet_that_was_read_can_be_tidied(office):
     table = office.upload("ordini.csv", "Ordine;Problema\n4501;manca disegno\n".encode())
     office.call("POST", body={}, source=table)
     office.work()
-    assert office.call("GET", "/rows", source=table)["rows"][0]["origins"]["c2"][0]["ref"] == "R2"
+    assert office.call("GET", "/rows", source=table)["rows"][0]["origins"]["c2"][0]["ref"] == "R1"
+
+
+def test_the_first_line_of_a_csv_diary_is_not_lost(office):
+    diary = office.upload("diario.csv", "lun 7;Rossi: manca il disegno\nmar 8;tutto bene\n".encode())
+    cells = {segment["ref"]: segment["text"] for segment in office.segments(diary)}
+    assert cells["R1"] == "lun 7; Rossi: manca il disegno"
+
+
+def test_a_sheet_with_more_loose_cells_than_postgres_parameters_is_still_downloaded(office):
+    """Oltre 65.535 riferimenti in una lettura sola: un parametro, non uno per cella."""
+    office.tidy()
+    with acting_as(office.tenant), wd.workspace_connection() as session:
+        tidied = session.get(WorkspaceSourceTidy, office.source)
+        tidied.unplaced_json = json.dumps([*json.loads(tidied.unplaced_json), *(f"Foglio!Z{n}" for n in range(70_000))])
+    assert load_workbook(io.BytesIO(office.call("GET", "/export"))).sheetnames
 
 
 @pytest.mark.parametrize(("verb", "path", "body"), [

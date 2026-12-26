@@ -125,7 +125,9 @@ def _date_doubt(day: dt.date, text: str, sheets: str) -> Doubt | None:
     # Il mese e l'anno possono stare nel nome del foglio: «settembre 2026».
     around = f"{text} {sheets}"
     month = bool(dated) or any(_MONTH_OF.get(word.lower()) == day.month for word in _WORD.findall(around))
-    if not dated and day.day not in {int(number) for number in re.findall(r"(?<!\d)\d{1,2}(?!\d)", text)}:
+    # Il 7 e il 9 di una data gia' completa non sono giorni sparsi nel testo.
+    loose = re.findall(r"(?<!\d)\d{1,2}(?!\d)", _ISO.sub(" ", text))
+    if not dated and day.day not in {int(number) for number in loose}:
         return "date_missing"
     year = str(day.year) in _YEAR.findall(around)
     return None if month and year else "date_completed"
@@ -134,6 +136,8 @@ def _date_doubt(day: dt.date, text: str, sheets: str) -> Doubt | None:
 def _dates(text: str) -> Iterator[tuple[int, int, int | None]]:
     for year, month, day in _ISO.findall(text):
         yield int(day), int(month), int(year)
+    # In «2026-09-07» la coda «09-07» sembra il 9 luglio: una data gia' letta non si rilegge.
+    text = _ISO.sub(" ", text)
     for day, month, year in _NUMERIC.findall(text):
         yield int(day), int(month), (int(year) + (2000 if len(year) == 2 else 0)) if year else None
     for day, word, year in _WORDED.findall(text):

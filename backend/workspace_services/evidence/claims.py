@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field
 from backend.llm import LlmTask
 from backend.llm import run as llm_run
 from backend.memory.provenance import exact_span
+from backend.workspace_services.evidence.together import read_together
 from backend.workspace_services.evidence.xlsx_colors import color_words
 
 # Il documento si legge a tratti (ONB-5): un tratto e' una chiamata, e ognuna puo' dare
@@ -40,7 +41,7 @@ from backend.workspace_services.evidence.xlsx_colors import color_words
 MAX_INPUT_CHARS = 30_000
 MAX_CLAIMS = 60
 # Quanti tratti al massimo: devono stare tutti nel lease della coda
-# (`CLAIMS_LEASE_SECONDS`). Oltre si dice quante porzioni restano fuori.
+# (`CLAIMS_LEASE_SECONDS`), quattro alla volta e con il timeout piu' lungo. Oltre si dice quante porzioni restano fuori.
 MAX_STRETCHES = 16
 
 SYSTEM = """Sei l'analista dei processi di DeliR. Ti do le porzioni di un documento
@@ -191,8 +192,12 @@ def extract_claims(
     claims: list[AnchoredClaim] = []
     seen: set[str] = set()
     discarded = 0
-    for number, stretch in enumerate(stretches, start=1):
-        for item in _read(stretch, source_name, part=(number, len(stretches)), version=version).claims:
+    answers = read_together(
+        lambda part: _read(part[1], source_name, part=(part[0], len(stretches)), version=version),
+        list(enumerate(stretches, start=1)),
+    )
+    for stretch, answer in zip(stretches, answers, strict=True):
+        for item in answer.claims:
             statement = item.statement.strip()
             segment = stretch.shown.get(item.segment)
             if segment is None or not statement:

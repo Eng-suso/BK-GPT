@@ -9,7 +9,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import ColumnElement, Integer, cast, delete, func, select
+from sqlalchemy import ColumnElement, Integer, String, cast, delete, func, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 
 from backend.agents.chat_mode import assert_write_allowed
@@ -345,7 +346,8 @@ def _texts(session: Session, source_id: str, refs: set[str]) -> dict[str, str]:
     return dict(session.execute(
         select(WorkspaceEvidenceSegment.anchor_ref, WorkspaceEvidenceSegment.text)
         .where(WorkspaceEvidenceSegment.source_id == source_id, WorkspaceEvidenceSegment.tenant_id == tenant_id())
-        .where(WorkspaceEvidenceSegment.anchor_ref.in_(refs))
+        # Un parametro solo: con un parametro per cella un foglio grande supera il limite di PostgreSQL.
+        .where(WorkspaceEvidenceSegment.anchor_ref == func.any(cast(list(refs), ARRAY(String))))
     ).tuples().all())
 
 

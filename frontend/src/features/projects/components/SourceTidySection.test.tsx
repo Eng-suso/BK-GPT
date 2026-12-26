@@ -53,6 +53,17 @@ describe("la tabella ordinata nella scheda della fonte", () => {
     expect(http).not.toHaveBeenCalled();
   });
 
+  it("un file ancora in lettura si chiede solo quando e' stato letto", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const card = (acquisitionStatus: "pending" | "done") => (
+      <QueryClientProvider client={client}><SourceTidySection source={{ id: "s1", name: "diario.xlsx", acquisitionStatus } as ProjectSource} /></QueryClientProvider>
+    );
+    const { rerender } = render(card("pending"));
+    expect(http).not.toHaveBeenCalled();
+    rerender(card("done"));
+    expect(await screen.findByRole("button", { name: "Riordina in tabella" })).toBeInTheDocument();
+  });
+
   it("chiede il riordino con le colonne volute, dopo averle controllate", async () => {
     const user = show();
     await user.click(await screen.findByRole("button", { name: "Riordina in tabella" }));
@@ -150,6 +161,24 @@ describe("la finestra della tabella", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salva modifiche" }));
     expect(await within(dialog).findByText(/la tabella è stata rifatta/)).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Problema")).toHaveValue("manca il disegno urgente");
+  });
+
+  it("quando l'ultima pagina si svuota torna a quella che c'e' ancora", async () => {
+    let left = 26;
+    http.mockImplementation(async (path: string, options?: unknown) => {
+      if (options) return void (left = 25);
+      if (path === BASE) return { ...DONE, rows: left };
+      const from = Number(new URLSearchParams(path.split("?")[1]).get("offset"));
+      return { total: left, rows: from < left ? [{ ...ROW, id: from + 1, values: { ...ROW.values, c2: `da riga ${from}` } }] : [] };
+    });
+    const user = show();
+    await user.click(await screen.findByRole("button", { name: "Apri tabella" }));
+    await user.click(await screen.findByRole("button", { name: "2" }));
+    await user.click(await screen.findByText("da riga 25"));
+    const dialog = await screen.findByRole("dialog", { name: "Riga 1" });
+    await user.click(within(dialog).getByRole("button", { name: "Rimuovi riga" }));
+    expect(await screen.findByText("da riga 0")).toBeInTheDocument();
+    expect(screen.queryByText("Nessuna riga in tabella.")).not.toBeInTheDocument();
   });
 
   it("rinomina le colonne senza titoli vuoti o doppi", async () => {

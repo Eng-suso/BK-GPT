@@ -36,13 +36,14 @@ from pydantic import BaseModel, Field
 from backend.llm import LlmTask
 from backend.llm import run as llm_run
 from backend.memory.provenance import classify_divergence
+from backend.workspace_services.evidence.together import read_together
 
 # Le affermazioni possono essere tante (un progetto con dieci file, un diario lungo
 # un anno): si confrontano a gruppi, ogni gruppo di nuove con ogni gruppo di presenti.
 MAX_INPUT_CHARS = 60_000
 MAX_NEW_CHARS = 25_000
 # Quante chiamate al massimo: devono stare nel lease della coda
-# (`RECONCILE_LEASE_SECONDS`). Oltre si dice quante affermazioni restano fuori.
+# (`RECONCILE_LEASE_SECONDS`), quattro alla volta. Oltre si dice quante affermazioni restano fuori.
 MAX_CALLS = 16
 MAX_RELATIONS = 120
 
@@ -232,8 +233,9 @@ def reconcile_claims(
     relations: list[ClaimRelation] = []
     seen: set[tuple[int, int]] = set()
     discarded = 0
-    for comparison in comparisons:
-        for pair in _compare(comparison, version).pairs:
+    answers = read_together(lambda comparison: _compare(comparison, version), comparisons)
+    for comparison, answer in zip(comparisons, answers, strict=True):
+        for pair in answer.pairs:
             mine, theirs = comparison.new.get(pair.new), comparison.existing.get(pair.existing)
             if mine is None or theirs is None or mine["source_id"] == theirs["source_id"]:
                 discarded += 1

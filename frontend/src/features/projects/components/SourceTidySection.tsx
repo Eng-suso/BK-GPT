@@ -18,7 +18,8 @@ const SourceTidyDialog = lazy(() => import("./SourceTidyDialog"));
 export function SourceTidySection({ source }: { source: ProjectSource }): React.JSX.Element | null {
   const { t } = useTranslation("projects");
   const lang = useLang();
-  const shown = isSheet(source.name);
+  // Prima si legge il file: la domanda si rifa' quando la lettura e' finita.
+  const shown = isSheet(source.name) && source.acquisitionStatus !== "pending";
   const tidy = useSourceTidy(source.id, shown);
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState(false);

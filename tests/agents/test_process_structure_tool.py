@@ -108,7 +108,7 @@ def test_repeating_it_duplicates_nothing_and_keeps_what_is_not_mentioned(project
         project,
         processes=[{"name": " raccolta  ORDINE "}],
         macro_processes=[{"name": "gestione ordini CLIENTE", "processes": []}],
-        links=[{"from_process": "Raccolta ordine", "to_process": "Controllo credito", "wait_minutes": 480}],
+        links=[{"from_process": "Raccolta ordine", "to_process": "Controllo credito", "wait_minutes": 480, "channel": "", "note": ""}],
     )
 
     processes, macros, handoffs, contents = _read(project)

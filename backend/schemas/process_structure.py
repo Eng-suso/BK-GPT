@@ -75,8 +75,9 @@ class StructureLink(BaseModel):
     note: LongText | None = Field(default=None, description="Anything else said about this handoff.")
 
     def content(self) -> dict[str, str | int]:
-        """Solo quello che il consulente ha detto."""
-        return self.model_dump(exclude={"from_process", "to_process"}, exclude_none=True)
+        """Solo quello che il consulente ha detto: un testo vuoto non cancella quello gia' scritto."""
+        said = self.model_dump(exclude={"from_process", "to_process"}, exclude_none=True)
+        return {name: value for name, value in said.items() if value != ""}
 
 
 class ProcessStructure(BaseModel):

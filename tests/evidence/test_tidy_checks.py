@@ -20,6 +20,8 @@ def _cell(text: str, sheet: str = "Foglio1") -> dict:
     ("2026-09-07", "lun 7", "settembre 2026", None),
     ("2026-09-07", "lun 7", "settembre", "date_completed"),
     ("2026-09-07", "7/9", "Foglio1", "date_completed"),
+    ("2026-09-07", "2026-09-07", "Foglio1", None),
+    ("2026-07-09", "2026-09-07", "Foglio1", "date_missing"),
     ("2026-09-07", "lun 7", "Foglio1", "date_completed"),
     ("2026-09-08", "lun 8", "settembre 2026", "weekday_mismatch"),
     ("2026-09-08", "Monday 8", "september 2026", "weekday_mismatch"),

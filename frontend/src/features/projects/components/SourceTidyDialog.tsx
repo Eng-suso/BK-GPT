@@ -26,11 +26,16 @@ export default function SourceTidyDialog({ source, onClose }: { source: ProjectS
   const { t } = useTranslation("projects");
   const lang = useLang();
   const [view, setView] = useState<TidyView>("kept");
-  const [page, setPage] = useState(1);
+  const [asked, setPage] = useState(1);
   const [editing, setEditing] = useState<TidyRow | "new" | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const tidy = useSourceTidy(source.id).data;
+  const counts: Record<TidyView, number> = {
+    kept: tidy?.rows ?? 0, to_check: tidy?.to_check ?? 0, removed: tidy?.removed ?? 0, unplaced: tidy?.unplaced ?? 0,
+  };
+  // Una correzione puo' svuotare l'ultima pagina: si torna a quella che c'e'.
+  const page = Math.min(asked, Math.max(1, Math.ceil(counts[view] / TIDY_PAGE)));
   const rows = useTidyRows(source.id, view === "unplaced" ? "kept" : view, page, view !== "unplaced");
   const unplaced = useTidyUnplaced(source.id, page, view === "unplaced");
   const change = useChangeTidy(source.id);
@@ -81,9 +86,6 @@ export default function SourceTidyDialog({ source, onClose }: { source: ProjectS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [columns, view, lang, t, change.isPending]);
 
-  const views: [TidyView, number][] = [
-    ["kept", tidy?.rows ?? 0], ["to_check", tidy?.to_check ?? 0], ["removed", tidy?.removed ?? 0], ["unplaced", tidy?.unplaced ?? 0],
-  ];
   const listed = view === "unplaced" ? unplaced : rows;
   const total = listed.data?.total ?? 0;
   const footer = total > TIDY_PAGE
@@ -98,7 +100,7 @@ export default function SourceTidyDialog({ source, onClose }: { source: ProjectS
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-2">
           <VocabularySelect className="w-full sm:w-64" aria-label={t(`${KEY}.view.label`)} value={view} onChange={next => show(next as TidyView)}
-            options={views.map(([value, count]) => ({ value, label: `${t(`${KEY}.view.${value}`)} (${count})` }))} />
+            options={(Object.entries(counts) as [TidyView, number][]).map(([value, count]) => ({ value, label: `${t(`${KEY}.view.${value}`)} (${count})` }))} />
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             <Button size="sm" variant="ghost" onClick={() => setRenaming(true)}><Columns3 aria-hidden />{t(`${KEY}.columns`)}</Button>
             <Button size="sm" variant="outline" onClick={() => setEditing("new")}><Plus aria-hidden />{t(`${KEY}.addRow`)}</Button>

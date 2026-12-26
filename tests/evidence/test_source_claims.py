@@ -111,8 +111,9 @@ def test_a_long_document_is_read_in_stretches_to_the_end(monkeypatch):
         user = kwargs["messages"][1].content
         read.append(user)
         first = int(user.split("[S", 1)[1].split("]", 1)[0])
+        part = user.split("(parte ", 1)[1].split(" ", 1)[0]
         return ClaimExtraction.model_validate(
-            {"claims": [_claim(f"Affermazione {len(read)}.", first, cells[first]["text"]), _claim("Uguale.", first, "x")]}
+            {"claims": [_claim(f"Affermazione {part}.", first, cells[first]["text"]), _claim("Uguale.", first, "x")]}
         )
 
     monkeypatch.setattr(claims_module, "llm_run", run)
@@ -125,7 +126,7 @@ def test_a_long_document_is_read_in_stretches_to_the_end(monkeypatch):
         "Affermazione 1.", "Uguale.", *(f"Affermazione {n}." for n in range(2, len(read) + 1)),
     ]
     assert all(claim.quote_verified for claim in result.claims if claim.statement != "Uguale.")
-    assert f"(parte 1 di {len(read)})" in read[0]
+    assert any(f"(parte 1 di {len(read)})" in text for text in read)
     for text in read:
         shown = [line for line in text.splitlines() if line.startswith("[S")]
         # Le quattro celle di una riga stanno sempre nello stesso tratto.

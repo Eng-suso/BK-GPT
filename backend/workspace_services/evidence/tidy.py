@@ -11,16 +11,16 @@ Uso:
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from itertools import groupby
 from typing import Any
 
 from pydantic import BaseModel, Field
 
-from backend.llm import LlmTask, inherit_operation
+from backend.llm import LlmTask
 from backend.llm import run as llm_run
 from backend.workspace_services.evidence.tidy_checks import ColumnKind, Doubt, canonical_date, check
+from backend.workspace_services.evidence.together import read_together
 from backend.workspace_services.evidence.xlsx_colors import color_words
 
 MAX_COLUMNS = 12
@@ -32,7 +32,6 @@ MAX_BLOCKS = 60
 SAMPLE_CHARS = 24_000
 #: Le righe gia' lette che un blocco rivede: la data scritta una volta vale per le righe sotto.
 CONTEXT_ROWS = 6
-_PARALLEL = 4
 COLOR_KEY = "color"
 COLOR_TITLE = "Colore"
 
@@ -151,11 +150,8 @@ def tidy_sheet(segments: list[dict[str, Any]], *, source_name: str, titles: list
     columns = _columns(rows, source_name, titles or [], version)
     blocks, left_out = split_blocks(rows)
 
-    def read(block: Block) -> list[TidyRow]:
-        return _read(block, columns, source_name, version)
-
-    with ThreadPoolExecutor(max_workers=_PARALLEL, thread_name_prefix="tidy") as pool:
-        found = [row for part in pool.map(inherit_operation(read), blocks) for row in part]
+    read = read_together(lambda block: _read(block, columns, source_name, version), blocks)
+    found = [row for part in read for row in part]
     if not found:
         raise NothingToTidy("Nel file non sono state trovate annotazioni da riordinare.")
     if any(COLOR_KEY in row.values for row in found):
