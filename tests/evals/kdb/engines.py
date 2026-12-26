@@ -10,6 +10,10 @@ tutti nello stesso compilatore. Cambia solo chi decide la struttura:
 | `B2` | gli stessi legami letti dal miner di `main` al commit `MAIN_MINER` come casi raccontati |
 | `B3` | come B2, col miner del ramo PDC al commit `PDC_MINER` |
 | `oggi` | il piano cosi' com'e', col compilatore di questo checkout: non e' congelato |
+| `frequenze` | come `B2` col miner di questo checkout, ma il percorso principale pesa di piu': controllo, non un candidato |
+| `percorsi` | il miner dei log sui percorsi parziali cosi' come sono raccontati |
+| `vincoli` | il miner esteso (KD-M5) sulle sole relazioni raccontate |
+| `vincoli+percorsi` | lo stesso, unendo i pezzi scollegati con i percorsi parziali |
 | `azioni` | come `oggi`, con ogni azione raccontata disegnata da sola: dice se il piano la conosce |
 
 `B1` e `B2` vengono dall'esperimento `experiments/miner_interviste/prova.py`
@@ -23,6 +27,7 @@ import heapq
 from collections import Counter, defaultdict
 from itertools import pairwise
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 from backend.bpmn import build_bpmn_semantic_model, semantic_model_to_bpmn_xml
@@ -33,6 +38,8 @@ from backend.process_understanding import (
     ProcessUnderstanding,
 )
 
+if TYPE_CHECKING:
+    from backend.eventlog.discovery import Block
 
 MAIN_MINER = "05fc9fd2"
 PDC_MINER = "10529f20"
@@ -40,6 +47,9 @@ MINERS = {"B2": MAIN_MINER, "B3": PDC_MINER}
 CURRENT = "oggi"
 ACTIONS = "azioni"
 AS_PLANNED = {"B0", CURRENT, ACTIONS}
+EXPERIMENTS = ("frequenze", "percorsi", "vincoli", "vincoli+percorsi")
+#: Quante volte pesa il percorso principale in `frequenze`. E' inventato: serve solo a vedere se una quota finta cambia il disegno.
+MAIN_WEIGHT = 8
 
 
 def use_miner(eventlog: Path) -> None:
@@ -169,13 +179,12 @@ def first_steps(plan: ProcessUnderstanding, ways: dict[str, list[str]], node: st
     return found
 
 
-def mined_plan(told: Told, cases: Counter[tuple[str, ...]]) -> ProcessUnderstanding:
+def mined_plan(told: Told, mined: Block) -> ProcessUnderstanding:
     """Il percorso del miner, con ruoli, documenti e citazioni del piano di partenza."""
-    from backend.eventlog.adaptive import discover_adaptive
     from backend.eventlog.drawing import plan_of
 
     source = told.plan
-    drawn = plan_of(discover_adaptive(cases), title=source.title)
+    drawn = plan_of(mined, title=source.title)
     # Il miner del ramo del contest puo' disegnare lo stesso passo in due punti.
     original: dict[str, str] = {}
     steps = []
@@ -300,11 +309,40 @@ def structure(plan: ProcessUnderstanding, engine: str) -> ProcessUnderstanding:
     """Il piano con la struttura decisa da quel motore."""
     if engine == ACTIONS:
         return action_by_action(plan)
+    if engine in EXPERIMENTS:
+        told = Told(plan)
+        return mined_plan(told, _experiment(told, engine))
     if engine in AS_PLANNED:
         return plan
     told = Told(plan)
     told.join_by_main_path()
-    return joined_plan(told) if engine == "B1" else mined_plan(told, told.cases())
+    return joined_plan(told) if engine == "B1" else mined_plan(told, _from_cases(told))
+
+
+def _from_cases(told: Told) -> Block:
+    return _miner(told.cases())
+
+
+def _miner(cases: Counter[tuple[str, ...]]) -> Block:
+    from backend.eventlog.adaptive import discover_adaptive
+
+    return discover_adaptive(cases)
+
+
+def _experiment(told: Told, engine: str) -> Block:
+    """Gli esperimenti di KD-M5. La struttura non dipende da chi sostiene una relazione: le fonti non servono."""
+    from backend.agents.plan_provenance import verify_plan_provenance
+    from backend.behaviour.described import described
+    from backend.eventlog.told import discover_told
+
+    if engine == "frequenze":
+        usual = set(pairwise(told.main))
+        return _miner(Counter({case: times * (MAIN_WEIGHT if set(pairwise(case)) <= usual else 1)
+                               for case, times in told.cases().items()}))
+    behaviour = described(told.plan, [], verify_plan_provenance(told.plan, []))
+    if engine == "percorsi":
+        return _miner(Counter(steps for trace in behaviour.traces if (steps := tuple(s for s in trace.steps if s in told.steps))))
+    return discover_told(behaviour, join=engine == "vincoli+percorsi").block
 
 
 def draw(plan: ProcessUnderstanding, name: str, engine: str) -> str:
