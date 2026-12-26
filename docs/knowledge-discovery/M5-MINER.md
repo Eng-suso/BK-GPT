@@ -87,8 +87,11 @@ Valgono tutte e cinque:
   aspetta. Tolte quelle eccezioni, i disegni solidi sono 42 su 42 (31 + 11). Che cosa succede dopo lo può dire solo una persona: non si inventa.
 - **4**: `backend/agents/plan_branchings.py`. Da un passaggio partono più strade e nessuna decisione le spiega: il consulente legge «Emettere l'ordine»: che cosa
   succede dopo?, con le alternative *una sola*, *tutte nello stesso periodo*, *una o più*, oppure *si passa sempre a …* quando una strada porta all'altra.
-  La risposta diventa una decisione del piano, cambia il disegno e resta anche quando il piano si rifà dalle fonti. Da 0 a 3 domande su otto piani normali,
-  23 su quello da dieci interviste e 176 passaggi. Un modello già disegnato altrove non viene interrogato. Schermate: `docs/vpt/ux/kd-m5/`.
+  La risposta diventa una decisione del piano, cambia il disegno e resta anche quando il piano si rifà dalle fonti. Correggerla dà lo stesso disegno che darla
+  subito (3.555 risposte su piani a caso). Chi parte insieme si aspetta dove le strade si ritrovano. Da 0 a 3 domande su otto piani normali,
+  21 su quello da dieci interviste e 176 passaggi. Un modello già disegnato altrove non viene interrogato. Schermate: `docs/vpt/ux/kd-m5/`.
+- **Limite noto**: se le frecce non coprono tutto il piano, il disegno segue i percorsi. Lì non si chiede degli eventi, e 1 risposta su 32 dei piani normali perde
+  ancora una strada nel disegno. Sul piano da 176 passaggi il conto non è affidabile: il disegno è spezzato in fasi.
 
 ## La scelta fra più candidati: provata, non tenuta
 

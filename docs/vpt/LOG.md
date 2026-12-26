@@ -22,7 +22,9 @@ Modello:
 
 - Branch: `claude/pensive-noether-ofn1bn`, dopo la PR #325.
 - Meta: le cinque regole di chiusura di `M5-MINER.md`, scritte prima. Misura: tutte raggiunte; disegni solidi 42 su 42 tolte le eccezioni di cui nessuno dice la gestione.
-- Domande: `plan_branchings.py`, con lo stesso meccanismo dei pezzi staccati. Da 0 a 3 per un processo normale, 23 su quello da dieci interviste.
+- Domande: `plan_branchings.py`, con lo stesso meccanismo dei pezzi staccati. Da 0 a 3 per un processo normale, 21 su quello da dieci interviste.
+- Code review: 14 rilievi, tutti corretti: giri fra strade, risposte corrette dopo, incontro dei rami paralleli, omonimi, domande superate.
+- Skill: `code-review`, `simplify` e `security-review` letti a mano sul diff (nessuna rotta né permesso toccato).
 - Iterazioni: 1) domande prese dal miner coppia per coppia: 352 sul processo grande, inutilizzabili; 2) una per punto, lette sul piano: tenute.
 - Scelta fra candidati con i sei criteri: provata, nessun guadagno provato, non tenuta.
 - Prove: `test_plan_branchings.py` (unità, disegno), `test_review_answers_change_the_plan.py` (database, risposta che resta dopo una rilettura).

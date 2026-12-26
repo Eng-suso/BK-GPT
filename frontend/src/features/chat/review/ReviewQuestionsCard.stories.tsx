@@ -95,7 +95,7 @@ export const HowTheWorkDivides: Story = {
         severity: "non_blocking",
         affects: "Ordine dei passaggi",
         grounded_in:
-          "Le fonti fanno seguire a questo punto «Avvisare il reparto» e «Attendere la conferma del fornitore», ma non dicono se è una scelta o si fanno tutte.",
+          "Le fonti fanno seguire a questo punto «Avvisare il reparto» e «Attendere la conferma del fornitore», ma non dicono chiaramente se è una scelta o si fanno tutte.",
         options: [
           { label: "Se ne fa una sola", implication: "Nel diagramma diventa una scelta: ogni caso segue una strada." },
           { label: "Si fanno tutte, nello stesso periodo", implication: "Nel diagramma le attività partono insieme e il processo le aspetta tutte." },
