@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
-from itertools import pairwise
+from dataclasses import dataclass, field, replace
+from itertools import combinations, pairwise
 
 from backend.agents.plan_coherence import reachable
 from backend.behaviour.evidence import Behaviour, Relation, Trace
@@ -36,7 +36,9 @@ class Undetermined:
 @dataclass(frozen=True, slots=True)
 class Told:
     block: Block
-    open: tuple[Undetermined, ...]
+    open: tuple[Undetermined, ...] = ()
+    #: Giri (da, a) che il disegno non riesce a contenere: raccontati, ma non disegnati.
+    undrawn: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,10 +62,36 @@ def discover_told(behaviour: Behaviour, *, join: bool = True) -> Told:
     if join:
         ordered += _joined(steps, ordered, behaviour.traces)
     if not steps:
-        return Told(_NOTHING, ())
-    graph, rounds, redos = _without_redos(_graph(steps, _direct(steps, ordered)), _returns(steps, ordered))
-    miner = _ToldMiner(behaviour.relations, redos)
-    return Told(tidy(miner.mine(graph, rounds)), tuple(miner.open))
+        return Told(_NOTHING)
+    ordered = _rounds_apart(ordered)
+    onward, back = _direct(steps, ordered), _returns(steps, ordered)
+
+    def mined(in_line: set[str]) -> tuple[Told, set[str]]:
+        graph, rounds, redos = _without_redos(_graph(steps, onward), back, in_line)
+        miner = _ToldMiner(behaviour.relations, rounds, redos)
+        block = tidy(miner.mine(graph))
+        missed = {(one.last, one.first) for one in rounds} - {(one.last, one.first) for one in miner.drawn}
+        return Told(block, tuple(miner.open), tuple(sorted(missed))), steps - block.steps()
+
+    in_line: set[str] = set()
+    told, lost = mined(in_line)
+    # Un rifacimento il cui giro non si disegna torna in fila con gli altri: nessuna attivita' si perde.
+    while lost - in_line:
+        in_line |= lost
+        told, lost = mined(in_line)
+    return told
+
+
+def _rounds_apart(relations: Iterable[Relation]) -> list[Relation]:
+    """Torna indietro solo chi chiude un cerchio. Lo si decide partendo da cio' che e' piu' sostenuto."""
+    found: list[Relation] = []
+    onward: defaultdict[str, set[str]] = defaultdict(set)
+    for one in sorted(relations, key=lambda one: (one.returns, one.standing == "inferred")):
+        returns = one.source in reachable(onward, one.target)
+        if not returns:
+            onward[one.source].add(one.target)
+        found.append(replace(one, returns=returns))
+    return found
 
 
 def _joined(steps: set[str], ordered: list[Relation], traces: Iterable[Trace]) -> list[Relation]:
@@ -159,28 +187,41 @@ def _returns(steps: set[str], relations: Iterable[Relation]) -> list[tuple[str, 
     return sorted({(last, first) for one in back for last in nearest(before, one.source) for first in nearest(onward, one.target)})
 
 
-def _without_redos(graph: Follows, back: list[tuple[str, str]]) -> tuple[Follows, list[_Round], dict[_Part, Follows]]:
-    """Il grafo senza cio' che si fa solo per tornare indietro, i giri, e i pezzi tolti."""
+def _without_redos(
+    graph: Follows, back: list[tuple[str, str]], in_line: set[str]
+) -> tuple[Follows, list[_Round], dict[_Part, Follows]]:
+    """Il grafo senza cio' che si fa solo per tornare indietro, i giri, e i pezzi tolti. ``in_line``: chi non si toglie."""
     ways = {step: set(graph.after[step]) for step in graph.steps}
-    finishing = {step for step in graph.steps if any(graph.ends[one] for one in reachable(ways, step))}
-    only_back = {step for step in graph.steps if step not in finishing}
+
+    def finishing() -> set[str]:
+        return {step for step in graph.steps if any(graph.ends[one] for one in reachable(ways, step))}
+
+    for last, _ in back:
+        # Dove si arriva senza passare da chi puo' finire, o si finisce li' o non si finisce mai.
+        if last not in (done := finishing()) and (last in in_line or not any(last in reachable(ways, one) for one in done)):
+            graph.ends[last] = 1
+    done = finishing()
+    beside: defaultdict[str, set[str]] = defaultdict(set)
+    for step in graph.steps:
+        for then in ways[step]:
+            if not {step, then} & done:
+                beside[step].add(then)
+                beside[then].add(step)
     rounds: list[_Round] = []
-    gone: set[str] = set()
+    pieces: dict[_Part, Follows] = {}
     for last, first in back:
-        if last not in only_back or first in only_back:
+        redo = frozenset() if last in done or first not in done else frozenset(reachable(beside, last))
+        if not redo:
             rounds.append(_Round(first, last))
             continue
-        redo = frozenset(step for step in only_back if last in reachable(ways, step))
-        entries = sorted(step for step in finishing if ways[step] & redo)
-        rounds += [_Round(first, entry, redo) for entry in entries]
-        gone |= redo if entries else set()
-    pieces = {one.redo: _inside(graph, one.redo) for one in rounds if one.redo}
+        rounds += [_Round(first, entry, redo) for entry in sorted(done) if ways[entry] & redo]
+        pieces.setdefault(redo, _inside(graph, redo)).ends[last] = 1
     # Andare a rifare non e' finire: chi ci entra non ha un'uscita in piu'.
-    kept = Follows([step for step in graph.steps if step not in gone])
+    kept = Follows([step for step in graph.steps if step in done])
     for step in kept.steps:
         kept.starts.update({step: 1} if graph.starts[step] else {})
         kept.ends.update({step: 1} if graph.ends[step] else {})
-        kept.after[step].update({then: 1 for then in graph.after[step] if then not in gone})
+        kept.after[step].update({then: 1 for then in graph.after[step] if then in done})
     return kept, rounds, pieces
 
 
@@ -203,28 +244,33 @@ def _inside(graph: Follows, part: _Part) -> Follows:
 @dataclass(slots=True)
 class _ToldMiner:
     relations: tuple[Relation, ...]
+    rounds: list[_Round]
     redos: Mapping[_Part, Follows]
     open: list[Undetermined] = field(default_factory=list)
+    drawn: set[_Round] = field(default_factory=set)
 
-    def mine(self, graph: Follows, rounds: list[_Round]) -> Block:
-        inside = [one for one in rounds if {one.first, one.last} <= set(graph.steps)]
+    def mine(self, graph: Follows) -> Block:
+        inside = [one for one in self.rounds if {one.first, one.last} <= set(graph.steps)]
         if len(graph.steps) == 1:
             return self._again(Block("step", 1, graph.steps[0]), inside)
         if len(parts := alternatives(graph)) > 1:
-            return Block(self._branching(graph, parts), 1, children=tuple(self.mine(_inside(graph, part), inside) for part in parts))
+            return Block(self._branching(graph, parts), 1, children=tuple(self.mine(_inside(graph, part)) for part in parts))
         if len(parts := in_order(graph)) > 1:
             return self._sequence(graph, parts, inside)
         return self._as_told(graph, inside)
 
     def _branching(self, graph: Follows, parts: list[_Part]) -> Kind:
-        said = {
-            one.kind for one in self.relations if one.kind in ("exclusive", "parallel") and one.standing != "contradicted"
-            and any((one.source in part) != (one.target in part) for part in parts)
-            and all(any(ref in part for part in parts) for ref in (one.source, one.target))
-        }
-        if said == {"exclusive"}:
+        """Lo dice la prova, e la prova deve parlare di ogni coppia di rami: due che si escludono non dicono niente del terzo."""
+        branch = {step: at for at, part in enumerate(parts) for step in part}
+        said: defaultdict[str, set[tuple[int, ...]]] = defaultdict(set)
+        for one in self.relations:
+            if one.kind in ("exclusive", "parallel") and one.standing != "contradicted" and {one.source, one.target} <= set(branch):
+                said[one.kind].add(tuple(sorted((branch[one.source], branch[one.target]))))
+        pairs = set(combinations(range(len(parts)), 2))
+        exclusive, parallel = said["exclusive"] & pairs, said["parallel"] & pairs
+        if exclusive == pairs and not parallel:
             return "choice"
-        if said == {"parallel"}:
+        if parallel == pairs and not exclusive:
             return "parallel"
         # Una condizione per entrare in un ramo dice che non sempre ci si va. Senza, chi racconta due cose le fa tutte e due.
         drawn: Kind = "choice" if any(one.condition and one.target in graph.starts for one in self.relations) else "parallel"
@@ -239,7 +285,7 @@ class _ToldMiner:
         skips |= {(0, place[step]) for step in graph.starts} | {(place[step] + 1, last) for step in graph.ends}
         spans: list[tuple[int, int, _Round | None]] = [(begin, end, None) for begin, end in sorted(skips) if begin < end]
         spans += [(place[one.first], place[one.last] + 1, one) for one in rounds if place[one.first] < place[one.last]]
-        blocks = [self.mine(_inside(graph, part), rounds) for part in parts]
+        blocks = [self.mine(_inside(graph, part)) for part in parts]
         return self._row(blocks, 0, last, spans)
 
     def _row(self, blocks: list[Block], begin: int, end: int, spans: list[tuple[int, int, _Round | None]]) -> Block:
@@ -259,6 +305,7 @@ class _ToldMiner:
     def _again(self, body: Block, rounds: list[_Round]) -> Block:
         if not rounds:
             return body
+        self.drawn.update(rounds)
         redos = {one.redo for one in rounds}
         ways = tuple(self._redo(redo) for redo in sorted(redos, key=sorted))
         return Block("loop", 1, children=(body, ways[0] if len(ways) == 1 else Block("choice", 1, children=ways)))
@@ -266,10 +313,11 @@ class _ToldMiner:
     def _redo(self, redo: _Part) -> Block:
         if not redo:
             return _NOTHING
-        return self.mine(self.redos[redo], [])
+        return self.mine(self.redos[redo])
 
     def _as_told(self, graph: Follows, rounds: list[_Round]) -> Block:
         """Un pezzo che nessun taglio divide si disegna come e' raccontato, passaggio per passaggio, ritorni compresi."""
+        self.drawn.update(rounds)
         redos = sorted({one.redo for one in rounds if one.redo}, key=sorted)
         at = {step: place for place, step in enumerate(graph.steps)}
         links: list[tuple[int | None, int | None, int]] = [(None, at[step], 1) for step in graph.starts]

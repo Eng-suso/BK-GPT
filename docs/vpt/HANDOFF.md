@@ -9,7 +9,7 @@ Branch `claude/pensive-noether-ofn1bn`, PR #325 (KD-M4 e prima versione di KD-M5
 - **Dove siamo**: ProMoAI 0,75 sulle attività e 0,43 sull'ordine; DeliR oggi 0,61 e 0,27. Delle 260 attività mancanti, 173 sono state lette: almeno 123 sono unite a un'altra.
 - **KD-M4 fatta**: giri letti come giri e singole azioni (`steps[].actions`) tenute: attività 0,66 → 0,73 su A e 0,55 → 0,65 su B, provate su 27 coppie di 42.
 - **KD-M5 in corso** ([`M5-MINER.md`](../knowledge-discovery/M5-MINER.md)): `backend/eventlog/told.py` estende il miner dei log ai racconti e non nega nessuna relazione
-  detta. Non è nel prodotto. Da qui si riparte: domande per le diramazioni senza prova, 5 disegni non solidi, scelta fra disegni candidati.
+  detta. Non è nel prodotto. Da qui si riparte: domande per le diramazioni senza prova, 4 disegni non solidi, scelta fra disegni candidati.
 - **Il miner dei log sui racconti non aiuta l'ordine**: alla pari su A, 174 contro 270 su B. Conti e idee scartate in `M4-EVIDENZE.md`.
 - **Come si misura una modifica**: `benchmark_kdb baselines --engine oggi` ridisegna i piani congelati con questo checkout, `compare` la confronta con B0, ProMoAI e KD-M4. Se cambia
   l'estrazione serve una corsa nuova (`live`, circa 140.000 token per processo).

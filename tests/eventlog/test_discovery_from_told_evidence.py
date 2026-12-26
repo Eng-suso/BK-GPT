@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import random
+
 import pytest
 
 from backend.behaviour.evidence import Activity, Behaviour, Relation, Trace
 from backend.eventlog.discovery import Block
+from backend.eventlog.drawing import plan_of
 from backend.eventlog.told import discover_told
 
 
@@ -60,6 +63,32 @@ def test_a_branching_nobody_explained_is_drawn_and_asked(arrows, drawn_as):
     [asked] = discover_told(_behaviour(arrows)).open
     assert set(asked.parts) == {frozenset("b"), frozenset("c")}
     assert asked.drawn_as == drawn_as
+
+
+def test_two_branches_that_exclude_each_other_say_nothing_of_a_third():
+    told = discover_told(_behaviour("a>b a>c a>d", _said("b", "c", "exclusive")))
+    assert len(told.open) == 1
+
+
+def test_a_round_that_does_not_fit_is_declared_and_not_forgotten():
+    # Il secondo giro comincia dentro il primo e finisce fuori.
+    told = discover_told(_behaviour("a>b b>c c>d d>e a<c b<d"))
+    assert told.undrawn == (("d", "b"),)
+    assert told.block.steps() == set("abcde")
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_whatever_the_story_every_activity_is_drawn_once_or_more(seed):
+    chance = random.Random(seed)  # noqa: S311 - non e' sicurezza, sono racconti a caso
+    for _ in range(150):
+        names = "abcdefg"[: chance.randint(1, 7)]
+        relations = tuple(
+            Relation(one, other, "precedes", "described", "inferred", chance.choice([None, "se serve"]))
+            for one in names for other in names if one != other and chance.random() < (0.35 if one < other else 0.1)
+        )
+        told = discover_told(Behaviour(tuple(Activity(ref, ref, "described", "inferred") for ref in names), relations))
+        assert told.block.steps() == set(names)
+        assert plan_of(told.block, title="Racconto").steps
 
 
 def test_sources_that_disagree_leave_the_question_open():
