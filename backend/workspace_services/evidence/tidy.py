@@ -46,6 +46,8 @@ Esempio per un diario di produzione: Data, Ordine, Chi, Problema, Ore perse.
 
 Regole:
 - Da 2 a {MAX_COLUMNS} colonne, solo quelle che molte righe possono riempire.
+- Una colonna `text` racconta sempre il fatto (Problema, Nota, Attivita'): ci va la frase, tolto cio' che ha
+  una colonna sua. I numeri scritti accanto alle frasi hanno la loro colonna, anche senza un'intestazione.
 - Titoli brevi, in italiano, con le parole che usa il foglio.
 - `kind`: `date` per le date, `number` per quantita' con una sola unita' (l'unita' va nel titolo),
   `text` per tutto il resto. Un codice d'ordine e' `text`.
@@ -60,6 +62,11 @@ Riporta le porzioni nella tabella con le colonne date, una riga per ogni fatto a
 Regole:
 - Ogni valore cita in `segments` le porzioni da cui viene.
 - I testi si copiano parola per parola: non riassumere, non correggere, non unire frasi lontane.
+- Una colonna riceve solo cio' che dice il suo titolo: di «Ordine 4501, manca il disegno» il codice «4501» va
+  sotto Ordine e «manca il disegno» sotto Problema. Una frase non va tutta nella prima colonna che nomina.
+- Tolto cio' che ha una colonna sua, il resto della frase resta intero nella colonna di testo che racconta il
+  fatto, anche se il titolo non e' perfetto: «chiedere a Verdi del fornitore» non diventa solo «Verdi».
+- Un commento a una cella e' una nota su quel fatto: si riporta, in una riga sua se non sta in quella.
 - Le date si scrivono AAAA-MM-GG. Giorno, mese e anno si prendono dalla porzione; quello che manca, dal
   nome del foglio o dalle righe di contesto. Se l'anno non si ricava, lascia la data com'e' scritta.
 - I numeri si scrivono con il punto decimale, senza unita' e senza separatore delle migliaia.
