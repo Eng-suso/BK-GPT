@@ -2915,6 +2915,7 @@
         "points": "{{value}} points",
         "margin": "between {{low}} and {{high}}",
         "average": "mean",
+        "beyond": "over {{watched}}",
         "share": "share of objects",
         "more_one": "{{value}} more difference supported by the data.",
         "more_other": "{{value}} more differences supported by the data.",

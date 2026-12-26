@@ -77,7 +77,10 @@ class Sign:
 
 @dataclass(frozen=True, slots=True)
 class Difference:
-    """Un segno nei due tratti: quota di oggetti, mediana in secondi, o media di oggetti collegati."""
+    """Un segno nei due tratti: quota di oggetti, mediana in secondi, o media di oggetti collegati.
+
+    Un valore ``None`` non si conosce: nessun oggetto ce l'ha, o la durata mediana va oltre il tempo di osservazione.
+    """
 
     sign: Sign
     before: float | None
@@ -557,7 +560,11 @@ def _difference(seen: _Seen, at: int, before: np.ndarray, after: np.ndarray, sup
     one, two = (part[~np.isnan(part)] for part in (values[before], values[after]))
     summary = np.median if sign.kind in ("wait", "duration") else np.mean
     old, new = (float(summary(part)) if len(part) else None for part in (one, two))
-    return Difference(sign, old, new, _margin(sign, one, two), supported, _examples(seen, sign, values, before, after))
+    if sign.kind == "duration":
+        # Quando meta' degli oggetti non ha concluso in tempo la mediana non si conosce: e' solo oltre l'osservazione.
+        old, new = (value if value is not None and value < seen.watched else None for value in (old, new))
+    margin = None if old is None or new is None else _margin(sign, one, two)
+    return Difference(sign, old, new, margin, supported, _examples(seen, sign, values, before, after))
 
 
 def _margin(sign: Sign, one: np.ndarray, two: np.ndarray) -> tuple[float, float] | None:
@@ -615,6 +622,7 @@ def compare_periods(
     Raises:
         UnknownObjectType: il log non ha oggetti di quel tipo.
         TooFewObjects: in uno dei due periodi ce ne sono meno di ``MIN_OBJECTS``.
+        UnknownChoice: i due periodi hanno oggetti in comune.
     """
     seen = _observe(prepared, object_type, closed_by, endings, performers)
     key = ("periods", *seen.key, first, second)
@@ -635,6 +643,8 @@ def _compare(seen: _Seen, first: tuple[date | None, date | None], second: tuple[
         raise TooFewObjects(
             f"Per il confronto servono almeno {MIN_OBJECTS} oggetti in ogni periodo: qui sono {len(one)} e {len(two)}."
         )
+    if len(np.intersect1d(one, two)):
+        raise UnknownChoice("I due periodi si sovrappongono: ogni oggetto deve stare in uno solo.")
     gap, strength, real = _apart(seen, one, two)
     found, more = _differences(seen, one, two, gap, strength, real, only_real=False)
     rates = [len(part) / (int(days[part[-1]]) - int(days[part[0]]) + 1) for part in parts]

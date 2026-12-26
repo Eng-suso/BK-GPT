@@ -23,7 +23,10 @@ class SignResponse(_Read):
 
 
 class DifferenceResponse(_Read):
-    """Quota di oggetti, mediana in secondi (``wait``, ``duration``) o media di oggetti collegati (``linked``)."""
+    """Quota di oggetti, mediana in secondi (``wait``, ``duration``) o media di oggetti collegati (``linked``).
+
+    Una durata vuota va oltre il tempo di osservazione.
+    """
 
     sign: SignResponse
     before: float | None

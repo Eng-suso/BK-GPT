@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import random
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -86,10 +86,26 @@ def test_two_periods_say_what_the_numbers_support():
     assert found.first.until < day <= found.second.since and found.first_rate > 0
 
 
+def test_a_duration_beyond_the_observation_is_not_a_measure():
+    """Nel secondo tratto sei casi su dieci non chiudono: la durata mediana e' solo «oltre»."""
+    draw = random.Random(2)
+    rows = []
+    for number in range(600):
+        rows.append((f"c{number}", "Apri", number * 8, "", ""))
+        if number < 300 or number % 10 >= 6:
+            rows.append((f"c{number}", "Chiudi", number * 8 + 20 + draw.random() * 9, "", ""))
+    found = questions.compare_periods(_prepared(rows), closed_by=("Chiudi",), first=(None, date(2026, 4, 14)), second=(date(2026, 4, 15), None))
+    [duration] = [one for one in found.differences if one.sign.kind == "duration"]
+    assert duration.supported and duration.before == pytest.approx(24.5 * 3600, abs=3600)
+    assert duration.after is None and duration.margin is None
+
+
 def test_periods_need_enough_objects():
     prepared, turn = generated(11, None)
     with pytest.raises(TooFewObjects, match="almeno 30"):
         questions.compare_periods(prepared, first=(None, None), second=(turn.date(), turn.date()))
+    with pytest.raises(UnknownChoice, match="sovrappongono"):
+        questions.compare_periods(prepared, first=(None, turn.date()), second=(turn.date(), None))
     with pytest.raises(UnknownObjectType):
         questions.changes(prepared, object_type="pacco")
 

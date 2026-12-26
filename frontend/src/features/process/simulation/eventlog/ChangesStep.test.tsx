@@ -25,6 +25,7 @@ const HOUR = 3600;
 const sign = (kind: string, name = "", then = "") => ({ kind, name, then });
 const added = { sign: sign("activity", "Collauda"), before: 0, after: 0.75, margin: [0.68, 0.81], supported: true, examples: ["O101", "O102"] };
 const slower = { sign: sign("wait", "Spedisci"), before: 2 * HOUR, after: 5 * HOUR, margin: [2 * HOUR, 4 * HOUR], supported: true, examples: [] };
+const longer = { sign: sign("duration"), before: 10 * HOUR, after: null, margin: null, supported: true, examples: [] };
 const chance = { sign: sign("linked", "Articolo"), before: 2, after: 1.8, margin: [-0.5, 0.1], supported: false, examples: [] };
 const before = { since: "2026-01-05", until: "2026-01-29", objects: 100 };
 const after = { since: "2026-01-30", until: "2026-02-20", objects: 90 };
@@ -51,7 +52,7 @@ function show(step: React.ReactElement) {
 
 beforeEach(async () => {
   await i18n.changeLanguage("it");
-  changes = found([{ at: "2026-01-30T00:00:00+01:00", before, after, differences: [added, slower], more: 2 }]);
+  changes = found([{ at: "2026-01-30T00:00:00+01:00", before, after, differences: [added, slower, longer], more: 2 }]);
   refused = null;
   kinds = { Gino: "person" };
   http.mockReset();
@@ -76,6 +77,7 @@ describe("ChangesStep", () => {
     const table = await screen.findByRole("group", { name: "Differenze del 30 gen 2026" });
     expect(within(table).getByRole("row", { name: /^Attività «Collauda»/ })).toHaveTextContent(/0%75%\+75 puntitra \+68 e \+81/);
     expect(within(table).getByRole("row", { name: /^Attesa prima di «Spedisci»/ })).toHaveTextContent(/2h5h\+3htra \+2h e \+4h/);
+    expect(within(table).getByRole("row", { name: /^Durata totale/ })).toHaveTextContent(/10holtre 1g–$/);
     expect(screen.getByText("2 altre differenze sostenute dai dati.")).toBeVisible();
     expect(screen.getByText(/ognuno osservato per 1g dall'inizio.*4 oggetti recenti esclusi/)).toBeVisible();
     await userEvent.click(within(table).getByRole("button", { name: "Esempi: Attività «Collauda»" }));
