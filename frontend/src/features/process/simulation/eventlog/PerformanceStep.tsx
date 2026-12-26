@@ -99,10 +99,11 @@ function ObjectsChoice({ result, chosen, onChange }: { result: Performance; chos
   );
 }
 
-/** Un tempo con la sua base; senza misura lo dice, e non vale zero. */
-function Time({ spread, basis }: { spread: Spread | null; basis: Basis }): React.JSX.Element {
+/** Un tempo con la sua base; senza misura lo dice, e non vale zero. `known` è falso quando nessun oggetto è concluso. */
+function Time({ spread, basis, known = true }: { spread: Spread | null; basis: Basis; known?: boolean }): React.JSX.Element {
   const { t } = useTranslation("process");
   const lang = useLang();
+  if (!known) return <>–</>;
   if (!spread) return <span className="sim-gap-missing">{t(`${KEY}.basis.none`)}</span>;
   return (
     <>
@@ -137,12 +138,12 @@ function TimesTable({ result }: { result: Performance }): React.JSX.Element {
               <tr key={one.name}>
                 <th scope="row">{one.name}{one.is_case && many && <small>{t("simulation.eventLog.objects.case")}</small>}</th>
                 <td>{formatCount(one.concluded, lang)}<small>{t(`${KEY}.of`, { total: formatCount(one.objects, lang) })}</small></td>
-                <td><Time spread={one.duration} basis={one.duration_basis} /></td>
-                <td><Time spread={one.waiting} basis={one.waiting_basis} /></td>
-                <td><Time spread={one.processing} basis="measured" /></td>
+                <td><Time spread={one.duration} basis={one.duration_basis} known={one.concluded > 0} /></td>
+                <td><Time spread={one.waiting} basis={one.waiting_basis} known={one.concluded > 0} /></td>
+                <td><Time spread={one.processing} basis="measured" known={one.concluded > 0} /></td>
                 {many && (
                   <td>
-                    <Time spread={one.for_others} basis="derived" />
+                    <Time spread={one.for_others} basis="derived" known={one.concluded > 0} />
                     {one.for_others && <small>{t(`${KEY}.waited`, { share: formatPercent(one.waited_for_others / Math.max(1, one.concluded)) })}</small>}
                   </td>
                 )}
@@ -153,7 +154,7 @@ function TimesTable({ result }: { result: Performance }): React.JSX.Element {
       </div>
       <p className="sim-eventlog-hint">
         {t(`${KEY}.method`)}{" "}
-        {types.some((one) => !one.waiting) && `${t(`${KEY}.noStart`)} `}
+        {types.some((one) => one.concluded > 0 && !one.waiting) && `${t(`${KEY}.noStart`)} `}
         {cut > 0 && t(`${KEY}.cut`, { count: cut, value: formatCount(cut, lang) })}
       </p>
       <p className="sim-eventlog-hint">

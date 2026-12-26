@@ -87,13 +87,25 @@ describe("PerformanceStep", () => {
     expect(order).toHaveTextContent(/4su 5/);
     expect(order).toHaveTextContent(/10.*Misurato.*3.*Dedotto.*2.*Misurato.*Dedotto50% degli oggetti/);
     expect(within(article!).getAllByText("Non misurabile")).toHaveLength(3);
-    expect(screen.getByText(/1 oggetto escluso perché iniziato prima del periodo del log\./)).toBeVisible();
+    expect(screen.getByText(/1 oggetto iniziato prima del periodo del log: durata rilevata solo in parte\./)).toBeVisible();
     expect(screen.getByText(/gli eventi condivisi vi compaiono più volte \(6 ripetizioni\)/)).toBeVisible();
     expect(screen.getByText(/attivi per tutto il periodo: «Cliente»\./)).toBeVisible();
     // «Ordina» non fa attendere nessuno: non si elenca.
     const shared = screen.getByRole("group", { name: "Attese tra oggetti" });
     expect(within(shared).getByRole("row", { name: /^Spedisci/ })).toHaveTextContent(/Articolo75% degli eventi, ritardo mediano 4/);
     expect(within(shared).queryByRole("row", { name: /^Ordina/ })).toBeNull();
+  });
+
+  it("does not blame the start times when no object is concluded", async () => {
+    http.mockImplementation((path: string) => {
+      const found = performance(["Ordine"]);
+      const open = { ...found.types[0]!, concluded: 0, duration: null, waiting: null, processing: null, for_others: null };
+      return Promise.resolve(path.includes("/performance") ? { ...found, types: [open] } : compliance());
+    });
+    renderStep();
+    const table = await screen.findByRole("group", { name: "Tempi per oggetto" });
+    expect(within(table).queryByText("Non misurabile")).toBeNull();
+    expect(screen.queryByText(/attesa e lavorazione non sono separabili/)).toBeNull();
   });
 
   it("analyses the chosen objects, never none", async () => {
