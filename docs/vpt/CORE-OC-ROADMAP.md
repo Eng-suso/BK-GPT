@@ -27,7 +27,7 @@ Continua [`CORE-ROADMAP.md`](./CORE-ROADMAP.md). Com'è fatto: [`CORE-OC-ARCHITE
 | **OC-M5** Disegno a oggetti | un disegno per tipo, interazioni e sincronizzazioni; nessun BPMN unico forzato; nessuna regressione | tutti | fatta 2026-12-25 |
 | **OC-M6** Conformità a oggetti | regole di cardinalità, tempo, sincronizzazione, stati incompatibili e separazione dei compiti, fino all'evento e alla fonte; le 16 di BPI 2019 intatte | BPI 2019, P2P | fatta 2026-12-25 |
 | **OC-M7** Tempi a oggetti, cambiamenti nel tempo | tempi per tipo, sincronizzazione e attesa fra oggetti, ogni evento contato una volta; verificati con SQL o un altro programma. Più i criteri 7.a–7.c | Order Management, Camunda | fatto 2026-12-26: tempi (1–10), poi cambiamenti, periodi ed esecutori (11–16, 7.a–7.c) |
-| **OC-M8** Anomalie e cause possibili | associazione separata da causa; tasso di falsi allarmi misurato | dati con anomalie note | da fare |
+| **OC-M8** Anomalie e cause possibili | associazione separata da causa; tasso di falsi allarmi misurato; dieci criteri sotto | dati con anomalie note | fatto 2026-12-26 |
 | **OC-M9** Simulazione a oggetti | confronto fra Prosimos e SimOC; il motore cambia solo con prove | Order Management | da fare |
 | **OC-M10** Previsioni (riprende CORE-M9) | dati senza fughe, addestramento, validazione e prova separati; MAE, RMSE, F1, PR-AUC, calibrazione, tempo. Più i criteri 10.a–10.c | BPI 2027 parte senza fughe | da fare |
 | **OC-M11** Impatto economico (riprende CORE-M10 e M11) | totali che quadrano, nessun doppio conteggio | BPI 2019, P2P | da fare; parte dalla PR #305 |
