@@ -78,7 +78,7 @@ def branching_questions(plan: ProcessUnderstanding) -> list[ProcessUnknown]:
             affects="Ordine dei passaggi",
             grounded_in=(
                 f"Le fonti fanno seguire a questo punto {_listed([f'«{labels[way]}»' for way in one.ways])},"
-                " ma non dicono se se ne fa una sola o si fanno tutte."
+                " ma non dicono se è una scelta o si fanno tutte."
             ),
             options=[ProcessUnknownOption(label=label, implication=why) for label, why in _answers(labels, one)],
         )

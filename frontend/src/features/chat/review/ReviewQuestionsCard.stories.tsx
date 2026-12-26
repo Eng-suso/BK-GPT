@@ -84,3 +84,25 @@ export const WithoutAlternatives: Story = {
     ],
   },
 };
+
+/** Due strade dopo lo stesso passaggio, e nessuna fonte dice come si dividono. */
+export const HowTheWorkDivides: Story = {
+  args: {
+    questions: [
+      {
+        question_id: "emettere-l-ordine-che-cosa-succede-dopo",
+        question: "«Emettere l'ordine»: che cosa succede dopo?",
+        severity: "non_blocking",
+        affects: "Ordine dei passaggi",
+        grounded_in:
+          "Le fonti fanno seguire a questo punto «Avvisare il reparto» e «Attendere la conferma del fornitore», ma non dicono se è una scelta o si fanno tutte.",
+        options: [
+          { label: "Se ne fa una sola", implication: "Nel diagramma diventa una scelta: ogni caso segue una strada." },
+          { label: "Si fanno tutte, nello stesso periodo", implication: "Nel diagramma le attività partono insieme e il processo le aspetta tutte." },
+          { label: "Una o più, secondo il caso", implication: "Nel diagramma ogni strada si segue solo quando serve." },
+        ],
+        answer: null,
+      },
+    ],
+  },
+};
