@@ -1,10 +1,11 @@
 """Dove si perde il processo fra il testo e il disegno: nella lettura, nell'unione dei passi o nell'ordine.
 
-Due conti sui piani congelati, per split e mai per singolo caso (B si misura, non si legge):
+Tre conti sui piani congelati, per split e mai per singolo caso (B si misura, non si legge):
 
 - `lost_activities`: che fine ha fatto un'attivita' del riferimento che il piano non ha;
 - `order_kept`: fra le attivita' riconosciute, l'ordine vero si ritrova, e quello che non c'e' resta aperto?
-  Si conta per le prove di KD-M4 e per il solo ordine del racconto, che e' il termine di paragone.
+  Si conta per le prove di KD-M4 e per il solo ordine del racconto, che e' il termine di paragone;
+- `evidence_kept`: la struttura trovata da un miner rispetta cio' che le fonti hanno detto? Non serve il riferimento.
 """
 
 from __future__ import annotations
@@ -14,8 +15,11 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Set as AbstractSet
 from itertools import combinations
 
+from backend.agents.plan_coherence import reachable
 from backend.agents.plan_provenance import verify_plan_provenance
 from backend.behaviour.described import described
+from backend.behaviour.evidence import Behaviour
+from backend.eventlog.discovery import Block
 from backend.process_understanding import ProcessUnderstanding
 from tests.evals.bef4llm import Model
 from tests.evals.graph_metrics import EVIDENCE_MATCH_THRESHOLD, label_score
@@ -60,21 +64,23 @@ def told_after(plan: ProcessUnderstanding) -> dict[str, set[str]]:
 
 
 def proven_after(plan: ProcessUnderstanding, sources: list[dict]) -> dict[str, set[str]]:
-    """Cio' che le prove di KD-M4 mettono dopo ogni passo, anche attraverso eventi e decisioni."""
-    following: defaultdict[str, set[str]] = defaultdict(set)
+    """Cio' che le prove di KD-M4 mettono dopo ogni passo, anche attraverso eventi e decisioni.
+
+    Dentro un giro si passa nei due versi: li' decide il cammino senza i ritorni.
+    """
+    onward: defaultdict[str, set[str]] = defaultdict(set)
+    ahead: defaultdict[str, set[str]] = defaultdict(set)
     for relation in described(plan, sources, verify_plan_provenance(plan, sources)).relations:
         if relation.kind in ("precedes", "next") and relation.standing != "contradicted":
-            following[relation.source].add(relation.target)
-
-    def after(start: str) -> set[str]:
-        seen: set[str] = set()
-        stack = [start]
-        while stack:
-            stack.extend(new := following[stack.pop()] - seen)
-            seen |= new
-        return seen
-
-    return {step.id: after(step.id) for step in plan.steps}
+            onward[relation.source].add(relation.target)
+            if not relation.returns:
+                ahead[relation.source].add(relation.target)
+    steps = [step.id for step in plan.steps]
+    reached = {step: reachable(onward, step) - {step} for step in steps}
+    first = {step: reachable(ahead, step) - {step} for step in steps}
+    return {
+        step: {other for other in steps if other in reached[step] and (step not in reached[other] or other in first[step])} for step in steps
+    }
 
 
 def order_kept(said: Mapping[str, AbstractSet[str]], reference: Model, found: Mapping[str, str]) -> Counter[str]:
@@ -93,3 +99,36 @@ def order_kept(said: Mapping[str, AbstractSet[str]], reference: Model, found: Ma
         else:
             count["invented" if there != here else "left_open"] += 1
     return count
+
+
+#: Dove devono stare, l'una rispetto all'altra, due attivita' legate da una relazione. Un pezzo indivisibile non si giudica.
+_PLACES = {"precedes": "before", "next": "before", "response": "before", "exclusive": "choice", "parallel": "parallel"}
+
+
+def evidence_kept(block: Block, behaviour: Behaviour) -> Counter[str]:
+    """Le relazioni fra attivita' che la struttura rispetta (`kept`), nega (`broken`), non sa dire (`unread`) o perde (`lost`)."""
+    drawn = block.steps()
+    steps = {one.ref for one in behaviour.activities if one.part_of is None}
+    counted: Counter[str] = Counter()
+    for one in behaviour.relations:
+        if {one.source, one.target} <= steps and one.source != one.target and one.standing != "contradicted":
+            if not {one.source, one.target} <= drawn:
+                counted["lost"] += 1
+                continue
+            place, repeats = _place(block, one.source, one.target)
+            kept = repeats if one.returns else place == _PLACES.get(one.kind)
+            judged = place != "flow" and (one.returns or one.kind in _PLACES)
+            counted["unread" if not judged else "kept" if kept else "broken"] += 1
+    return counted
+
+
+def _place(block: Block, one: str, other: str, *, repeats: bool = False) -> tuple[str, bool]:
+    """Come stanno due attivita' nel blocco piu' piccolo che le tiene insieme, e se un giro le contiene tutte e due."""
+    repeats = repeats or block.kind == "loop"
+    where = {ref: at for at, child in enumerate(block.children) for ref in (one, other) if ref in child.steps()}
+    if where[one] == where[other]:
+        return _place(block.children[where[one]], one, other, repeats=repeats)
+    if block.kind == "sequence":
+        return "before" if where[one] < where[other] else "after", repeats
+    # In un giro il rifacimento viene dopo il corpo, e il corpo dopo il rifacimento.
+    return "before" if block.kind == "loop" else block.kind, repeats

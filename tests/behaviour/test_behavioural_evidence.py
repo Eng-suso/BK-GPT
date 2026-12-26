@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from backend.agents.plan_consolidation import rewrite_references
 from backend.agents.plan_element_removal import remove_plan_element
 from backend.agents.plan_provenance import verify_plan_provenance
-from backend.agents.process_plan import merge_process_understanding
+from backend.agents.process_plan import merge_actions, merge_process_understanding
 from backend.behaviour.described import described
 from backend.behaviour.evidence import Loop, Relation, weighed
 from backend.behaviour.objects import cardinality, described_links, observed_links
@@ -108,6 +108,17 @@ def test_the_outcomes_of_a_choice_exclude_each_other_unless_one_leads_to_the_oth
     assert "exclusive" not in {one.kind for one in _read(skipping).relations}
 
 
+def test_the_outcomes_exclude_each_other_also_after_an_event():
+    """«Se non paga, dopo tre giorni si annulla»: l'esito porta a un'attesa, la scelta riguarda cio' che viene dopo."""
+    plan = _plan(flow_edges=[{"id": "f", "source_id": "attesa", "target_id": "rifiutare", "label": ""}])
+    [choice] = plan.decisions
+    waits = choice.outcome_details[1].model_copy(update={"target_ref": "attesa"})
+    choice = choice.model_copy(update={"outcome_details": [choice.outcome_details[0], waits]})
+    waiting = plan.events[0].model_copy(update={"id": "attesa", "label": "Tre giorni", "type": "intermediate"})
+    found = _read(plan.model_copy(update={"events": [*plan.events, waiting], "decisions": [choice]}))
+    assert _one(found, "ordinare", "rifiutare").kind == "exclusive"
+
+
 def test_what_nobody_said_stays_unknown():
     found = _read(_plan())
     assert {one.presence for one in found.activities} == {None}
@@ -153,6 +164,66 @@ def test_paths_loops_and_objects_are_read_as_told():
     assert {(one.activity, one.object, one.role) for one in found.touches} == {
         ("ricevere", "Richiesta", "output"), ("controllare", "Richiesta", "input"),
     }
+
+
+def test_an_arrow_back_to_a_step_already_done_opens_a_round_and_is_not_an_order():
+    plan = _plan()
+    back = plan.flow_edges[0].model_copy(update={"id": "f3", "source_id": "ordinare", "target_id": "controllare", "condition": "manca un preventivo"})
+    decided = plan.flow_edges[0].model_copy(update={"id": "f4", "source_id": "preparare", "target_id": "basta"})
+    found = _read(plan.model_copy(update={"flow_edges": [*plan.flow_edges, decided, back]}))
+    assert {(one.source, one.target) for one in found.relations if one.returns} == {("ordinare", "controllare")}
+    assert not found.contradicted
+
+
+def test_an_outcome_that_goes_back_opens_a_round():
+    plan = _plan()
+    decided = plan.flow_edges[0].model_copy(update={"id": "f4", "source_id": "preparare", "target_id": "basta"})
+    [choice] = plan.decisions
+    again = choice.outcome_details[1].model_copy(update={"target_ref": "controllare"})
+    choice = choice.model_copy(update={"outcome_details": [choice.outcome_details[0], again]})
+    found = _read(plan.model_copy(update={"flow_edges": [*plan.flow_edges, decided], "decisions": [choice]}))
+    assert _one(found, "basta", "controllare").returns
+    assert not _one(found, "basta", "ordinare").returns
+
+
+def test_two_opposite_accounts_are_a_contradiction_and_not_a_round():
+    plan = _plan()
+    opposite = plan.flow_edges[0].model_copy(update={"id": "f3", "source_id": "controllare", "target_id": "ricevere"})
+    found = _read(plan.model_copy(update={"flow_edges": [*plan.flow_edges, opposite]}))
+    assert not any(one.returns for one in found.relations)
+    assert {(one.source, one.target) for one in found.contradicted} == {("ricevere", "controllare"), ("controllare", "ricevere")}
+
+
+COUNTED = [
+    {"label": "Fare il giro", "source_evidence": ["fa il giro del magazzino"]},
+    {"label": "Annotare cosa serve", "source_evidence": ["annota cosa serve"]},
+]
+
+
+def _with_actions(actions: list[dict]) -> ProcessUnderstanding:
+    return _plan(steps=[{"id": "giro", "label": "Rilevare le scorte", "actions": actions}], decisions=[], flow_edges=[], main_success_path=[])
+
+
+def test_the_single_actions_of_a_step_are_evidence_with_their_own_words():
+    found = _read(_with_actions(COUNTED), "Marco fa il giro del magazzino e annota cosa serve.")
+    assert [(one.label, one.part_of, one.standing) for one in found.activities] == [
+        ("Rilevare le scorte", None, "declared"),
+        ("Fare il giro", "giro", "declared"),
+        ("Annotare cosa serve", "giro", "declared"),
+    ]
+    order = _one(found, "giro/1", "giro/2")
+    assert (order.kind, order.standing) == ("precedes", "inferred")
+
+
+def test_an_action_nobody_told_is_not_declared():
+    invented = _read(_with_actions([*COUNTED, {"label": "Firmare il foglio", "source_evidence": ["firma il foglio"]}]), "Marco fa il giro del magazzino e annota cosa serve.")
+    assert invented.activities[-1].standing == "inferred"
+
+
+def test_an_action_told_again_stays_one_with_all_its_words():
+    again = [{"label": "annotare cosa serve", "source_evidence": ["segna i pezzi mancanti"]}]
+    merged, _ = merge_process_understanding(_with_actions(COUNTED), _with_actions(again))
+    assert [(one.label, len(one.source_evidence)) for one in merged.steps[0].actions] == [("Fare il giro", 1), ("annotare cosa serve", 2)]
 
 
 def test_undoing_a_step_comes_after_that_step():
@@ -343,3 +414,18 @@ def test_only_what_was_said_is_saved():
     told = _plan(relations=[RELATION])
     told.steps[0].presence, told.steps[0].frequency = "optional", ProcessFrequency(basis="declared", wording="di solito")
     assert ProcessUnderstanding.model_validate(told.model_dump(mode="json")) == told
+
+
+@pytest.mark.parametrize(("before", "again", "together"), [
+    ("ac", "abc", "abc"), ("bc", "abc", "abc"), ("ab", "xy", "abxy"), ("abca", "ad", "adbca"),
+])
+def test_an_action_told_later_takes_its_place_among_the_others(before, again, together):
+    merged = merge_actions([{"label": one} for one in before], [{"label": one} for one in again])
+    assert [one["label"] for one in merged] == list(together)
+
+
+def test_a_source_quoted_only_by_an_action_is_used():
+    plan = _plan(steps=[{"id": "giro", "label": "Rilevare le scorte", "source_evidence": ["fa il giro del magazzino"], "actions": COUNTED}],
+                 decisions=[], flow_edges=[], main_success_path=[])
+    sources = [{"id": "s1", "name": "Voce", "content": "Fa il giro del magazzino."}, {"id": "s2", "name": "Procedura", "content": "Poi annota cosa serve."}]
+    assert verify_plan_provenance(plan, sources).unused_sources == []
