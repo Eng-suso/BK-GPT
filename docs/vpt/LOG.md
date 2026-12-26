@@ -18,6 +18,20 @@ Modello:
 
 ---
 
+## 2026-12-26 — Onboarding del pilota: ONB-1…8 — fatto
+
+- Branch / PR: `claude/upbeat-brown-drsckp`, #321. Meta: chiudere ciò che la prova di onboarding aveva trovato mancante → otto punti su otto.
+- Misure col modello vero, file inventati: 3.810 celle lette tutte (prima 1.476) in 143 secondi, 1.270 righe su 1.270. Prima versione delle istruzioni:
+  tutta la frase sotto «Ordine»; dopo tre correzioni, colonne giuste 5 volte su 5 e nessuna frase accorciata.
+- Prove: unitarie, API su PostgreSQL, contratto fra frontend e backend, isolamento fra due account su ogni rotta, input ostile, end-to-end con dati finti
+  (desktop e mobile, con axe) e contro backend e database veri. Schermate aperte e lette in `ux/ONB/`.
+- Revisione prima dell'unione, undici difetti corretti. I più seri: una scelta scartava anche un'altra affermazione della stessa cella; una data con giorno
+  e mese invertiti passava per buona; un riordino lungo fermava la lettura dei file di tutti; oltre 65.535 celle il download falliva.
+- Corretto lungo la strada: due prime richieste insieme di un account nuovo potevano dare errore 500; i CSV con il punto e virgola si leggevano senza colonne.
+- Skill: `react-ui-patterns`, `ui-ux-designer`, `ui-visual-validator`, `web-design-guidelines`, `accessibility-compliance-accessibility-audit`,
+  `code-review`, `simplify`, `security-review` (nessun difetto di sicurezza).
+- Prossimo passo: provare con i file veri del pilota, resi anonimi, compresi Word e PDF.
+
 ## 2026-12-25 — OC-M6 conformità a oggetti — fatto
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Le regole valgono per ogni tipo di oggetto e fra oggetti collegati: precedenza, termine, persone diverse,
