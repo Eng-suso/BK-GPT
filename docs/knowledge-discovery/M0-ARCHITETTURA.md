@@ -66,7 +66,7 @@ nessun componente controlla che la struttura rispetti insieme tutti i vincoli ra
 | `discovery.Block`, `tidy` | nessuno | **sì**: è la forma della struttura |
 | `drawing.plan_of` | solo `Block`; stampa quote di casi | **sì**, senza le quote |
 | `discovery.Follows` | relazioni; i conteggi sono pesi | **sì**, riempito da vincoli invece che da tracce |
-| `alternatives`, `in_order` | solo il grafo | **sì**: non leggono i conteggi |
+| `alternatives`, `in_order` | solo il grafo | **sì**, provato il 2026-12-26; ma `alternatives` non distingue scelta e parallelo: lo dicono le prove ([ROADMAP](./ROADMAP.md)) |
 | `_together`, `_repeating` | solo il grafo, ma vogliono visti entrambi gli ordini | **in parte**: chi racconta non elenca gli ordini |
 | `alignment.Corrections`, `paths.Paths` | un `Block` e una sequenza | **sì**: dicono se un racconto sta nel disegno |
 | `split_choice`, `split_order`, `split_together` | tracce | **solo** per i racconti che sono tracce |

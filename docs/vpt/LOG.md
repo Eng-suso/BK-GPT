@@ -45,6 +45,24 @@ Modello:
 - Skill: react-ui-patterns, ui-ux-designer, frontend-dev-guidelines, accessibility-compliance-accessibility-audit, ui-visual-validator, code-review.
 - Prossimo: OC-M8, anomalie e cause possibili.
 
+## 2026-12-26 — KD-M4 rinforzata, KD-M5 prima versione — KD-M4 fatta, KD-M5 in corso
+
+- Branch / PR: `claude/pensive-noether-ofn1bn`, PR #325.
+- Meta KD-M4: le azioni restano solo se fanno salire le attività riconosciute in modo provato, senza peggiorare il disegno. Misura: attività 0,66 → 0,73 su A
+  (17 processi) e 0,55 → 0,65 su B (10), provate; disegno normale senza peggioramenti provati (`M4-EVIDENZE.md`). **Accettata.**
+- Limiti: 27 coppie su 42, perché i crediti OpenAI sono finiti; etichette tradotte da un altro modello, alla cieca.
+- Iterazioni KD-M4: 1) giri letti come giri: 443 ordini veri invece di 432 su A, 270 invece di 266 su B; 2) ordine dedotto dai percorsi: 5 giusti e 17 inventati,
+  scartato; 3) racconti al miner dei log come casi: alla pari su A, peggio su B, scartato; 4) singole azioni: tenute.
+- KD-M5: `backend/eventlog/told.py` estende il miner dei log ai racconti. 0 relazioni negate su 159, il miner dei log ne nega 14. Gateway migliori di oggi in modo
+  provato su A e B, disegni solidi 38 su 42 contro 26. Attività e ordine fermi. Non è nel prodotto (`M5-MINER.md`).
+- Difetti corretti: un'uscita lontana disegnata come un giro fra le fasi; esiti di una scelta che non si escludevano se passavano da un evento.
+- Decisioni (Sohayb): tenere le azioni se migliorano il prodotto; un solo miner, esteso; tetto a 35 milioni di token solo per questa corsa.
+- Prove: `tests/behaviour`, `test_discovery_from_told_evidence.py`, `test_process_phases.py`, `test_kdb_diagnosis.py`; integrazione, sicurezza ed end-to-end
+  `test_kdb_frozen.py`. Gate UX: non applicabile, nessuna schermata cambiata.
+- Revisione (`code-review`): 14 rilievi, tutti corretti: 8 sul miner esteso, 2 sulla misura, ordine delle azioni unite, descrizioni perse, fonti dette non usate, divisione
+  in più processi. Skill: code-review.
+- Prossimo passo: KD-M5, le domande sulle diramazioni senza prova e la scelta fra disegni candidati.
+
 ## 2026-12-26 — OC-M7 tempi a oggetti, prima parte (criteri 1–10) — fatto
 
 - Branch: `claude/blissful-ptolemy-pnwde4`. Sezione nuova «Tempi e prestazioni»: durata, attesa, lavorazione e volumi di ogni tipo di oggetto; attese fra

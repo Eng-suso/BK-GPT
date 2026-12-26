@@ -77,6 +77,13 @@ class ProcessFrequency(BaseModel):
         return self
 
 
+class StepAction(BaseModel):
+    """Una delle azioni che un'attivita' riunisce, come la racconta la fonte."""
+
+    label: str
+    source_evidence: list[str] = Field(default_factory=list)
+
+
 class ProcessStep(BaseModel):
     id: str
     label: str
@@ -116,11 +123,19 @@ class ProcessStep(BaseModel):
     inputs: list[str] = Field(default_factory=list)
     outputs: list[str] = Field(default_factory=list)
     source_evidence: list[str] = Field(default_factory=list)
+    # Le azioni che l'attivita' riunisce, nell'ordine raccontato. Il disegno mostra
+    # l'attivita'; qui resta cio' che la fonte ha detto. Vuoto: e' un'azione sola.
+    actions: list[StepAction] = Field(default_factory=list, exclude_if=_unsaid)
     # Se il passaggio c'e' in ogni caso, e quanto spesso. `None` e' "nessuno l'ha
     # detto": non vuol dire facoltativo, ne' mai. Non detto, non si scrive: un piano
     # che non li usa si salva e si disegna identico a prima.
     presence: SkipJsonSchema[Literal["mandatory", "optional"] | None] = Field(default=None, exclude_if=_unsaid)
     frequency: SkipJsonSchema[ProcessFrequency | None] = Field(default=None, exclude_if=_unsaid)
+
+    @property
+    def quotes(self) -> list[str]:
+        """Le parole delle fonti per l'attivita' e per le azioni che riunisce."""
+        return [*self.source_evidence, *(quote for action in self.actions for quote in action.source_evidence)]
 
 
 class ProcessHandoff(BaseModel):
@@ -1476,8 +1491,11 @@ Regole:
   risultato, una decisione o un passaggio di mano. Le azioni che lo stesso ruolo
   fa una dopo l'altra senza passare la mano ne' decidere (fare il giro e annotare
   cosa serve; raccogliere i dati e ricostruire il riferimento) sono una sola
-  attivita': il dettaglio va nella sua descrizione. Due ruoli diversi, o una
+  attivita': la sua descrizione dice che cosa si fa. Due ruoli diversi, o una
   decisione in mezzo, sono attivita' diverse.
+- Quando un'attivita' riunisce due o piu' azioni raccontate dalla fonte, elencale
+  tutte in actions, una voce per azione, nell'ordine in cui si svolgono, ognuna con
+  le parole della fonte in source_evidence. Se l'azione e' una sola lascia actions vuoto.
 - Attendere non e' un'attivita': un'attesa che conta e' un evento intermedio
   (timer o messaggio), il sollecito e' un'attivita' solo se la fonte lo
   descrive come lavoro.

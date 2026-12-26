@@ -90,6 +90,8 @@ async function accessible(page: Page) {
 }
 
 test("a diary becomes a table that is checked, corrected and downloaded", async ({ page }, info) => {
+  // Tutto il percorso in una prova: su Chromium 14 secondi, su Safari in CI oltre i 45 del limite comune.
+  test.setTimeout(120_000);
   const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`), animations: "disabled" });
   const { card, calls } = await open(page, info);
   await card.getByRole("button", { name: "Riordina in tabella" }).click();

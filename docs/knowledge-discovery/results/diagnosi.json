@@ -1,5 +1,5 @@
 {
- "commit": "7365b2f0c367d8c060684d6e32b26b2136919dd3",
+ "commit": "56d635f8fe923b8b285149afae9f86241ab5061a",
  "activities": {
   "A": {
    "reference": 350,
@@ -23,10 +23,9 @@
  "order": {
   "A": {
    "evidence": {
-    "right": 432,
+    "right": 443,
     "invented": 17,
-    "loop": 15,
-    "reversed": 18,
+    "reversed": 22,
     "left_open": 40,
     "silent": 33
    },
@@ -38,9 +37,8 @@
   },
   "B": {
    "evidence": {
-    "right": 266,
+    "right": 270,
     "invented": 15,
-    "loop": 4,
     "left_open": 38,
     "reversed": 2,
     "silent": 8
@@ -49,6 +47,57 @@
     "right": 276,
     "invented": 53,
     "reversed": 4
+   }
+  }
+ },
+ "evidence": {
+  "A": {
+   "casi": {
+    "kept": 80,
+    "unread": 22,
+    "broken": 12
+   },
+   "frequenze": {
+    "kept": 79,
+    "unread": 23,
+    "broken": 12
+   },
+   "percorsi": {
+    "kept": 89,
+    "lost": 1,
+    "broken": 23,
+    "unread": 1
+   },
+   "vincoli": {
+    "kept": 106,
+    "unread": 8
+   },
+   "vincoli+percorsi": {
+    "kept": 103,
+    "unread": 11
+   }
+  },
+  "B": {
+   "casi": {
+    "kept": 28,
+    "unread": 15,
+    "broken": 2
+   },
+   "frequenze": {
+    "kept": 28,
+    "unread": 15,
+    "broken": 2
+   },
+   "percorsi": {
+    "kept": 37,
+    "broken": 8
+   },
+   "vincoli": {
+    "kept": 45
+   },
+   "vincoli+percorsi": {
+    "kept": 39,
+    "unread": 6
    }
   }
  }
