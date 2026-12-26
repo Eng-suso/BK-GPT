@@ -7,7 +7,8 @@ from backend.agents.evidence_brief import (
     is_catch_all_question,
     question_is_grounded,
 )
-from backend.agents.plan_branchings import is_about_a_branching, settle_branching, with_branching_questions
+from backend.agents.branching_judge import BranchingJudge, llm_branching_judge
+from backend.agents.plan_branchings import apply_branching_answer, read_branchings
 from backend.agents.plan_coherence import link_answered_piece, link_question_ids
 from backend.bpmn import (
     BPMNSemanticModel,
@@ -218,7 +219,7 @@ def carry_answered_questions(
     return carried
 
 
-def apply_link_answers(process: ProcessUnderstanding) -> ProcessUnderstanding | None:
+def apply_link_answers(process: ProcessUnderstanding, judge: BranchingJudge | None) -> ProcessUnderstanding | None:
     """Il piano con i pezzi agganciati, e le strade divise, dove e come ha detto il consulente.
 
     Vale anche dopo una ricostruzione dalle fonti: le fonti continuano a non dire
@@ -234,8 +235,8 @@ def apply_link_answers(process: ProcessUnderstanding) -> ProcessUnderstanding | 
     while waiting:
         still: list[ProcessUnknown] = []
         for unknown in waiting:
-            current, answer = linked or process, unknown.answer or ""
-            changed = link_answered_piece(current, unknown.question, answer) or settle_branching(current, unknown.question, answer)
+            current = linked or process
+            changed = link_answered_piece(current, unknown.question, unknown.answer or "") or apply_branching_answer(current, unknown, judge)
             if changed is None:
                 still.append(unknown)
             else:
@@ -287,10 +288,11 @@ def build_bpmn_review_draft(
     # una sua decisione, e scartarle la cancellerebbe (L9).
     decided = carry_answered_questions(process_model, answered_questions or [])
     kept_anyway = decided | link_question_ids(process_model)
+    branching_judge = llm_branching_judge()
     if not judged:
         # Un pezzo, o un altro modo di mostrare il piano, tiene le domande che ha: non se ne aggiungono.
-        process_model.unknowns = with_branching_questions(process_model)
-    kept_anyway |= {item.question_id for item in process_model.unknowns if is_about_a_branching(item)}
+        process_model = read_branchings(process_model, source_text, branching_judge)
+    kept_anyway |= {item.question_id for item in process_model.unknowns if item.about}
     process_model.unknowns, answered_unknowns = partition_answered_unknowns(process_model)
     kept_unknowns, ungrounded_unknowns = partition_grounded_unknowns(
         process_model, source_text
@@ -303,11 +305,11 @@ def build_bpmn_review_draft(
     answered_unknowns = [item for item in answered_unknowns if item not in spared]
     ungrounded_unknowns = [item for item in ungrounded_unknowns if item not in spared]
     process_model.unknowns = [*kept_unknowns, *spared]
-    if (changed := apply_link_answers(process_model)) is not None:
+    if (changed := apply_link_answers(process_model, branching_judge)) is not None:
         process_model = changed
         if not judged:
             # Una risposta sposta frecce: le strade da chiedere sono quelle di adesso.
-            process_model.unknowns = with_branching_questions(process_model)
+            process_model = read_branchings(process_model, source_text, branching_judge)
     bpmn_semantic_model = build_bpmn_semantic_model(
         process_id=bpmn_process_id,
         process_name=process_name,

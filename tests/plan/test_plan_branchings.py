@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
-from backend.agents.plan_branchings import (
-    ONLY_ONE,
-    SOME,
-    TOGETHER,
-    branching_questions,
-    settle_branching,
-    with_branching_questions,
-)
+from backend.agents.branching_judge import AnswerReading, BranchingJudge, BranchingOption, BranchingReading, BranchingsReading, llm_branching_judge
+from backend.agents.plan_branchings import apply_branching_answer, branching_questions, read_branchings
+from backend.agents.plan_branchings import settle_branching as settle
 from backend.agents.plan_provenance import verify_plan_provenance
 from backend.behaviour.described import described
 from backend.bpmn import build_bpmn_semantic_model, semantic_model_to_bpmn_xml, validate_bpmn_semantic_model
-from backend.process_understanding import ProcessUnderstanding
+from backend.llm import LlmTask
+from backend.process_understanding import ProcessUnderstanding, ProcessUnknown
 
 
 def _event_type(name: str) -> str | None:
@@ -40,6 +38,15 @@ def _plan(arrows: str, **changes) -> ProcessUnderstanding:
 
 def _flow(plan: ProcessUnderstanding) -> set[tuple[str, str]]:
     return {(edge.source_id, edge.target_id) for edge in plan.flow_edges}
+
+
+ONLY_ONE, TOGETHER, SOME = "Se ne fa una sola", "Si fanno tutte, nello stesso periodo", "Una o più, secondo il caso"
+
+
+def settle_branching(plan: ProcessUnderstanding, question: str, answer: str) -> ProcessUnderstanding | None:
+    """Il consulente legge la domanda e sceglie quella risposta."""
+    meaning = {ONLY_ONE: "one_only", TOGETHER: "together", SOME: "some"}.get(answer, "always")
+    return settle(plan, question.removeprefix("«").split("»: ")[0], meaning)
 
 
 TWO_WAYS = "i>a a>b a>c b>d c>d d>F"
@@ -108,10 +115,11 @@ def test_a_declared_decision_is_not_asked():
     assert branching_questions(plan) == []
 
 
-def test_free_words_and_other_questions_change_nothing():
+def test_free_words_and_other_questions_change_nothing_without_the_model():
     plan = _plan(TWO_WAYS)
-    assert settle_branching(plan, ASKED, "Dipende dal fornitore") is None
-    assert settle_branching(plan, "Chi approva?", ONLY_ONE) is None
+    [asked] = branching_questions(plan)
+    assert apply_branching_answer(plan, asked.model_copy(update={"answer": "Dipende dal fornitore"}), None) is None
+    assert apply_branching_answer(plan, ProcessUnknown(question="Chi approva?", affects="", answer=ONLY_ONE), None) is None
 
 
 @pytest.mark.parametrize("arrows", ["i>a a>b a>c b>c c>b c>F", "i>a a>b a>c a>d b>c c>b c>F d>F", "i>a a>F a>b b>c b>d c>b d>F"])
@@ -183,10 +191,9 @@ def test_an_end_that_goes_away_is_said_before_the_answer():
 
 
 def test_a_question_the_plan_has_answered_by_itself_goes_away():
-    plan = _plan(TWO_WAYS)
-    plan.unknowns = with_branching_questions(plan)
-    explained = settle_branching(plan, ASKED, ONLY_ONE)
-    assert with_branching_questions(explained) == []
+    asked = read_branchings(_plan(TWO_WAYS), "", None)
+    assert [one.question for one in asked.unknowns] == [ASKED]
+    assert read_branchings(settle_branching(asked, ASKED, ONLY_ONE), "", None).unknowns == []
 
 
 def test_what_the_consultant_chose_is_not_asked_again_for_confirmation():
@@ -194,3 +201,119 @@ def test_what_the_consultant_chose_is_not_asked_again_for_confirmation():
     chosen = [item for item in report.with_decisions({"steps:b": {}}).elements if item.kind == "decision"]
     assert len(chosen) == 2
     assert not any(item.awaiting_confirmation for item in chosen)
+
+
+# --- il modello legge le fonti, chiede e capisce la risposta ----------------------
+
+SOURCE = "La responsabile dice: dopo il passo a avvisiamo il reparto e intanto aspettiamo la conferma."
+WORDS = {"one_only": "O si avvisa o si aspetta", "together": "Si avvisa e intanto si aspetta", "some": "Dipende dall'ordine"}
+
+
+def _judge(reading: dict | None = None, answer: str | None = None) -> tuple[BranchingJudge, list[dict]]:
+    asked: list[dict] = []
+
+    def points(question: dict) -> BranchingsReading:
+        asked.append(question)
+        return BranchingsReading(readings=[BranchingReading(point=point["id"], **(reading or {})) for point in question["punti"]])
+
+    def said(question: dict) -> AnswerReading:
+        asked.append(question)
+        return AnswerReading(dividing=answer)
+
+    return BranchingJudge(points=points, answer=said), asked
+
+
+def _in_words(**changes) -> dict:
+    return {
+        "question": "Dopo il passo a si avvisa e si aspetta insieme?", "grounded_in": "La responsabile nomina tutti e due.",
+        "options": [BranchingOption(dividing=meaning, label=label) for meaning, label in WORDS.items()], **changes,
+    }
+
+
+def test_what_a_source_says_is_drawn_and_not_asked():
+    judge, _ = _judge({"dividing": "together", "quote": "avvisiamo il reparto e intanto aspettiamo la conferma"})
+    read = read_branchings(_plan(TWO_WAYS), SOURCE, judge)
+    assert read.unknowns == []
+    assert read.decisions[0].gateway_type == "parallel"
+    assert read.decisions[0].source_evidence == ["avvisiamo il reparto e intanto aspettiamo la conferma"]
+    # L'ha detto una fonte, non il consulente.
+    report = verify_plan_provenance(read, [{"id": "f", "name": "Intervista", "content": SOURCE}])
+    split = next(item for item in report.elements if item.element_id == "dopo_a")
+    assert (split.status, split.consultant_decision) == ("verified", None)
+
+
+def test_a_quote_nobody_said_proves_nothing():
+    judge, _ = _judge({"dividing": "together", "quote": "si fanno sempre tutte e due insieme"})
+    read = read_branchings(_plan(TWO_WAYS), SOURCE, judge)
+    assert read.decisions == []
+    assert [one.question for one in read.unknowns] == [ASKED]
+
+
+def test_the_model_asks_in_the_words_of_that_work_and_any_option_draws():
+    judge, _ = _judge(_in_words())
+    read = read_branchings(_plan(TWO_WAYS), SOURCE, judge)
+    [asked] = read.unknowns
+    assert asked.question == "Dopo il passo a si avvisa e si aspetta insieme?"
+    assert [option.label for option in asked.options] == list(WORDS.values())
+    settled = apply_branching_answer(read, asked.model_copy(update={"answer": WORDS["together"]}), None)
+    assert settled.decisions[0].gateway_type == "parallel"
+
+
+@pytest.mark.parametrize("changes", [{"question": " "}, {"options": []}, {"options": [BranchingOption(dividing="one_only", label="Una")]}])
+def test_a_question_that_leaves_out_an_answer_is_asked_with_fixed_words(changes):
+    judge, _ = _judge(_in_words(**changes))
+    [asked] = read_branchings(_plan(TWO_WAYS), SOURCE, judge).unknowns
+    assert asked.question == ASKED
+
+
+def test_an_answer_in_free_words_is_understood():
+    plan = _plan(TWO_WAYS)
+    [asked] = branching_questions(plan)
+    judge, _ = _judge(answer="together")
+    settled = apply_branching_answer(plan, asked.model_copy(update={"answer": "Mentre uno avvisa l'altro aspetta"}), judge)
+    assert settled.decisions[0].gateway_type == "parallel"
+    unsure, _ = _judge(answer=None)
+    assert apply_branching_answer(plan, asked.model_copy(update={"answer": "Non lo so"}), unsure) is None
+
+
+def test_a_question_already_written_is_not_read_and_paid_again():
+    judge, asked = _judge(_in_words())
+    read = read_branchings(_plan(TWO_WAYS), SOURCE, judge)
+    again = read_branchings(read, SOURCE, judge)
+    assert len(asked) == 1
+    assert again.unknowns == read.unknowns
+
+
+def test_a_model_that_does_not_answer_leaves_the_fixed_question():
+    def broken(_question: dict) -> BranchingsReading:
+        raise RuntimeError("non risponde")
+
+    judge = BranchingJudge(points=broken, answer=broken)
+    assert [one.question for one in read_branchings(_plan(TWO_WAYS), SOURCE, judge).unknowns] == [ASKED]
+
+
+def test_a_drawing_made_elsewhere_is_not_read():
+    judge, asked = _judge(_in_words())
+    assert read_branchings(_plan(TWO_WAYS, drawn_elsewhere=True), SOURCE, judge).unknowns == []
+    assert asked == []
+
+
+def test_the_model_receives_the_sources_and_the_answers_it_may_give(monkeypatch):
+    calls: list[dict] = []
+
+    def run(**call):
+        calls.append(call)
+        return call["output"]()
+
+    monkeypatch.setattr("backend.settings.settings.openai_api_key", "finta")
+    monkeypatch.setattr("backend.llm.run", run)
+    monkeypatch.setattr("backend.agents.verdicts.VerdictMemory.recall", lambda _self, *, ask, **_rest: ask())
+
+    [asked] = read_branchings(_plan(TWO_WAYS), SOURCE, llm_branching_judge()).unknowns
+
+    assert asked.question == ASKED
+    [call] = calls
+    assert call["task"] is LlmTask.PLAN_BRANCHINGS
+    sent = json.loads(call["messages"][1].content)
+    assert sent["fonti"] == SOURCE
+    assert [one["dividing"] for one in sent["punti"][0]["ammesse"]] == ["one_only", "together", "some"]

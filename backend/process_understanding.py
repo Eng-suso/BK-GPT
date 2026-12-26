@@ -400,6 +400,8 @@ class ProcessUnknownOption(BaseModel):
         default="",
         description="What changes in the process model if this answer is the right one.",
     )
+    # Che cosa significa per il disegno: lo scrive il runtime (`plan_branchings`).
+    meaning: SkipJsonSchema[str] = Field(default="", exclude_if=_unsaid)
 
 
 class ProcessUnknown(BaseModel):
@@ -431,6 +433,8 @@ class ProcessUnknown(BaseModel):
     )
     # La risposta del consulente: la scrive il runtime, il modello non la vede.
     answer: SkipJsonSchema[str | None] = None
+    # Il passaggio di cui si chiedono le strade, e le strade. Per nome: un piano rifatto dalle fonti cambia gli id.
+    about: SkipJsonSchema[list[str]] = Field(default_factory=list, exclude_if=_unsaid)
 
     @property
     def question_id(self) -> str:

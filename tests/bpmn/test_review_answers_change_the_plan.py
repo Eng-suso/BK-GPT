@@ -16,7 +16,6 @@ if not settings.workspace_database_url:
     pytest.skip("serve WORKSPACE_DATABASE_URL", allow_module_level=True)
 
 from backend import workspace_database as wd  # noqa: E402
-from backend.agents.plan_branchings import TOGETHER  # noqa: E402
 from backend.process_understanding import (  # noqa: E402
     ProcessEvent,
     ProcessFlowEdge,
@@ -25,6 +24,7 @@ from backend.process_understanding import (  # noqa: E402
     ProcessUnknown,
     render_process_review,
 )
+from backend.agents.branching_judge import AnswerReading, BranchingJudge, BranchingsReading  # noqa: E402
 from backend.security import reset_current_tenant_id, set_current_tenant_id  # noqa: E402
 from tests.plan.four_sources import PROCESS_NAME, extract, install_extractor  # noqa: E402
 
@@ -189,7 +189,7 @@ def test_two_ways_nobody_explained_are_asked_and_the_answer_divides_them(review,
     asked = next(item for item in rebuilt()["open_questions"] if item["question"] == f"«{ORDER_TO_INVOICE[0]}»: che cosa succede dopo?")
     assert "«Avvisare il reparto»" in asked["grounded_in"]
 
-    answered = wd.answer_bpmn_review_question(review["bpmn_model_id"], question=asked["question"], answer=TOGETHER)
+    answered = wd.answer_bpmn_review_question(review["bpmn_model_id"], question=asked["question"], answer="Si fanno tutte, nello stesso periodo")
 
     # Vale anche quando il piano si rifa' dalle fonti, che continuano a non dirlo.
     for drawn in (answered, rebuilt()):
@@ -197,3 +197,16 @@ def test_two_ways_nobody_explained_are_asked_and_the_answer_divides_them(review,
         before = {nodes[flow["sourceRef"]]["type"] for flow in drawn["bpmn_semantic_model"]["sequenceFlows"] if nodes[flow["targetRef"]]["name"] == "Avvisare il reparto"}
         assert before == {"parallelGateway"}
         assert asked["question"] not in drawn["missing_information"]
+
+
+def test_an_answer_in_free_words_divides_the_ways_when_the_model_understands_it(review, plan, monkeypatch):
+    judge = BranchingJudge(points=lambda _question: BranchingsReading(), answer=lambda _question: AnswerReading(dividing="together"))
+    monkeypatch.setattr("backend.workspace_services.bpmn_review.llm_branching_judge", lambda: judge)
+    monkeypatch.setattr("backend.workspace_database.reviews.llm_branching_judge", lambda: judge)
+    asked = wd.prepare_bpmn_review(
+        bpmn_model_id=review["bpmn_model_id"], process_description=review["source_text"],
+        process_understanding=_two_ways_after_the_order(plan).model_dump(mode="json"),
+    )["open_questions"]
+    question = next(item["question"] for item in asked if item["question"].endswith("che cosa succede dopo?"))
+    answered = wd.answer_bpmn_review_question(review["bpmn_model_id"], question=question, answer="Li avvisiamo mentre aspettiamo la fattura")
+    assert "parallelGateway" in {node["type"] for node in answered["bpmn_semantic_model"]["flowNodes"]}
