@@ -38,5 +38,5 @@ ramo dell'agente PDC si legge e non si tocca.
 | KD-M3 | Con il pool principale non primo nell'elenco, un messaggio fra due pool era scartato come «dello stesso pool» | Corretto insieme al precedente |
 | KD-M3 | Un passo che il piano dichiara compensazione di un altro perde i flussi che lo raccontano (2 piani su 24: il rimborso dopo la disdetta) | Corretto (`backend/bpmn/graph_mode.py`): resta sul percorso se un flusso ci entra e ne esce |
 | KD-M4 | Un piano con un solo passo che nessun flusso raggiunge passa dal compilatore che ricuce, e quello può lasciarne fuori altri che i flussi li hanno (`pmo:34`: 3 passi su 8). Un avviso c'è solo per i collegamenti, non per i passi persi | KD-M7 |
-| KD-M3 | Le azioni consecutive dello stesso ruolo diventano una sola attività e il loro dettaglio finisce in una descrizione libera: 173 delle 260 attività mancanti su PMo | KD-M5, dopo la scelta di Sohayb |
+| KD-M3 | Le azioni consecutive dello stesso ruolo diventano una sola attività e il loro dettaglio finisce in una descrizione libera: fra 123 e 173 delle 260 attività mancanti su PMo | KD-M5, dopo la scelta di Sohayb |
 | KD-M3 | Due frasi ambigue su tre passano senza una domanda al consulente (39 testi) | KD-M6 |

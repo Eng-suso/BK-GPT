@@ -6,9 +6,9 @@ Branch `claude/pensive-noether-ofn1bn`, PR #322 (KD-M3 e rilettura di KD-M4). Ri
 
 - **Leggere prima**: [`ROADMAP.md`](../knowledge-discovery/ROADMAP.md), [numeri da superare](../knowledge-discovery/M3-BASELINE.md),
   [prove di comportamento](../knowledge-discovery/M4-EVIDENZE.md), [protocollo](../knowledge-discovery/M1-PROTOCOLLO.md).
-- **Dove siamo**: ProMoAI 0,75 sulle attività e 0,43 sull'ordine; DeliR oggi 0,61 e 0,27. Due attività mancanti su tre sono unite a un'altra, non dimenticate.
+- **Dove siamo**: ProMoAI 0,75 sulle attività e 0,43 sull'ordine; DeliR oggi 0,61 e 0,27. Delle 260 attività mancanti, 173 sono state lette: almeno 123 sono unite a un'altra.
 - **Da decidere, Sohayb**: il piano tiene anche le singole azioni, con il raggruppamento solo nel disegno? Senza, KD-M5 lavora sul 60% delle attività.
-- **Come si misura una modifica**: `benchmark_kdb baselines --engine KD-M4` ridisegna i piani congelati con questo checkout, `compare` la confronta. Se cambia
+- **Come si misura una modifica**: `benchmark_kdb baselines --engine oggi` ridisegna i piani congelati con questo checkout, `compare` la confronta con B0, ProMoAI e KD-M4. Se cambia
   l'estrazione serve una corsa nuova (`live`, circa 140.000 token per processo).
 - **Fornitori**: credito Sail finito il 25/12, OpenAI risponde. 14 testi ambigui su 53 non eseguiti, dichiarati in `missing`.
 - **Se si riprende una corsa**: accendere prima `scripts/vpt_stack.sh`. Senza database il tetto di spesa non conta i token.

@@ -6,8 +6,8 @@ Regole e definizioni: [protocollo](./M1-PROTOCOLLO.md). Da qui in poi una modifi
 ## In breve
 
 1. **ProMoAI ricostruisce meglio di DeliR**: 0,75 contro 0,56 sulle attività, 0,43 contro 0,26 sull'ordine. La differenza è provata.
-2. **Il miner rende il disegno solido, non più fedele.** Con B2 nessun disegno di PMo e PET si blocca (B0: 71% su PMo). Su ciò che somiglia al vero, B2
-   non supera B1, che non usa nessun miner.
+2. **Il miner rende il disegno solido, non più fedele.** Con B2 sono solidi tutti i 42 disegni di PMo; con B0 lo sono 22 su 42. Su attività, ordine e
+   decisioni B2 non supera B1, che non usa nessun miner.
 3. **Il miner PDC (B3) non aggiunge niente su questi testi.** È fatto per migliaia di casi; qui i racconti sono pochi.
 4. **La perdita sta nella lettura.** Il piano ha 307 passi dove i riferimenti ne hanno 512. Un motore migliore non recupera un'attività che il piano non ha.
 
@@ -26,7 +26,7 @@ Micro F1; fra parentesi precision e recall. B0 è il prodotto di partenza, commi
 | Partecipanti | **0,33** | 0,33 | 0,33 | 0,33 | 0 |
 | Corsie | **0,42** | 0,43 | 0,43 | 0,42 | 0 |
 | Comportamento proiettato (media armonica) | 0,23 | 0,30 | 0,30 | 0,30 | **0,40** |
-| Disegni solidi | 0,71 | 0,61 | **1** | **1** | **1** |
+| Disegni solidi / non solidi / senza verdetto / mancanti | 22 / 9 / 4 / 7 | 25 / 16 / 1 / 0 | **42** / 0 / 0 / 0 | **42** / 0 / 0 / 0 | 40 / 0 / 2 / 0 |
 
 **Differenze provate** (a coppie, intervallo al 95% sulle famiglie, [`confronto.json`](./results/confronto.json)): ProMoAI supera B1, B2 e B3 su attività
 (circa +0,16), ordine (+0,22), decisioni, gateway e cicli. DeliR supera ProMoAI sui partecipanti (+0,29). Sul comportamento proiettato il distacco fra ProMoAI e
@@ -73,12 +73,14 @@ Conto sui piani di PMo ([`diagnosi.json`](./results/diagnosi.json)): dove stanno
 | --- | --- | --- |
 | Attività del riferimento | 350 | 162 |
 | Riconosciute | 177 | 75 |
-| **Dentro la frase citata da un altro passo** | **126** | **47** |
+| **Unite: le cita solo un passo già abbinato a un'altra attività** | **91** | **32** |
+| Citate da un passo che il confronto non ha abbinato | 35 | 15 |
 | In una decisione o in un evento | 22 | 6 |
 | Nel testo e non nel piano | 3 | 7 |
 | Il riferimento usa altre parole | 22 | 27 |
 
-Due attività mancanti su tre (173 su 260) DeliR le ha lette e le ha unite a un'altra. Il conto è automatico: basta metà delle parole, quindi è una stima.
+Delle 260 attività mancanti, 173 DeliR le ha lette: un passo ne cita le parole. **123 sono unite di sicuro a un'altra**; per 50 può esserci un passo proprio con
+un nome troppo diverso. Il conto è automatico, basta metà delle parole: è una stima.
 
 ## Costi e tempi
 
@@ -129,9 +131,12 @@ Gli esiti stanno in `tests/fixtures/kdb/`, i BPMN accanto alle tabelle in [`resu
 pretende la stessa tabella. Per ridisegnare B0-B3 serve il prodotto di `c09c3e83` con il valutatore di questo branch.
 
 ```bash
-uv run python -m scripts.benchmark_kdb baselines --engine KD-M4
+uv run python -m scripts.benchmark_kdb baselines --engine oggi   # il prodotto di questo checkout
 uv run python -m scripts.benchmark_kdb compare
 uv run python -m scripts.benchmark_kdb diagnose
 ```
+
+La tabella `KD-M4` è il prodotto di `main` al 26 dicembre, congelata: `compare` confronta tutto con B0, ProMoAI e KD-M4. Chi chiude una milestone congela la
+tabella `oggi` col nome della milestone (`MILESTONES` in `baselines.py`).
 
 Testi e modelli di riferimento: PMo e dataset sulle ambiguità CC BY 4.0, PET MIT (fonti nel [protocollo](./M1-PROTOCOLLO.md)).
