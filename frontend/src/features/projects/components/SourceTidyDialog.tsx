@@ -10,11 +10,10 @@ import { VocabularySelect } from "@/components/form";
 import type { ProjectSource } from "@/contracts/workspace";
 import { useLang } from "@/features/process/simulation/eventlog/useLang";
 import { httpErrorMessage } from "@/lib/http";
-import { saveBlob } from "@/lib/saveBlob";
 import { Button } from "@/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/ui/dialog";
 import {
-  downloadTidy, showValue, tidyFileName, TIDY_PAGE, useChangeTidy, useSourceTidy, useTidyRows, useTidyUnplaced,
+  showValue, TIDY_PAGE, useChangeTidy, useDownloadTidy, useSourceTidy, useTidyRows, useTidyUnplaced,
   type Doubt, type TidyChange, type TidyRow, type TidyView,
 } from "../sourceTidy";
 import { TidyColumnsDialog, TidyRowDialog } from "./SourceTidyForms";
@@ -39,6 +38,7 @@ export default function SourceTidyDialog({ source, onClose }: { source: ProjectS
   const rows = useTidyRows(source.id, view === "unplaced" ? "kept" : view, page, view !== "unplaced");
   const unplaced = useTidyUnplaced(source.id, page, view === "unplaced");
   const change = useChangeTidy(source.id);
+  const download = useDownloadTidy(source, lang);
   const columns = useMemo(() => tidy?.columns ?? [], [tidy?.columns]);
   const show = (next: TidyView) => { setView(next); setPage(1); };
 
@@ -49,14 +49,6 @@ export default function SourceTidyDialog({ source, onClose }: { source: ProjectS
       toast.success(done);
     } catch (cause) {
       setFailure(httpErrorMessage(cause, t(`${KEY}.saveFailed`)));
-    }
-  };
-  const download = async () => {
-    setFailure(null);
-    try {
-      saveBlob(await downloadTidy(source.id, lang), tidyFileName(source.name, lang));
-    } catch (cause) {
-      setFailure(httpErrorMessage(cause, t(`${KEY}.downloadFailed`)));
     }
   };
 
@@ -104,10 +96,11 @@ export default function SourceTidyDialog({ source, onClose }: { source: ProjectS
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             <Button size="sm" variant="ghost" onClick={() => setRenaming(true)}><Columns3 aria-hidden />{t(`${KEY}.columns`)}</Button>
             <Button size="sm" variant="outline" onClick={() => setEditing("new")}><Plus aria-hidden />{t(`${KEY}.addRow`)}</Button>
-            <Button size="sm" onClick={() => void download()}><Download aria-hidden />{t(`${KEY}.download`)}</Button>
+            <Button size="sm" disabled={download.isPending} onClick={() => download.mutate()}><Download aria-hidden />{t(`${KEY}.download`)}</Button>
           </div>
         </div>
         {failure && <p role="alert" className="text-body-sm text-destructive">{failure}</p>}
+        {download.isError && <p role="alert" className="text-body-sm text-destructive">{httpErrorMessage(download.error, t(`${KEY}.downloadFailed`))}</p>}
         {tidy && tidy.left_out > 0 && <InlineNotice tone="warning" title={t(`${KEY}.leftOut`, { count: tidy.left_out })}>{t(`${KEY}.leftOutDetail`)}</InlineNotice>}
         {view === "to_check" && tidy && tidy.to_check > 0 && (
           <ul className="flex max-h-32 flex-wrap gap-2 overflow-y-auto" aria-label={t(`${KEY}.confirmHeading`)}>

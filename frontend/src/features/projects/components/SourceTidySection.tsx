@@ -7,9 +7,8 @@ import { FormDialog, ListField } from "@/components/form";
 import type { ProjectSource } from "@/contracts/workspace";
 import { useLang } from "@/features/process/simulation/eventlog/useLang";
 import { httpErrorMessage } from "@/lib/http";
-import { saveBlob } from "@/lib/saveBlob";
 import { Button } from "@/ui/button";
-import { downloadTidy, isSheet, tidyFileName, TIDY_LIMITS, useChangeTidy, useSourceTidy, type SourceTidy } from "../sourceTidy";
+import { isSheet, TIDY_LIMITS, useChangeTidy, useDownloadTidy, useSourceTidy, type SourceTidy } from "../sourceTidy";
 
 const KEY = "tidy";
 const SourceTidyDialog = lazy(() => import("./SourceTidyDialog"));
@@ -23,22 +22,10 @@ export function SourceTidySection({ source }: { source: ProjectSource }): React.
   const tidy = useSourceTidy(source.id, shown);
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const download = useDownloadTidy(source, lang);
   const state = tidy.data;
   if (!shown || (state && !state.available && state.status === "none")) return null;
 
-  const download = async () => {
-    setBusy(true);
-    setFailure(null);
-    try {
-      saveBlob(await downloadTidy(source.id, lang), tidyFileName(source.name, lang));
-    } catch (cause) {
-      setFailure(httpErrorMessage(cause, t(`${KEY}.downloadFailed`)));
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <section className="flex shrink-0 flex-col gap-2" aria-labelledby={`tidy-${source.id}`}>
       <h3 id={`tidy-${source.id}`} className="text-micro font-medium tracking-wide text-muted-foreground uppercase">{t(`${KEY}.heading`)}</h3>
@@ -63,7 +50,7 @@ export function SourceTidySection({ source }: { source: ProjectSource }): React.
         <div className="flex flex-wrap gap-2">
           {state.columns.length > 0 && <>
             <Button size="sm" onClick={() => setOpen(true)}><Table2 aria-hidden />{t(`${KEY}.open`)}</Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void download()}><Download aria-hidden />{t(`${KEY}.download`)}</Button>
+            <Button size="sm" variant="outline" disabled={download.isPending} onClick={() => download.mutate()}><Download aria-hidden />{t(`${KEY}.download`)}</Button>
           </>}
           {state.available && (
             <Button size="sm" variant={state.columns.length ? "ghost" : "outline"} onClick={() => setAsking(true)}>
@@ -72,7 +59,7 @@ export function SourceTidySection({ source }: { source: ProjectSource }): React.
           )}
         </div>
       )}
-      {failure && <p role="alert" className="text-body-sm text-destructive">{failure}</p>}
+      {download.isError && <p role="alert" className="text-body-sm text-destructive">{httpErrorMessage(download.error, t(`${KEY}.downloadFailed`))}</p>}
       {asking && state && <RequestDialog sourceId={source.id} state={state} onClose={() => setAsking(false)} />}
       {open && <Suspense fallback={null}><SourceTidyDialog source={source} onClose={() => setOpen(false)} /></Suspense>}
     </section>

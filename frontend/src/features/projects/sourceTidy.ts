@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { z } from "zod";
 
 import { http, httpBlob } from "@/lib/http";
+import { saveBlob } from "@/lib/saveBlob";
 import { projectKeys } from "./api";
 
 /** La tabella ordinata di un foglio (ONB-8): lo stato, le righe, le correzioni. */
@@ -117,8 +118,12 @@ export function useChangeTidy(sourceId: string) {
   });
 }
 
-export const downloadTidy = (sourceId: string, language: Lang): Promise<Blob> =>
-  httpBlob(path(sourceId, `/export?language=${language}`));
+/** Il file corretto, salvato con un nome che ricorda l'originale. */
+export function useDownloadTidy(source: { id: string; name: string }, language: Lang) {
+  return useMutation({
+    mutationFn: async () => saveBlob(await httpBlob(path(source.id, `/export?language=${language}`)), tidyFileName(source.name, language)),
+  });
+}
 
 export const tidyFileName = (name: string, language: Lang): string =>
   `${name.replace(/\.[^.]+$/, "")}-${language === "it" ? "riordinato" : "tidied"}.xlsx`;
