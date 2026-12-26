@@ -21,25 +21,39 @@ non moltiplica le righe.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
 
+from openpyxl import Workbook
 from sqlalchemy import select
 
 from backend.local_store import across_tenants, ensure_schema
 from backend.security import set_current_tenant_id
 from backend.workspace_database import (
+    complete_source_acquisition,
+    complete_source_claims,
+    complete_source_reconcile,
+    complete_source_tidy,
     create_client,
+    create_ingested_source,
     create_process,
     create_project,
     get_bpmn_review,
     list_project_processes,
+    list_project_sources,
     list_projects,
+    list_source_claims,
     new_id,
     prepare_bpmn_review,
+    request_source_tidy,
 )
+from backend.workspace_services.evidence.claims import AnchoredClaim, ClaimsResult
+from backend.workspace_services.evidence.reconcile import ClaimRelation, ReconcileResult
+from backend.workspace_services.evidence.tidy import TidyColumn, TidyResult, TidyRow
+from backend.workspace_services.source_ingestion import parse_source_file, store_original
 from backend.workspace_storage import (
     WorkspaceClient,
     WorkspaceProcess,
@@ -58,6 +72,8 @@ PROCESS_NAME = "Ciclo passivo"
 #: Un processo il cui piano, approvato, darebbe un disegno in deadlock: una
 #: scelta esclusiva che finisce in un gateway parallelo. Serve a provare che il
 #: gate L3 al salvataggio arriva al consulente come frase leggibile.
+#: Un progetto con i file gia' letti dal modello: qui il modello non c'e'.
+ONBOARDING_PROJECT_NAME = "Ordini e produzione"
 DEADLOCK_PROCESS_NAME = "Approvazione fatture"
 
 
@@ -132,6 +148,13 @@ def seed() -> dict[str, str]:
     )
     _seed_deadlocking_review(deadlock_process["bpmn_model_id"])
 
+    onboarding = _existing_project(client["id"], ONBOARDING_PROJECT_NAME) or create_project(
+        client_id=client["id"], name=ONBOARDING_PROJECT_NAME, objective="Capire dove si perdono ore.", phase="Discovery", status="In corso",
+    )
+    if not list_project_sources(onboarding["id"]):
+        _seed_diary(onboarding["id"])
+        _seed_divergence(onboarding["id"])
+
     return {
         "tenant_id": TENANT_ID,
         "client_id": client["id"],
@@ -145,6 +168,57 @@ def seed() -> dict[str, str]:
         "deadlock_process_name": DEADLOCK_PROCESS_NAME,
         "deadlock_bpmn_model_id": deadlock_process["bpmn_model_id"],
     }
+
+
+def _read_file(project_id: str, name: str, payload: bytes) -> str:
+    """Un file caricato e letto, senza passare dalla coda."""
+    parsed = parse_source_file(name, payload, None)
+    source, _ = create_ingested_source(
+        project_id=project_id, name=name, roles=["process_evidence"], retention="persistent",
+        scopes=[{"type": "project", "id": project_id}], content_hash=parsed.content_hash, byte_size=len(payload),
+        mime_type=parsed.mime_type, storage_key=store_original(parsed, payload),
+    )
+    complete_source_acquisition(source["id"], parsed)
+    return source["id"]
+
+
+def _seed_diary(project_id: str) -> None:
+    """Un foglio usato come diario, gia' riordinato: due righe, un numero da verificare."""
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "settembre 2026"
+    for row in (["Diario produzione"], ["lun 7", "Rossi: ordine 4501, manca il disegno, perse 2 ore"], ["mer 9", "ordine 4503 tornato indietro"]):
+        sheet.append(row)
+    payload = io.BytesIO()
+    book.save(payload)
+    diary = _read_file(project_id, "diario-officina.xlsx", payload.getvalue())
+    complete_source_claims(diary, ClaimsResult([], "seed", 0, 0), content_hash="seed")
+    complete_source_reconcile(diary, ReconcileResult([], "seed", 0, 0))
+    request_source_tidy(diary, [])
+    where = "'settembre 2026'!{}".format
+    complete_source_tidy(diary, TidyResult(
+        columns=[TidyColumn("c1", "Data", "date"), TidyColumn("c2", "Problema", "text"), TidyColumn("c3", "Ore perse", "number")],
+        rows=[
+            TidyRow({"c1": "2026-09-07", "c2": "manca il disegno", "c3": "3"},
+                    {"c1": [where("A2")], "c2": [where("B2")], "c3": [where("B2")]}, {"c3": "number_missing"}),
+            TidyRow({"c1": "2026-09-09", "c2": "tornato indietro"}, {"c1": [where("A3")], "c2": [where("B3")]}, {}),
+        ],
+        unplaced=[where("A1")], left_out=0, prompt_version="seed",
+    ))
+
+
+def _seed_divergence(project_id: str) -> None:
+    """Due file che dicono cose diverse sullo stesso fatto, gia' confrontati."""
+    said = {"procedura-ordini.md": "Gli ordini si confermano entro 2 giorni.", "intervista-vendite.md": "La conferma arriva dopo una settimana."}
+    ids = [_read_file(project_id, name, text.encode()) for name, text in said.items()]
+    for source_id, text in zip(ids, said.values(), strict=True):
+        complete_source_claims(source_id, ClaimsResult([AnchoredClaim(text, 0, "riga 1", text, True)], "seed", 0, 0), content_hash="seed")
+    ours, theirs = (list_source_claims(source_id)[0]["id"] for source_id in ids)
+    complete_source_reconcile(ids[0], ReconcileResult([ClaimRelation(
+        claim_id=ours, other_claim_id=theirs, kind="divergence", declared_type="incompatible", divergence_type="incompatible", reasons=(),
+        explanation="Due giorni secondo la procedura, una settimana secondo le vendite.",
+    )], "seed", 0, 0))
+    complete_source_reconcile(ids[1], ReconcileResult([], "seed", 0, 0))
 
 
 def _seed_deadlocking_review(bpmn_model_id: str) -> None:

@@ -91,3 +91,25 @@ describe("useChatSessions — scope race", () => {
     await waitFor(() => expect(result.current.currentThreadId).toBeNull());
   });
 });
+
+describe("useChatSessions — what the agent changed", () => {
+  it.each([
+    ["project", scopeA, true],
+    ["consultant", { type: "consultant" } as ChatScope, false],
+  ])("after an answer in the %s chat, project data is refetched: %3$s", async (_name, scope, stale) => {
+    fetchChatSessions.mockResolvedValue([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const { projectKeys } = await import("@/features/projects/api");
+    const processes = projectKeys.clientProcesses("c-1");
+    client.setQueryData(processes, []);
+    const { result } = renderHook(() => useChatSessions(scope, "model"), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await result.current.commitTranscript("t-1", []);
+
+    expect(client.getQueryState(processes)?.isInvalidated).toBe(stale);
+  });
+});

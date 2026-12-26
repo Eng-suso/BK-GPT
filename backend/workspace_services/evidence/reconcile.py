@@ -1,7 +1,8 @@
 """Il confronto fra le affermazioni di file diversi (P1.13, Reconciliation Layer).
 
 Un file appena estratto si confronta con le affermazioni degli altri file
-confermati dello stesso processo. Il modello vede le affermazioni nuove (`[N2]`)
+confermati dello stesso progetto, anche di altri processi (ONB-6): due uffici che
+raccontano lo stesso passaggio in modo diverso stanno quasi sempre in processi diversi. Il modello vede le affermazioni nuove (`[N2]`)
 e quelle che c'erano gia' (`[E5]`, con il file da cui vengono) e dice quali
 coppie parlano dello stesso fatto: o lo dicono uguale (corroborazione), o
 divergono.
@@ -35,15 +36,21 @@ from pydantic import BaseModel, Field
 from backend.llm import LlmTask
 from backend.llm import run as llm_run
 from backend.memory.provenance import classify_divergence
+from backend.workspace_services.evidence.together import read_together
 
-# Le affermazioni gia' presenti possono essere tante (un processo con dieci
-# file): oltre il tetto si confronta con le prime e si dice quante ne restano.
+# Le affermazioni possono essere tante (un progetto con dieci file, un diario lungo
+# un anno): si confrontano a gruppi, ogni gruppo di nuove con ogni gruppo di presenti.
 MAX_INPUT_CHARS = 60_000
+MAX_NEW_CHARS = 25_000
+# Quante chiamate al massimo: devono stare nel lease della coda
+# (`RECONCILE_LEASE_SECONDS`), quattro alla volta. Oltre si dice quante affermazioni restano fuori.
+MAX_CALLS = 16
 MAX_RELATIONS = 120
 
 SYSTEM = """Sei l'analista dei processi di DeliR. Ti do le affermazioni estratte
 da un documento nuovo [N#] e quelle gia' estratte da altri documenti dello
-stesso processo [E#], ognuna con il documento da cui viene.
+stesso progetto [E#], ognuna con il documento da cui viene e, se c'e', il processo
+di cui parla quel documento.
 
 Trova le coppie (una nuova, una gia' presente) che parlano dello STESSO fatto
 del processo: la stessa attivita', regola, soglia, ruolo, sistema o tempo.
@@ -65,6 +72,11 @@ Per ogni coppia:
 - `unknown_side`: "new" o "existing" se quell'affermazione dichiara di non
   sapere, altrimenti "none".
 - `explanation`: una frase in italiano che dice in cosa sono uguali o diverse.
+
+Due processi diversi hanno spesso regole diverse, e non e' un errore: accoppia
+affermazioni di processi diversi solo se parlano dello stesso punto, per esempio il
+passaggio del lavoro da un ufficio all'altro o una regola che vale per entrambi. Se
+invece ognuna dice come fa il suo processo, non accoppiarle.
 
 Non accoppiare affermazioni che parlano di fatti diversi solo perche' usano
 parole simili. Se nessuna coppia parla dello stesso fatto, lista vuota.
@@ -130,33 +142,62 @@ def reconcile_prompt_version() -> str:
     return prompt_version("source_reconcile", SYSTEM, schema)
 
 
-def render_claims(
-    new: list[dict[str, Any]], existing: list[dict[str, Any]]
-) -> tuple[str, dict[int, dict[str, Any]], dict[int, dict[str, Any]], int]:
-    """Le affermazioni come le legge il modello.
+def _from(claim: dict[str, Any]) -> str:
+    process = claim.get("process_name")
+    return f"({claim['source_name']}{f', processo «{process}»' if process else ''})"
 
-    Le nuove entrano tutte (sono al piu' quelle di un file); le presenti fino
-    al tetto, nell'ordine in cui arrivano.
+
+def _groups(lines: list[tuple[str, dict[str, Any]]], budget: int) -> list[list[tuple[str, dict[str, Any]]]]:
+    """Gruppi consecutivi che stanno ognuno nel tetto; una riga da sola ci sta sempre."""
+    groups: list[list[tuple[str, dict[str, Any]]]] = []
+    used = budget
+    for line, claim in lines:
+        if used + len(line) + 1 > budget:
+            groups.append([])
+            used = 0
+        groups[-1].append((line, claim))
+        used += len(line) + 1
+    return groups
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """Un gruppo di affermazioni nuove davanti a un gruppo di presenti."""
+
+    text: str
+    new: dict[int, dict[str, Any]]
+    existing: dict[int, dict[str, Any]]
+
+
+def split_claims(new: list[dict[str, Any]], existing: list[dict[str, Any]]) -> tuple[list[Comparison], int]:
+    """I confronti da fare, dalle presenti piu' vicine alle piu' lontane.
+
+    Un gruppo di presenti o si confronta con tutte le nuove o resta fuori: mezza
+    risposta sembrerebbe una risposta intera.
 
     Returns:
-        Il testo, le nuove e le presenti mostrate per numero, quante presenti
-        sono rimaste fuori.
+        I confronti, al piu' `MAX_CALLS`, e quante presenti sono rimaste fuori.
     """
-    shown_new = {position: claim for position, claim in enumerate(new, start=1)}
-    lines = ["Documento nuovo:"]
-    lines += [f"[N{n}] {claim['statement']}" for n, claim in shown_new.items()]
-    lines.append("")
-    lines.append("Gia' presenti:")
-    used = sum(len(line) + 1 for line in lines)
-    shown_existing: dict[int, dict[str, Any]] = {}
-    for position, claim in enumerate(existing, start=1):
-        line = f"[E{position}] ({claim['source_name']}) {claim['statement']}"
-        if used + len(line) > MAX_INPUT_CHARS:
-            return "\n".join(lines), shown_new, shown_existing, len(existing) - position + 1
-        used += len(line) + 1
-        lines.append(line)
-        shown_existing[position] = claim
-    return "\n".join(lines), shown_new, shown_existing, 0
+    mine = [(f"[N{n}] {claim['statement']}", {"number": n, "claim": claim}) for n, claim in enumerate(new, start=1)]
+    theirs = [
+        (f"[E{n}] {_from(claim)} {claim['statement']}", {"number": n, "claim": claim})
+        for n, claim in enumerate(existing, start=1)
+    ]
+    new_groups = _groups(mine, MAX_NEW_CHARS)
+    existing_groups = _groups(theirs, MAX_INPUT_CHARS - MAX_NEW_CHARS)
+    fit = max(1, MAX_CALLS // max(1, len(new_groups)))
+    process = new[0].get("process_name") if new else None
+    head = f"Documento nuovo{f' (processo «{process}»)' if process else ''}:"
+    comparisons = [
+        Comparison(
+            "\n".join([head, *(line for line, _ in ours), "", "Gia' presenti:", *(line for line, _ in other)]),
+            {item["number"]: item["claim"] for _, item in ours},
+            {item["number"]: item["claim"] for _, item in other},
+        )
+        for other in existing_groups[:fit]
+        for ours in new_groups
+    ]
+    return comparisons, sum(len(group) for group in existing_groups[fit:])
 
 
 def _stance(claim: dict[str, Any], *, scope: str, unknown: bool) -> dict[str, Any]:
@@ -178,61 +219,64 @@ def reconcile_claims(
 
     Args:
         new: Le affermazioni del file appena estratto: `id`, `statement`,
-            `source_id`, `source_name`.
-        existing: Quelle degli altri file confermati, stesse chiavi.
+            `source_id`, `source_name`, `process_name` (se il file e' di un processo).
+        existing: Quelle degli altri file confermati, stesse chiavi, dalle piu' vicine.
 
     Raises:
         OperationNotOpen: Se il chiamante non ha aperto un'operazione (L2).
     """
-    from langchain_core.messages import HumanMessage, SystemMessage
-
     version = reconcile_prompt_version()
     if not new or not existing:
         return ReconcileResult(relations=[], prompt_version=version, existing_left_out=0, discarded=0)
 
-    rendered, shown_new, shown_existing, left_out = render_claims(new, existing)
-    result: Reconciliation = llm_run(
-        task=LlmTask.SOURCE_RECONCILE,
-        messages=[SystemMessage(content=SYSTEM), HumanMessage(content=rendered)],
-        output=Reconciliation,
-        input_characters=len(rendered),
-        prompt_version=version,
-    )
-
+    comparisons, left_out = split_claims(new, existing)
     relations: list[ClaimRelation] = []
     seen: set[tuple[int, int]] = set()
     discarded = 0
-    for pair in result.pairs:
-        mine, theirs = shown_new.get(pair.new), shown_existing.get(pair.existing)
-        if mine is None or theirs is None or mine["source_id"] == theirs["source_id"]:
-            discarded += 1
-            continue
-        key = (int(mine["id"]), int(theirs["id"]))
-        if key in seen:
-            continue
-        seen.add(key)
-        explanation = pair.explanation.strip()
-        if pair.relation == "same":
-            relations.append(
-                ClaimRelation(key[0], key[1], "corroboration", None, None, (), explanation)
-            )
-            continue
-        verdict = classify_divergence(
-            pair.divergence_type,
-            [
-                _stance(mine, scope=pair.new_scope, unknown=pair.unknown_side == "new"),
-                _stance(theirs, scope=pair.existing_scope, unknown=pair.unknown_side == "existing"),
-            ],
-        )
-        if verdict.effective == "single_source_uncertainty":
-            discarded += 1
-            continue
-        relations.append(
-            ClaimRelation(
-                key[0], key[1], "divergence", verdict.declared, verdict.effective,
-                verdict.reasons, explanation,
-            )
-        )
+    answers = read_together(lambda comparison: _compare(comparison, version), comparisons)
+    for comparison, answer in zip(comparisons, answers, strict=True):
+        for pair in answer.pairs:
+            mine, theirs = comparison.new.get(pair.new), comparison.existing.get(pair.existing)
+            if mine is None or theirs is None or mine["source_id"] == theirs["source_id"]:
+                discarded += 1
+                continue
+            if (int(mine["id"]), int(theirs["id"])) in seen:
+                continue
+            seen.add((int(mine["id"]), int(theirs["id"])))
+            relation = _relation(pair, mine, theirs)
+            if relation is None:
+                discarded += 1
+            else:
+                relations.append(relation)
     return ReconcileResult(
         relations=relations, prompt_version=version, existing_left_out=left_out, discarded=discarded
     )
+
+
+def _compare(comparison: Comparison, version: str) -> Reconciliation:
+    from langchain_core.messages import HumanMessage, SystemMessage
+
+    return llm_run(
+        task=LlmTask.SOURCE_RECONCILE,
+        messages=[SystemMessage(content=SYSTEM), HumanMessage(content=comparison.text)],
+        output=Reconciliation,
+        input_characters=len(comparison.text),
+        prompt_version=version,
+    )
+
+
+def _relation(pair: _Pair, mine: dict[str, Any], theirs: dict[str, Any]) -> ClaimRelation | None:
+    """La relazione che le regole lasciano; ``None`` se la riducono a una fonte sola."""
+    ids, explanation = (int(mine["id"]), int(theirs["id"])), pair.explanation.strip()
+    if pair.relation == "same":
+        return ClaimRelation(*ids, "corroboration", None, None, (), explanation)
+    verdict = classify_divergence(
+        pair.divergence_type,
+        [
+            _stance(mine, scope=pair.new_scope, unknown=pair.unknown_side == "new"),
+            _stance(theirs, scope=pair.existing_scope, unknown=pair.unknown_side == "existing"),
+        ],
+    )
+    if verdict.effective == "single_source_uncertainty":
+        return None
+    return ClaimRelation(*ids, "divergence", verdict.declared, verdict.effective, verdict.reasons, explanation)

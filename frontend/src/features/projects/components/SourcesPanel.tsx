@@ -34,9 +34,11 @@ import {
 } from "../api";
 import type { SourceAcquisitionStatus, SourceRole } from "@/contracts/workspace";
 import { HttpError, httpErrorMessage } from "@/lib/http";
+import { saveBlob } from "@/lib/saveBlob";
 import { logName, type EventLog } from "@/features/process/simulation/eventlog/eventLogTypes";
 import { SourceClaimsSection } from "./SourceClaimsSection";
 import { SourceRelationsSection } from "./SourceRelationsSection";
+import { SourceTidySection } from "./SourceTidySection";
 import { SourceUploadDialog } from "./SourceUploadDialog";
 
 /**
@@ -144,16 +146,7 @@ export function SourcesPanel({
     setOriginalError("");
     try {
       const blob = await downloadSourceOriginal(source.id);
-      const url = URL.createObjectURL(blob);
-      const anchor = window.document.createElement("a");
-      anchor.href = url;
-      anchor.download = source.name;
-      // Firefox e alcune versioni di Safari scaricano solo da un link nella
-      // pagina, e annullano il download se l'URL sparisce subito dopo il clic.
-      window.document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      saveBlob(blob, source.name);
     } catch (error) {
       setOriginalError(
         error instanceof HttpError
@@ -361,6 +354,8 @@ export function SourcesPanel({
                   {document?.summary || openSource.meta || t("detail.sources.noNotes")}
                 </p>
               </section>
+
+              <SourceTidySection key={openSource.id} source={openSource} />
 
               <SourceClaimsSection source={openSource} />
 

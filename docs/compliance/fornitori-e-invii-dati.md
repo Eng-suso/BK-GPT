@@ -74,6 +74,7 @@ cosa porta con sé. La destinazione è quella risolta da `egress.py`.
 | `source_claims` | `llm_chat` | Porzioni di un file caricato | Affermazioni legate alla fonte |
 | `source_concepts` | `llm_chat` | Affermazioni già estratte, con le parole della fonte | Oggetti, relazioni e regole; i nomi assenti dalla frase li scarta il codice. Nessun dato degli event log |
 | `source_reconcile` | `llm_chat` | Affermazioni di due fonti | Confronto fra fonti |
+| `source_tidy` | `llm_chat` | Testo di tutte le celle di un file Excel o CSV | Solo quando il consulente chiede di riordinarlo |
 | `plan_quality` | `llm_chat` | Piano di processo estratto | |
 | `plan_unification` | `llm_chat` | Piani di più fonti | |
 | `plan_structure` | `llm_chat` | Ruoli e attività del piano | Solo per i processi grandi: quante corsie e quali fasi |

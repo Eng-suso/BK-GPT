@@ -190,6 +190,34 @@ class WorkspaceProcessHandoff(WorkspaceBase):
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
 
 
+class WorkspaceHandoffContent(WorkspaceBase):
+    """Che cosa passa fra due processi: contenuto, mezzo, attesa, quanto torna incompleto.
+
+    Sta fuori da `WorkspaceProcessHandoff`: annullare una conferma cancella quella riga, non il racconto.
+    """
+
+    __tablename__ = "workspace_handoff_contents"
+    __table_args__ = (
+        CheckConstraint("from_process_id <> to_process_id", name="ck_handoff_content_two_processes"),
+        CheckConstraint("wait_minutes >= 0", name="ck_handoff_content_wait"),
+        CheckConstraint("incomplete_percent BETWEEN 0 AND 100", name="ck_handoff_content_incomplete"),
+    )
+
+    from_process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True
+    )
+    to_process_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_processes.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    what: Mapped[str] = mapped_column(Text, nullable=False)
+    channel: Mapped[str] = mapped_column(String, nullable=False)
+    wait_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    incomplete_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    note: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class WorkspaceImpactReviewAction(WorkspaceBase):
     """Consultant hypotheses and follow-ups, separate from the As-Is authority."""
 
@@ -814,6 +842,30 @@ class WorkspaceClaimRelation(WorkspaceBase):
     kg_contradiction_id: Mapped[str | None] = mapped_column(String)
 
 
+class WorkspaceClaimDecision(WorkspaceBase):
+    """Quale versione vale fra due file che si contraddicono, detto dal consulente (ONB-7).
+
+    I lati sono in ordine di fonte e impronta, cosi' la stessa coppia ha una riga sola. L'impronta
+    e' della posizione e della citazione: sopravvive a una nuova estrazione dello stesso file.
+    """
+
+    __tablename__ = "workspace_claim_decisions"
+    __table_args__ = (CheckConstraint("holds IN ('first', 'second', 'both')", name="ck_claim_decision_holds"),)
+
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    first_source_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_sources.id", ondelete="CASCADE"), primary_key=True
+    )
+    first_key: Mapped[str] = mapped_column(String, primary_key=True)
+    second_source_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_sources.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    second_key: Mapped[str] = mapped_column(String, primary_key=True)
+    holds: Mapped[str] = mapped_column(String, nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False)
+    decided_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class WorkspaceEvidenceSegment(WorkspaceBase):
     """Una porzione citabile di una fonte, con la sua ancora (`Ordini!B7`, `#/texts/12`)."""
 
@@ -832,6 +884,50 @@ class WorkspaceEvidenceSegment(WorkspaceBase):
     value_type: Mapped[str] = mapped_column(String, nullable=False)
     value_json: Mapped[str | None] = mapped_column(Text)
     attributes_json: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class WorkspaceSourceTidy(WorkspaceBase):
+    """La tabella ordinata di un foglio (ONB-8): lo stato del lavoro, le colonne, cio' che e' rimasto fuori."""
+
+    __tablename__ = "workspace_source_tidies"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'done', 'failed')", name="ck_source_tidy_status"),
+        Index("ix_source_tidies_queue", "status", "next_attempt_at"),
+    )
+
+    source_id: Mapped[str] = mapped_column(ForeignKey("workspace_sources.id", ondelete="CASCADE"), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[str | None] = mapped_column(String)
+    error: Mapped[str | None] = mapped_column(Text)
+    #: Le colonne chieste dal consulente; vuoto, le propone il modello.
+    titles_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    columns_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    unplaced_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    left_out: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    requested_by: Mapped[str | None] = mapped_column(String)
+    prompt_version: Mapped[str | None] = mapped_column(String)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class WorkspaceSourceTidyRow(WorkspaceBase):
+    """Una riga della tabella ordinata: i valori per colonna, le loro celle, cio' che va verificato."""
+
+    __tablename__ = "workspace_source_tidy_rows"
+    __table_args__ = (Index("ix_source_tidy_rows_order", "source_id", "position"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    source_id: Mapped[str] = mapped_column(
+        ForeignKey("workspace_source_tidies.source_id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    values_json: Mapped[str] = mapped_column(Text, nullable=False)
+    cells_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    doubts_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    removed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    edited: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class WorkspacePlanMaterialization(WorkspaceBase):

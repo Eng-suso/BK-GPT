@@ -71,6 +71,7 @@ def source_to_dict(source: WorkspaceSource) -> dict:
         "claims_error": source.claims_error,
         "claims_paused": source.claims_status == "pending" and source.tenant_id in accounts_over_share(),
         "reconcile_status": source.reconcile_status,
+        "reconcile_error": source.reconcile_error,
     }
 
 

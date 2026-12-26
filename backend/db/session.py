@@ -124,7 +124,9 @@ def _ensure_consultant(session: Session, consultant_id: str) -> None:
             text(
                 "INSERT INTO consultant (id, email, display_name, workspace_id) "
                 "VALUES (CAST(:id AS uuid), :email, 'Account', :ws) "
-                "ON CONFLICT (id) DO NOTHING"
+                # Senza indicare la colonna: due prime richieste insieme si scontrano anche
+                # sull'email e sullo spazio, che vengono dallo stesso id.
+                "ON CONFLICT DO NOTHING"
             ),
             {"id": consultant_id, "email": f"{consultant_id}@account.delir", "ws": workspace_id},
         )

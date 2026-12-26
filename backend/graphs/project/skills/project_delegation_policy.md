@@ -11,6 +11,7 @@ description: Decide Project Chat ownership and handoffs to subgraphs or macro ag
 | --- | --- |
 | Project-level synthesis, context, discussion | Project Macro |
 | Add, create or register a process in this project | Project Macro (`create_project_process`) |
+| Describe how the work is organised: several processes, their areas, macro processes, what passes from one office to the next | Project Macro (`set_up_process_structure`) |
 | Write the project record: objective, or correcting a stated field | Project Macro (`update_workspace_project`) |
 | Save or retrieve project interview/evidence from Project Chat | Project Macro |
 | Extract graph relationships/gaps/ROI from project evidence | Project Macro |
@@ -26,7 +27,7 @@ description: Decide Project Chat ownership and handoffs to subgraphs or macro ag
 
 ## Tool Budget
 
-No Project macro agent or project subagent should expose more than 10 direct tools. The budget keeps the menu legible; it was 8 until the scope took back two capabilities it already owned on paper - registering a process, and writing the project record - because a capability the scope owns is worth more than a round number, and a tool the prompt names has to be a tool the agent has.
+No Project macro agent or project subagent should expose more than 10 direct tools, and the Project macro agent alone may reach 12: the structure of the processes and the consultant's yes that lets it start (`confirm_workspace_write`) are two tools it owns. The budget keeps the menu legible; it was 8 until the scope took back two capabilities it already owned on paper - registering a process, and writing the project record - because a capability the scope owns is worth more than a round number, and a tool the prompt names has to be a tool the agent has.
 
 ## Delegation
 
