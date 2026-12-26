@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 from openpyxl import load_workbook
@@ -172,3 +173,21 @@ def test_the_downloaded_file_has_typed_cells_the_doubts_and_what_was_left_out():
 def test_the_downloaded_file_speaks_the_language_asked_for():
     book = load_workbook(io.BytesIO(tidy_workbook([{"key": "c1", "title": "Date", "kind": "date"}], [], [], "en")))
     assert book.sheetnames == ["Data"] and book["Data"]["B1"].value == "Source cells"
+
+
+def test_chi_compila_le_righe_sa_che_cosa_contiene_ogni_colonna(read):
+    """«Trasloco» da solo non dice se ci va un codice o una frase: lo dice la proposta, qualunque sia il titolo."""
+    reader = Reader()
+
+    def proposed(*, output: type, **rest: Any) -> Any:
+        if output is tidy.ColumnProposal:
+            return tidy.ColumnProposal.model_validate({"columns": [
+                {"title": "Trasloco", "kind": "text", "holds": "code"}, {"title": "Chi", "kind": "text", "holds": "name"},
+                {"title": "Ore", "kind": "number"}, {"title": "Note", "kind": "text"},
+            ]})
+        return reader(output=output, **rest)
+
+    read(proposed, _segments(small_diary()))
+    shown = reader.prompts[0]
+    assert "Trasloco (solo il codice)" in shown and "Chi (solo il nome)" in shown
+    assert "Ore (number)" in shown and "Note (la frase intera" in shown
