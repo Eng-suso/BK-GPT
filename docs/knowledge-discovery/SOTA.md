@@ -27,6 +27,10 @@ Due avvertenze sui bersagli.
 - **Le persone non arrivano a 1.** Per BEF4LLM gli esperti umani stanno a 0,52 sulla semantica. Con i modelli di Mangler
   misuriamo lo stesso limite con le nostre metriche: è il riferimento onesto per dire «buono».
 
+**Il metodo più vicino all'estensione del miner** è IMr (Norouzifar, van der Aalst e altri: 2408.17326, 2408.17316, 2510.07161). Un modello linguistico trasforma il testo in regole, e le
+regole guidano le divisioni del miner. Parte sempre da un log: le regole completano i dati. Noi non abbiamo il log, quindi le relazioni raccontate devono riempire il
+grafo e non solo correggerlo. Letti finora i riassunti; l'articolo 10.1016/j.datak.2025.102508 non è ancora stato trovato né letto. Si leggono per intero all'inizio di KD-M5.
+
 ## 2. Cosa è stato rifatto qui
 
 | Baseline pubblicata | Pubblicato | Rifatto | Come |

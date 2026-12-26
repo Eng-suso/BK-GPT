@@ -10,6 +10,12 @@ tutti nello stesso compilatore. Cambia solo chi decide la struttura:
 | `B2` | gli stessi legami letti dal miner di `main` al commit `MAIN_MINER` come casi raccontati |
 | `B3` | come B2, col miner del ramo PDC al commit `PDC_MINER` |
 | `oggi` | il piano cosi' com'e', col compilatore di questo checkout: non e' congelato |
+| `casi` | come `B2`, col miner di questo checkout: il miner dei log senza estensione |
+| `frequenze` | come `casi`, ma il percorso principale pesa di piu': controllo, non un candidato |
+| `percorsi` | il miner dei log sui percorsi parziali cosi' come sono raccontati |
+| `vincoli` | il miner esteso (KD-M5) sulle sole relazioni raccontate |
+| `vincoli+percorsi` | lo stesso, unendo i pezzi scollegati con i percorsi parziali |
+| `azioni` | come `oggi`, con ogni azione raccontata disegnata da sola: dice se il piano la conosce |
 
 `B1` e `B2` vengono dall'esperimento `experiments/miner_interviste/prova.py`
 (commit 31a31bbd) e ne riproducono i numeri. `B3` e' lo stesso codice di `B2`:
@@ -22,6 +28,7 @@ import heapq
 from collections import Counter, defaultdict
 from itertools import pairwise
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 from backend.bpmn import build_bpmn_semantic_model, semantic_model_to_bpmn_xml
@@ -32,12 +39,18 @@ from backend.process_understanding import (
     ProcessUnderstanding,
 )
 
+if TYPE_CHECKING:
+    from backend.eventlog.discovery import Block
 
 MAIN_MINER = "05fc9fd2"
 PDC_MINER = "10529f20"
 MINERS = {"B2": MAIN_MINER, "B3": PDC_MINER}
 CURRENT = "oggi"
-AS_PLANNED = {"B0", CURRENT}
+ACTIONS = "azioni"
+AS_PLANNED = {"B0", CURRENT, ACTIONS}
+EXPERIMENTS = ("casi", "frequenze", "percorsi", "vincoli", "vincoli+percorsi")
+#: Quante volte pesa il percorso principale in `frequenze`. E' inventato: serve solo a vedere se una quota finta cambia il disegno.
+MAIN_WEIGHT = 8
 
 
 def use_miner(eventlog: Path) -> None:
@@ -167,13 +180,12 @@ def first_steps(plan: ProcessUnderstanding, ways: dict[str, list[str]], node: st
     return found
 
 
-def mined_plan(told: Told, cases: Counter[tuple[str, ...]]) -> ProcessUnderstanding:
+def mined_plan(told: Told, mined: Block) -> ProcessUnderstanding:
     """Il percorso del miner, con ruoli, documenti e citazioni del piano di partenza."""
-    from backend.eventlog.adaptive import discover_adaptive
     from backend.eventlog.drawing import plan_of
 
     source = told.plan
-    drawn = plan_of(discover_adaptive(cases), title=source.title)
+    drawn = plan_of(mined, title=source.title)
     # Il miner del ramo del contest puo' disegnare lo stesso passo in due punti.
     original: dict[str, str] = {}
     steps = []
@@ -265,13 +277,69 @@ def joined_plan(told: Told) -> ProcessUnderstanding:
     })
 
 
+def action_by_action(plan: ProcessUnderstanding) -> ProcessUnderstanding:
+    """Lo stesso piano, con le azioni al posto dell'attivita' che le riunisce. La prima tiene l'id dell'attivita'."""
+    chains = {step.id: [step.id, *(f"{step.id}__{n}" for n in range(2, len(step.actions) + 1))] for step in plan.steps}
+
+    def spread(refs: list[str]) -> list[str]:
+        return [one for ref in refs for one in chains.get(ref, [ref])]
+
+    steps = [
+        step.model_copy(update={"id": ref, "label": action.label, "source_evidence": action.source_evidence, "actions": []})
+        for step in plan.steps if step.actions
+        for ref, action in zip(chains[step.id], step.actions, strict=True)
+    ]
+    single = [step for step in plan.steps if not step.actions]
+    order = {ref: place for place, ref in enumerate(spread([step.id for step in plan.steps]))}
+    inside = [
+        ProcessFlowEdge(id=f"{after}__in", source_id=one, target_id=after, label="")
+        for chain in chains.values() for one, after in pairwise(chain)
+    ]
+    leaving = [edge.model_copy(update={"source_id": chains.get(edge.source_id, [edge.source_id])[-1]}) for edge in plan.flow_edges]
+    return plan.model_copy(update={
+        "steps": sorted([*single, *steps], key=lambda step: order[step.id]),
+        "flow_edges": [*leaving, *inside],
+        "sequence": spread(plan.sequence),
+        "main_success_path": spread(plan.main_success_path),
+        "alternative_paths": [path.model_copy(update={"sequence": spread(path.sequence)}) for path in plan.alternative_paths],
+        "loops": [loop.model_copy(update={"repeated_steps": spread(loop.repeated_steps)}) for loop in plan.loops],
+    })
+
+
 def structure(plan: ProcessUnderstanding, engine: str) -> ProcessUnderstanding:
     """Il piano con la struttura decisa da quel motore."""
+    if engine == ACTIONS:
+        return action_by_action(plan)
     if engine in AS_PLANNED:
         return plan
     told = Told(plan)
+    if engine == "B1":
+        told.join_by_main_path()
+        return joined_plan(told)
+    return mined_plan(told, mined(told, engine))
+
+
+def mined(told: Told, engine: str) -> Block:
+    """La struttura che un miner trova nel racconto. Non dipende da chi lo sostiene: le fonti non servono."""
+    from backend.agents.plan_provenance import verify_plan_provenance
+    from backend.behaviour.described import described
+    from backend.eventlog.adaptive import discover_adaptive
+
+    if engine in ("vincoli", "vincoli+percorsi", "percorsi"):
+        behaviour = described(told.plan, [], verify_plan_provenance(told.plan, []))
+        if engine == "percorsi":
+            known = (tuple(step for step in trace.steps if step in told.steps) for trace in behaviour.traces)
+            return discover_adaptive(Counter(filter(None, known)))
+        from backend.eventlog.told import discover_told  # non c'e' nei miner congelati di `use_miner`
+
+        return discover_told(behaviour, join=engine == "vincoli+percorsi").block
     told.join_by_main_path()
-    return joined_plan(told) if engine == "B1" else mined_plan(told, told.cases())
+    cases = told.cases()
+    if engine == "frequenze":
+        usual = set(pairwise(told.main))
+        for case in cases:
+            cases[case] *= MAIN_WEIGHT if set(pairwise(case)) <= usual else 1
+    return discover_adaptive(cases)
 
 
 def draw(plan: ProcessUnderstanding, name: str, engine: str) -> str:

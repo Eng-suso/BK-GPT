@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from backend.agents.plan_coherence import reachable
 from backend.bpmn import canvas_layout, build_bpmn_semantic_model, compiler, phases, semantic_model_to_bpmn_xml
 from backend.bpmn.canvas_layout import apply_enterprise_layout
 from backend.bpmn.soundness import analyze_control_flow
@@ -342,3 +343,17 @@ def test_a_decision_left_between_two_phases_is_still_a_decision(first, second, w
     flat = _paths(normalize_bpmn_for_prosimos(semantic_model_to_bpmn_xml(compiled(process))))
 
     assert folded == flat
+
+
+def test_a_way_out_of_the_first_phase_does_not_look_like_a_round():
+    # Chi si ferma subito e chi arriva in fondo si incontrano solo alla fine.
+    process = plan_of(Block("sequence", 1, children=(
+        _step("Apri"),
+        Block("choice", 1, children=(_step("Rifiuta"), Block("sequence", 1, children=tuple(_step(f"Passo {n}") for n in range(30))))),
+    )), title="Pratiche")
+    model = compiled(process)
+
+    assert any(node.type == "subProcess" for node in model.flowNodes)
+    overview = {node.id for node in phases.views_of(model.flowNodes)[None]}
+    ways = {node: {flow.targetRef for flow in model.sequenceFlows if flow.sourceRef == node} for node in overview}
+    assert all(node not in reachable(ways, after) for node in overview for after in ways[node])

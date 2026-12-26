@@ -392,7 +392,7 @@ def verify_plan_provenance(
             label=participant.label, evidence=participant.source_evidence, extra_text="")
     for step in plan.steps:
         add(kind="step", field="steps", element_id=step.id, label=step.label,
-            evidence=step.source_evidence, extra_text=step.description or "")
+            evidence=step.quotes, extra_text=step.description or "")
     for decision in plan.decisions:
         add(kind="decision", field="decisions", element_id=decision.id, label=decision.label,
             evidence=decision.source_evidence, extra_text=decision.question or "")
@@ -442,7 +442,7 @@ def _unused_sources(
     for item in plan.participants:
         probes.append((item.source_evidence, item.label))
     for item in plan.steps:
-        probes.append((item.source_evidence, f"{item.label} {item.description or ''}"))
+        probes.append((item.quotes, f"{item.label} {item.description or ''}"))
     for item in plan.decisions:
         probes.append((item.source_evidence, f"{item.label} {item.question or ''}"))
     for item in plan.exceptions:
