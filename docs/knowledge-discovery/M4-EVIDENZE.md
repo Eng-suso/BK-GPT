@@ -97,7 +97,7 @@ contraddette sono un caso vero (`pmo:32`): il piano dice sia «raccogli, poi agg
 - La regola «dichiarata» è severa: «infine consegna», che non nomina il passo di prima, risulta dedotta.
 - Dividendo un processo, una relazione fra passi finiti in due parti diverse non sta in nessuna delle due.
 - Il confronto fra racconto e log non sta qui: è KD-M6.
-- `presence`, `frequency` e `relations` li riempie solo chi modifica il piano: l'estrattore inizierà a usarli in KD-M5.
+- `presence`, `frequency` e `relations` li riempie solo chi modifica il piano: l'estrattore inizierà a usarli in KD-M5. Le singole azioni invece le chiede già (terza passata).
 - Il compilatore, quando un piano ha un passo che nessun flusso raggiunge, può perderne altri (`pmo:34`, 3 passi). È nella ROADMAP.
 
 ## Riletto con KD-M3 (2026-12-26)
