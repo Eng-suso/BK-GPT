@@ -314,8 +314,33 @@ SQL, perché ocpa vi conta anche eventi che non precedono l'attività per quegli
 
 **Che cosa hanno trovato i log veri.** BPI 2019 ha ordini con date dal 1948: non entrano nella serie dei volumi, e la schermata dice quanti sono.
 
-## 12. Limiti
+## 12. Cambiamenti nel tempo (OC-M7, seconda parte)
 
+`scripts/change_reference.py`, modi `known`, `still`, `shuffled`, `one`, `periods`, `performers`. Risultati in `bench-oc/changes.json`: solo conteggi.
+
+| Criterio | Meta | Misura |
+| --- | --- | --- |
+| 11. Quando cambia: 72 log di Maaradji, nove cambiamenti ciascuno | F-score medio ≥ 0,90 | 0,923; un punto sbagliato in tutto; 3,6 casi di distanza media |
+| 12. Falsi allarmi su log generati che non cambiano | ≤ 5% di almeno 200 | 3 su 216 (1,4%) |
+| 12. Falsi allarmi su log veri rimescolati | ≤ 5% | 0 su 90 |
+| 13. Un cambiamento solo, di sei specie | la prima differenza è quella vera ≥ 95% | 240 su 240, trovati al massimo a 0,6 giorni di media; 0 allarmi su 40 senza cambiamento |
+| 14. Due periodi uguali | ≤ 5% con una differenza dichiarata | 8 su 200 (4%) |
+| 14. Due periodi diversi, numeri contro SQL | nessuna differenza | 120 su 120 nominati; 3.279 numeri, 0 diversi |
+| 15. Chi esegue, contro SQL dal file originale | nessuna differenza | @@PERF@@ |
+| 16. Report intero, 150.283 eventi, server appena avviato | ≤ 60 s | @@TIME@@ |
+
+**Dove non arriva.** Nove log su 72 stanno sotto 0,9: cinque hanno solo 250 casi fra un cambiamento e l'altro, tre 500 o 750 e cambiano nella frequenza con cui si sceglie una strada
+(`fr`) o si salta un passo (`cb`), uno sposta un pezzo di processo (`cm7.5k`). Lì DeliR trova meno cambiamenti di quelli veri; un solo punto indicato è sbagliato.
+
+**Sui log veri nel loro ordine.** BPI 2017: luglio e settembre 2016. Camunda Modeler: maggio 2019, marzo 2023 e dicembre 2025, quando l'avvio del lavoro di Copilot passa dal
+2% al 78% delle pull request. Procure-to-Pay: nessuno. Non c'è una verità pubblicata con cui confrontarli.
+
+**Che cosa hanno trovato i log.** Le estrazioni per data facevano sembrare un cambiamento il taglio iniziale: 9,7% di falsi allarmi prima di riconoscerlo, 1,4% dopo.
+
+## 13. Limiti
+
+- Una differenza nelle percentuali può essere l'effetto di un'altra: se un passaggio rallenta, meno oggetti arrivano in fondo entro il tempo osservato.
+- La lavorazione per tipo di esecutore è provata solo con conti a mano: nei due log confrontati con SQL mancano gli inizi.
 - La raccolta e l'utilizzo delle persone non hanno un secondo programma pubblicato con la stessa definizione: li verifica solo la versione in SQL.
 - Lo stesso orario di lavoro vale per tutte le persone. Ferie e turni diversi non si dichiarano ancora.
 - Nessuno dei log pubblici a oggetti scrive l'inizio delle attività: attesa e lavorazione sono provate sui log casuali e su quelli contati a mano.

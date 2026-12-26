@@ -405,6 +405,15 @@ SELECT b.kind, l.kind, l.end - l.ready FROM line l JOIN work b ON b.id=l.before 
 GROUP BY b.id, l.id
 """
 
+#: L'attesa di ogni evento una volta: con piu' oggetti, dall'ultimo pronto.
+WAITED = """
+WITH line AS (
+  SELECT w.id, w.kind, w.end - MAX(w.end) OVER (PARTITION BY t.object ORDER BY w.end, w.id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS wait
+  FROM touch t JOIN work w ON w.id=t.event
+)
+SELECT kind, MIN(wait) FROM line WHERE wait IS NOT NULL GROUP BY id
+"""
+
 
 def _by_modeler(base: sqlite3.Connection, path: Path) -> None:
     """Camunda Modeler, dalle tabelle del suo file: gli utenti di ogni evento e il loro tipo."""
@@ -482,6 +491,11 @@ def performers_again(_: Path) -> dict[str, Any]:
         theirs |= {key: whole.get(key) for key in mine if key[0] != "kind"}
         mine |= {("passed", one.before, one.after): (one.times, round(one.waiting.typical, 3) if one.waiting else None) for one in report.handovers}
         theirs |= {("passed", *key): (len(some), round(median(some), 3)) for key, some in waits.items()}
+        ready: dict[str, list[float]] = defaultdict(list)
+        for who, wait in base.execute(WAITED):
+            ready[who].append(wait)
+        mine |= {("waiting", one.who): (one.waiting.cases, round(one.waiting.typical, 3)) for one in report.kinds if one.waiting}
+        theirs |= {("waiting", key): (len(some), round(median(some), 3)) for key, some in ready.items()}
         months = _numbers(base.execute("SELECT strftime('%Y-%m-01', end, 'unixepoch'), kind, COUNT(*) FROM work GROUP BY 1, 2"))
         mine |= {("month", one.since.isoformat(), kind): count for one in report.periods for kind, count in one.events.items()}
         theirs |= {("month", *key): count for key, count in months.items()}
